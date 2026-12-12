@@ -1,8 +1,8 @@
 ---
 name: trelon
-description: Builds and migrates type-safe REST APIs with Trelon. Use when scaffolding a Trelon project, planning a route tree or resourceful REST URLs, deciding where a guard or pre-check belongs, adding routes, layouts, pathless groups, breakout routes or middleware, validating schemas and response contracts, streaming replies or SSE, connecting typed RPC clients, testing in-process, integrating with Next.js, TanStack Start, React Router, Nuxt, SvelteKit, Vite, or Express/Fastify/Hono/Elysia hosts, deploying with Nitro, or migrating existing APIs.
+description: Builds and migrates type-safe REST APIs with Trelon. Use when scaffolding a Trelon project, planning a route tree or resourceful REST URLs, deciding where a guard or pre-check belongs, adding routes, layouts, pathless groups, breakout routes or middleware, validating schemas and response contracts, streaming replies or SSE, connecting typed RPC clients, wiring TanStack Query, documenting APIs with OpenAPI/Scalar, testing in-process, integrating with Next.js, TanStack Start, React Router, Nuxt, SvelteKit, Vite, or Express/Fastify/Hono/Elysia hosts, deploying with Nitro, or migrating existing APIs.
 license: ISC
-compatibility: node >= 20.19
+compatibility: node >=22.0.0
 ---
 
 # Trelon
@@ -44,20 +44,22 @@ Follow these steps in sequence. Each step ends on a checkable completion criteri
 
 When the request matches a branch, read its reference.
 
-| When you need to...                                                                                               | Read                                                                             |
-| :---------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------- |
-| Plan a route tree, name resource URLs, place guards, decide when to extract or inline, avoid fragmentation        | [references/structure.md](references/structure.md)                               |
-| Name route files, define parameters, optional segments, splats, layouts, pathless groups, breakout routes         | [references/routes.md](references/routes.md)                                     |
-| Validate params, query, or body, declare `.returns()` contracts, send typed replies, map errors and statuses      | [references/validation-and-responses.md](references/validation-and-responses.md) |
-| Define boot/request context, author layouts, cascade `state`, provide services, mount built-in middleware         | [references/context-and-middleware.md](references/context-and-middleware.md)     |
-| Return Web streams, binary buffers, blobs, or Server-Sent Events (SSE)                                            | [references/streaming.md](references/streaming.md)                               |
-| Call routes from a frontend or test suite with typed RPC (`@trelon/client`), upload `FormData`                    | [references/client.md](references/client.md)                                     |
-| Mount Trelon in Next.js, TanStack Start, React Router, Nuxt, SvelteKit, Vite SPA, Express, Fastify, Hono, Elysia  | [references/integrations.md](references/integrations.md)                         |
-| Build for production, configure Nitro presets (`node-server`, `cloudflare-module`, `vercel`), write start scripts | [references/deployment.md](references/deployment.md)                             |
-| Configure a database ORM (Drizzle, Prisma, Kysely), logger (Pino, Winston), or validator (Zod, Valibot, ArkType)  | [references/addons.md](references/addons.md)                                     |
-| Test routes in-process with `app.request`/`app.fetch` or `@trelon/client`, without opening a port                 | [references/testing.md](references/testing.md)                                   |
-| Scaffold with CLI flags, read generated folder layouts, configure `trelon.config.ts`, set CI scripts              | [references/project-setup.md](references/project-setup.md)                       |
-| Migrate Express, Hono, Fastify, or Next.js codebases incrementally with zero downtime                             | [references/migration.md](references/migration.md)                               |
+| When you need to...                                                                                                   | Read                                                                             |
+| :-------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------- |
+| Plan a route tree, name resource URLs, place guards, decide when to extract or inline, avoid fragmentation            | [references/structure.md](references/structure.md)                               |
+| Name route files, define parameters, optional segments, splats, layouts, pathless groups, breakout routes             | [references/routes.md](references/routes.md)                                     |
+| Validate params, query, or body, declare `.returns()` contracts, send typed replies, map errors and statuses          | [references/validation-and-responses.md](references/validation-and-responses.md) |
+| Define boot/request context, author layouts, cascade `state`, provide services, mount built-in middleware             | [references/context-and-middleware.md](references/context-and-middleware.md)     |
+| Return Web streams, binary buffers, blobs, or Server-Sent Events (SSE)                                                | [references/streaming.md](references/streaming.md)                               |
+| Call routes from a frontend or test suite with typed RPC (`@trelon/client`), upload `FormData`                        | [references/client.md](references/client.md)                                     |
+| Wire routes into TanStack Query: `createQueryUtils`, `queryOptions`/`mutationOptions`, cache keys, invalidation, SSR  | [references/tanstack-query.md](references/tanstack-query.md)                     |
+| Document APIs with OpenAPI: enable the plugin in `trelon.config.ts`, annotate routes/layouts/middleware, serve Scalar | [references/openapi.md](references/openapi.md)                                   |
+| Mount Trelon in Next.js, TanStack Start, React Router, Nuxt, SvelteKit, Vite SPA, Express, Fastify, Hono, Elysia      | [references/integrations.md](references/integrations.md)                         |
+| Build for production, configure Nitro presets (`node-server`, `cloudflare-module`, `vercel`), write start scripts     | [references/deployment.md](references/deployment.md)                             |
+| Configure a database ORM (Drizzle, Prisma, Kysely), logger (Pino, Winston), or validator (Zod, Valibot, ArkType)      | [references/addons.md](references/addons.md)                                     |
+| Test routes in-process with `app.request`/`app.fetch` or `@trelon/client`, without opening a port                     | [references/testing.md](references/testing.md)                                   |
+| Scaffold with CLI flags, read generated folder layouts, configure `trelon.config.ts`, set CI scripts                  | [references/project-setup.md](references/project-setup.md)                       |
+| Migrate Express, Hono, Fastify, or Next.js codebases incrementally with zero downtime                                 | [references/migration.md](references/migration.md)                               |
 
 ## Core Rules
 

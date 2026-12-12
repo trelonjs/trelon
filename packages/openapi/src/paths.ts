@@ -110,7 +110,10 @@ export function buildParameters(
   return parameters;
 }
 
-export function expandHttpMethods(methodKey: string, routeDef: RouteManifestEntry["route"]): string[] {
+export function expandHttpMethods(
+  methodKey: string,
+  routeDef: RouteManifestEntry["route"],
+): string[] {
   if (methodKey === "ANY") {
     const methods =
       routeDef.methods && routeDef.methods.length > 0 ? routeDef.methods : DEFAULT_HTTP_METHODS;

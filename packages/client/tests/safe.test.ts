@@ -10,7 +10,10 @@ import { mockSchema } from "./helpers.js";
 const userRoute = t
   .get("/users/:id")
   .params(mockSchema<{ id: string }>())
-  .returns({ 200: mockSchema<{ id: string; email: string }>(), 404: mockSchema<{ message: string }>() })
+  .returns({
+    200: mockSchema<{ id: string; email: string }>(),
+    404: mockSchema<{ message: string }>(),
+  })
   .handler(async () => json({ id: "u1", email: "a@b.c" }));
 
 const plainRoute = t.get("/plain").handler(async () => json({ ok: true }));

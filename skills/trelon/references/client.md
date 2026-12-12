@@ -146,6 +146,7 @@ import { describe, expect, it } from "vitest";
 import { app, type AppManifest } from "../src/.trelon/routes.gen.js";
 
 const client = createClient<AppManifest>({
+  baseUrl: "http://localhost",
   fetch: (input, init) => app.fetch(new Request(input, init)),
 });
 
@@ -154,6 +155,9 @@ it("reads a report", async () => {
   expect(res.status).toBe(200);
 });
 ```
+
+The absolute `baseUrl` matters here: `new Request(input, init)` rejects relative URLs outside the
+browser.
 
 `app.request(path, init)` accepts a string path and is shorter when you are not exercising the client
 itself.

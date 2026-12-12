@@ -309,8 +309,8 @@ export default t.layout("/api/*").use(
 );
 ```
 
-Cookies: `cookie({ secret })` enables `cookies.setSigned` / `cookies.getSigned`; a stable secret of 32+
-bytes per environment is required, and rotating it invalidates every signed cookie.
+Cookies: `cookie({ secret })` enables `cookies.setSigned` / `cookies.getSigned`; use a stable secret
+of at least 32 random bytes per environment, and note that rotating it invalidates every signed cookie.
 
 ```ts title="src/routes/session.post.ts"
 import { t } from "@trelon/router";

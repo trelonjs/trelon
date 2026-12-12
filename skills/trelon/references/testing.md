@@ -26,11 +26,10 @@ pnpm add -D vitest @vitest/coverage-v8
 Generate before typing tests: a clean checkout has no `routes.gen.ts`, and importing it is a normal
 module import.
 
-<Callout type="warn" title="Keep test files out of `routesDir`">
-  Every non-verb file inside `routesDir` is parsed as a layout, so `src/routes/health.test.ts` fails
-  `trelon generate` with *Missing default export in layout file "health.test.ts"*. Use a sibling
-  `tests/` directory, or prefix the file with `-` (`src/routes/-health.test.ts`) so the scanner skips it.
-</Callout>
+> **Keep test files out of `routesDir`.** Every non-verb file inside `routesDir` is parsed as a
+> layout, so `src/routes/health.test.ts` fails `trelon generate` with _Missing default export in
+> layout file "health.test.ts"_. Use a sibling `tests/` directory, or prefix the file with `-`
+> (`src/routes/-health.test.ts`) so the scanner skips it.
 
 ---
 
@@ -218,11 +217,14 @@ import { createClient } from "@trelon/client";
 import { app, type AppManifest } from "../src/.trelon/routes.gen.js";
 
 const client = createClient<AppManifest>({
+  baseUrl: "http://localhost",
   fetch: (input, init) => app.fetch(new Request(input, init)),
 });
 
 const res = await client.reports._id.$get({ param: { id: "rep_123" } });
 ```
+
+The absolute `baseUrl` matters: `new Request(input, init)` rejects relative URLs outside the browser.
 
 This also proves the client's path mapping still matches the manifest after a route rename.
 

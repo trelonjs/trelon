@@ -122,8 +122,8 @@ framework's build.
 - **Secrets**: read them once in `boot`; declare them in the platform dashboard, not the image.
 - **Response validation**: `response.validate` is off in production by design and only applies to routes
   with `.returns()`. Validate inputs, not every outgoing byte.
-- **Cookies**: `cookie({ secret })` needs a stable 32+ byte secret per environment. Rotating it
-  invalidates every signed cookie.
+- **Cookies**: `cookie({ secret })` works best with a stable secret of at least 32 random bytes per
+  environment. Rotating it invalidates every signed cookie.
 - **Manifest**: `routes.gen.ts` is generated at build time; if a deploy ships a stale one, routes 404
   while `tsc` still passes locally.
 

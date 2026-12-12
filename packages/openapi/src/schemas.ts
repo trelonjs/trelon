@@ -40,7 +40,10 @@ export function bodyModeContent(
   }
 }
 
-export function collectRouteChain(manifest: RouteManifest, entry: RouteManifestEntry): ChainHolder[] {
+export function collectRouteChain(
+  manifest: RouteManifest,
+  entry: RouteManifestEntry,
+): ChainHolder[] {
   const chain: ChainHolder[] = [];
   for (const layoutId of entry.layouts ?? []) {
     const layout = manifest.layouts?.[layoutId];

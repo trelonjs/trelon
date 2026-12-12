@@ -446,11 +446,9 @@ describe("createPipeline (onion execution pipeline)", () => {
           outcome = error;
           return new Response("recovered", { status: 400 });
         });
-      const pipeline = createPipeline(
-        [catching, (_cx, next) => next()],
-        () => new Response("ok"),
-        { params: rejectingParams },
-      );
+      const pipeline = createPipeline([catching, (_cx, next) => next()], () => new Response("ok"), {
+        params: rejectingParams,
+      });
 
       await pipeline(createDummyRequest(), {});
 

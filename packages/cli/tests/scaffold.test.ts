@@ -37,9 +37,7 @@ describe("route & layout scaffolding", () => {
     it("generates a layout stub with cx ready to use", () => {
       const code = layoutStub("/admin/*");
 
-      expect(code).toContain(
-        'export default t.layout("/admin/*").use(async (cx, next) => {',
-      );
+      expect(code).toContain('export default t.layout("/admin/*").use(async (cx, next) => {');
       expect(code).toContain("  return await next();");
     });
   });
@@ -63,7 +61,9 @@ describe("route & layout scaffolding", () => {
       expect(result.routes[0]?.method).toBe("GET");
 
       const writtenContent = readFileSync(routeFile, "utf-8");
-      expect(writtenContent).toContain('export default t.get("/users/:id").handler(async (cx) => {');
+      expect(writtenContent).toContain(
+        'export default t.get("/users/:id").handler(async (cx) => {',
+      );
       expect(writtenContent).toContain('import { json } from "@trelon/router/reply";');
     });
 

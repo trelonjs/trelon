@@ -32,15 +32,7 @@ describe("joinRoutePath", () => {
 
 describe("HTTP_METHODS", () => {
   it("lists every routable method, including OPTIONS and QUERY", () => {
-    expect(HTTP_METHODS).toEqual([
-      "GET",
-      "POST",
-      "PUT",
-      "DELETE",
-      "PATCH",
-      "OPTIONS",
-      "QUERY",
-    ]);
+    expect(HTTP_METHODS).toEqual(["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "QUERY"]);
   });
 });
 

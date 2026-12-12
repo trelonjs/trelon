@@ -6,10 +6,7 @@ import { createClient, type InferRequestType, type InferResponseType } from "../
 import { mockSchema } from "./helpers.js";
 
 describe("client type inference tests", () => {
-  const userSchema = mockSchema<
-    { name: string; age?: number },
-    { name: string; age: number }
-  >({
+  const userSchema = mockSchema<{ name: string; age?: number }, { name: string; age: number }>({
     name: "Alice",
     age: 30,
   });

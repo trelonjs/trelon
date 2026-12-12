@@ -1,13 +1,5 @@
 /** Every HTTP method Trelon can route. The single verb table all packages derive from. */
-export const HTTP_METHODS = [
-  "GET",
-  "POST",
-  "PUT",
-  "DELETE",
-  "PATCH",
-  "OPTIONS",
-  "QUERY",
-] as const;
+export const HTTP_METHODS = ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "QUERY"] as const;
 
 export type HttpMethodName = (typeof HTTP_METHODS)[number];
 

@@ -35,7 +35,14 @@ export function mediaTypeFor(format: ResponseFormat): string | undefined {
   return FORMAT_MEDIA_TYPES[format];
 }
 
-const BINARY_MEDIA_PREFIXES = ["image/", "audio/", "video/", "font/", "application/pdf", "application/zip"];
+const BINARY_MEDIA_PREFIXES = [
+  "image/",
+  "audio/",
+  "video/",
+  "font/",
+  "application/pdf",
+  "application/zip",
+];
 
 /** Guesses the format of an unstamped response from its Content-Type, defaulting to JSON. */
 export function sniffResponseFormat(contentType: string | null | undefined): ResponseFormat {

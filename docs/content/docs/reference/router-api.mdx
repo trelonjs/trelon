@@ -27,7 +27,7 @@ function defineTrelon<TContext = {}>(options?: TrelonAppOptions<TContext>): Trel
 | :--------- | :-------------------------------------------------------- | :--------------------------------------------------------------------- |
 | `basePath` | `(path: string) => TrelonBuilder<TContext>`               | URL prefix for every route. Use this, never plugin options.            |
 | `context`  | `(def: ContextDefinition) => TrelonBuilder<TBoot & TReq>` | Binds `boot` and `request` context, widening the ambient `AppContext`. |
-| `response` | `(options: ResponseOptions) => TrelonBuilder<TContext>`  | Merges response-validation options.                                    |
+| `response` | `(options: ResponseOptions) => TrelonBuilder<TContext>`   | Merges response-validation options.                                    |
 | `onError`  | `(fn: OnErrorHandler) => TrelonBuilder<TContext>`         | Global handler for unhandled errors. Receives `(err, req)`.            |
 | `notFound` | `(fn: NotFoundHandler) => TrelonBuilder<TContext>`        | Handler for unmatched routes. Receives `{ req, ctx }`.                 |
 

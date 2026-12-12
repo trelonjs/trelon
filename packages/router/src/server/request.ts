@@ -85,9 +85,7 @@ class TrelonRequestImpl implements TrelonRequest {
   }
 
   get [RAW_FACETS](): RawRequestFacets | undefined {
-    return this._base
-      ? this._base[RAW_FACETS]
-      : (this._rawFacets ??= new RawFacetsView(this));
+    return this._base ? this._base[RAW_FACETS] : (this._rawFacets ??= new RawFacetsView(this));
   }
 
   get raw(): Request {
@@ -271,8 +269,7 @@ export function createMiddlewareRequest(
   mount: CompiledMount | string | null,
 ): TrelonRequest {
   const base = req as TrelonRequestImpl;
-  const view = (splat: string) =>
-    new TrelonRequestImpl(undefined, EMPTY_PARAMS, splat, base);
+  const view = (splat: string) => new TrelonRequestImpl(undefined, EMPTY_PARAMS, splat, base);
   if (mount === null) return view("");
   if (typeof mount === "string") {
     return view(resolveSplat(req.path, mount, req.params) ?? "");

@@ -81,24 +81,25 @@ export default t
 Status follows the resource (see [structure.md](structure.md)); the helper makes the literal status part
 of the type so `.returns()` and the client can infer it.
 
-| Helper                           | Status | Use for                                                           |
-| :------------------------------- | :----- | :---------------------------------------------------------------- |
-| `ok(data)` / `json(data, init?)` | `200`  | Read, replace, update                                             |
-| `created(data)`                  | `201`  | Create; add a `Location` header when clients follow it            |
-| `accepted(data?)`                | `202`  | Queued or async work                                              |
-| `noContent()`                    | `204`  | Delete, or an update with no body                                 |
-| `redirect(url, status?)`         | `302`  | Redirect                                                          |
-| `badRequest(data?)`              | `400`  | Malformed syntax the schema cannot express (bad JSON, bad header) |
-| `unauthorized(data?)`            | `401`  | No or invalid credentials                                         |
-| `forbidden(data?)`               | `403`  | Known principal, insufficient rights                              |
-| `notFound(data?)`                | `404`  | Missing item                                                      |
-| `methodNotAllowed(data?)`        | `405`  | Wrong verb on an existing path                                    |
-| `conflict(data?)`                | `409`  | Uniqueness or state conflict                                      |
-| `payloadTooLarge(data?)`         | `413`  | Body over the cap                                                 |
-| `unsupportedMediaType(data?)`    | `415`  | Wrong `Content-Type` for the declared mode                        |
-| `unprocessable(data?)`           | `422`  | Schema-valid but rejected input (`ValidationError` uses this)     |
-| `tooManyRequests(data?)`         | `429`  | Rate limit; set `Retry-After`                                     |
-| `internalServerError(data?)`     | `500`  | Unhandled failure                                                 |
+| Helper                                    | Status | Use for                                                           |
+| :---------------------------------------- | :----- | :---------------------------------------------------------------- |
+| `ok(data)` / `json(data, init?)`          | `200`  | Read, replace, update                                             |
+| `text(data, init?)` / `html(data, init?)` | `200`  | Plain-text or HTML payloads                                       |
+| `created(data)`                           | `201`  | Create; add a `Location` header when clients follow it            |
+| `accepted(data?)`                         | `202`  | Queued or async work                                              |
+| `noContent()`                             | `204`  | Delete, or an update with no body                                 |
+| `redirect(url, init?)`                    | `302`  | Redirect; `init.status` overrides the default                     |
+| `badRequest(data?)`                       | `400`  | Malformed syntax the schema cannot express (bad JSON, bad header) |
+| `unauthorized(data?)`                     | `401`  | No or invalid credentials                                         |
+| `forbidden(data?)`                        | `403`  | Known principal, insufficient rights                              |
+| `notFound(data?)`                         | `404`  | Missing item                                                      |
+| `methodNotAllowed(data?)`                 | `405`  | Wrong verb on an existing path                                    |
+| `conflict(data?)`                         | `409`  | Uniqueness or state conflict                                      |
+| `payloadTooLarge(data?)`                  | `413`  | Body over the cap                                                 |
+| `unsupportedMediaType(data?)`             | `415`  | Wrong `Content-Type` for the declared mode                        |
+| `unprocessable(data?)`                    | `422`  | Schema-valid but rejected input (`ValidationError` uses this)     |
+| `tooManyRequests(data?)`                  | `429`  | Rate limit; set `Retry-After`                                     |
+| `internalServerError(data?)`              | `500`  | Unhandled failure                                                 |
 
 The 422 helper is `unprocessable`; there is no `unprocessableEntity` export.
 
@@ -214,8 +215,8 @@ async function load({ ctx, req }: RouteContext) {
   return findReport(ctx.db, req.params.id);
 }
 
-export default GET.handler(async (args) => {
-  const report = await load(args);
+export default GET.handler(async (cx) => {
+  const report = await load(cx);
   return report ? ok(report) : notFound({ message: "Report not found" });
 });
 ```

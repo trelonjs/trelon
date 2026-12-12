@@ -3,11 +3,7 @@ import type { RouteManifest, RouteManifestEntry } from "@trelon/router/server";
 import type { OpenAPIV3_1 } from "openapi-types";
 import type ts from "typescript";
 
-import {
-  DEFAULT_API_TITLE,
-  DEFAULT_API_VERSION,
-  OPENAPI_META_KEY,
-} from "./constants.js";
+import { DEFAULT_API_TITLE, DEFAULT_API_VERSION, OPENAPI_META_KEY } from "./constants.js";
 import { collectChainMeta } from "./meta.js";
 import {
   buildParameters,

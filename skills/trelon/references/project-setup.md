@@ -32,7 +32,7 @@ pnpm create trelon@latest my-api \
 | `--host`          | `none`, `express`, `fastify`, `hono`, `elysia`                                                     | `none`        | Host pass-through entry; API-only and Vite projects        |
 | `-v, --validator` | `zod`, `valibot`, `arktype`, `none`                                                                | `zod`         | Standard Schema library plus a sample schema               |
 | `--db`            | `drizzle`, `prisma`, `kysely`, `none`                                                              | `none`        | Writes a client module and starter schema, wired into boot |
-| `--driver`        | `sqlite`, `postgres`, `mysql`                                                                      | per ORM       | Required when `--db` is not `none`                         |
+| `--driver`        | `sqlite`, `postgres`, `mysql`                                                                      | `sqlite`      | Database driver used by the `--db` addon                   |
 | `-l, --logger`    | `pino`, `winston`, `none`                                                                          | `none`        | Wired into `ctx.logger`                                    |
 | `--skill`         | boolean                                                                                            | `true`        | Installs the agent skill; `--no-skill` skips it            |
 | `--skip-install`  | boolean                                                                                            | `false`       | Skips dependency install, not the skill                    |

@@ -57,7 +57,8 @@ const api = createClient<AppManifest>({
       type: "(req: Request) => Request | Response | Promise<Request | Response | void> | void",
     },
     onResponse: {
-      description: "Intercept responses before they reach the caller; return a replacement Response.",
+      description:
+        "Intercept responses before they reach the caller; return a replacement Response.",
       type: "(res: Response, req: Request) => Response | Promise<Response | void> | void",
     },
   }}
