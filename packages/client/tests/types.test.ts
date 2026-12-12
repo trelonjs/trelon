@@ -1,29 +1,12 @@
-import type { StandardSchemaV1 } from "@standard-schema/spec";
 import { t } from "@trelon/router";
 import { json } from "@trelon/router/reply";
 import { describe, expectTypeOf, it } from "vitest";
 
 import { createClient, type InferRequestType, type InferResponseType } from "../src/index.js";
-
-// Helper mock standard schema
-function createMockSchema<TInput, TOutput = TInput>(
-  output: TOutput,
-): StandardSchemaV1<TInput, TOutput> {
-  return {
-    "~standard": {
-      version: 1,
-      vendor: "test",
-      validate: () => ({ value: output }),
-      types: {
-        input: undefined as unknown as TInput,
-        output: undefined as unknown as TOutput,
-      },
-    },
-  };
-}
+import { mockSchema } from "./helpers.js";
 
 describe("client type inference tests", () => {
-  const userSchema = createMockSchema<
+  const userSchema = mockSchema<
     { name: string; age?: number },
     { name: string; age: number }
   >({
@@ -31,15 +14,15 @@ describe("client type inference tests", () => {
     age: 30,
   });
 
-  const querySchema = createMockSchema<{ page?: string }, { page: number }>({
+  const querySchema = mockSchema<{ page?: string }, { page: number }>({
     page: 1,
   });
 
-  const paramSchema = createMockSchema<{ id: string }, { id: number }>({
+  const paramSchema = mockSchema<{ id: string }, { id: number }>({
     id: 123,
   });
 
-  const returnSchema = createMockSchema<{ success: boolean; user: { name: string } }>({
+  const returnSchema = mockSchema<{ success: boolean; user: { name: string } }>({
     success: true,
     user: { name: "Alice" },
   });

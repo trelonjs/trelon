@@ -1,4 +1,10 @@
 import type { DbDriver } from "../../core/types.js";
+import {
+  DB_BOOT_BINDING,
+  DRIVER_DEV_PACKAGES,
+  DRIVER_ENV_EXAMPLE,
+  DRIVER_PACKAGES,
+} from "../shared.js";
 import type { AddonDefinition } from "../types.js";
 
 function schemaSource(driver: DbDriver): string {
@@ -85,52 +91,16 @@ export default defineConfig({
 `;
 }
 
-function envExample(driver: DbDriver): string {
-  switch (driver) {
-    case "postgres":
-      return "DATABASE_URL=postgresql://user:password@localhost:5432/mydb\n";
-    case "mysql":
-      return "DATABASE_URL=mysql://user:password@localhost:3306/mydb\n";
-    case "sqlite":
-    default:
-      return "DATABASE_URL=file:./local.db\n";
-  }
-}
-
-function driverPackages(driver: DbDriver): string[] {
-  switch (driver) {
-    case "postgres":
-      return ["pg"];
-    case "mysql":
-      return ["mysql2"];
-    case "sqlite":
-    default:
-      return ["better-sqlite3"];
-  }
-}
-
-function driverDevPackages(driver: DbDriver): string[] {
-  switch (driver) {
-    case "postgres":
-      return ["@types/pg"];
-    case "sqlite":
-      return ["@types/better-sqlite3"];
-    case "mysql":
-    default:
-      return [];
-  }
-}
-
 export const drizzleAddon: AddonDefinition = {
   id: "drizzle",
   category: "database",
   dependencies(ctx) {
     const driver = ctx.driver ?? "sqlite";
-    return ["drizzle-orm", ...driverPackages(driver)];
+    return ["drizzle-orm", ...DRIVER_PACKAGES[driver]];
   },
   devDependencies(ctx) {
     const driver = ctx.driver ?? "sqlite";
-    return ["drizzle-kit", ...driverDevPackages(driver)];
+    return ["drizzle-kit", ...DRIVER_DEV_PACKAGES[driver]];
   },
   scripts() {
     return {
@@ -139,17 +109,13 @@ export const drizzleAddon: AddonDefinition = {
     };
   },
   bootBinding() {
-    return {
-      key: "db",
-      importPath: "./db/index.js",
-      factoryName: "createDb",
-    };
+    return DB_BOOT_BINDING;
   },
   async apply(ctx, write) {
     const driver = ctx.driver ?? "sqlite";
     await write(`${ctx.serverDir}/db/schema.ts`, schemaSource(driver));
     await write(`${ctx.serverDir}/db/index.ts`, dbIndexSource(driver));
     await write("drizzle.config.ts", drizzleConfigSource(driver, ctx.serverDir));
-    await write(".env.example", envExample(driver));
+    await write(".env.example", DRIVER_ENV_EXAMPLE[driver]);
   },
 };

@@ -19,32 +19,34 @@ export class TrelonBuilder<TContext = {}> implements TrelonDefinition<TContext> 
     this.options = options ? { ...options } : {};
   }
 
-  basePath(path: string): this {
-    this.options.basePath = path;
-    return this;
+  // Builders are immutable so a reused builder never leaks state into the builders derived from it.
+  private withOptions(patch: Partial<TrelonAppOptions<any>>): TrelonBuilder<TContext> {
+    return new TrelonBuilder<TContext>({ ...this.options, ...patch });
   }
 
-  response(options: ResponseOptions): this {
-    this.options.response = { ...this.options.response, ...options };
-    return this;
+  basePath(path: string): TrelonBuilder<TContext> {
+    return this.withOptions({ basePath: path });
+  }
+
+  response(options: ResponseOptions): TrelonBuilder<TContext> {
+    return this.withOptions({ response: { ...this.options.response, ...options } });
   }
 
   context<
     TBoot extends Record<string, unknown> = {},
     TRequest extends Record<string, unknown> = {},
   >(ctxDef: ContextDefinition<TBoot, TRequest>): TrelonBuilder<Simplify<TBoot & TRequest>> {
-    this.options.context = ctxDef;
-    return this as unknown as TrelonBuilder<Simplify<TBoot & TRequest>>;
+    return this.withOptions({ context: ctxDef }) as unknown as TrelonBuilder<
+      Simplify<TBoot & TRequest>
+    >;
   }
 
-  notFound(fn: NotFoundHandler<TContext>): this {
-    this.options.notFound = fn;
-    return this;
+  notFound(fn: NotFoundHandler<TContext>): TrelonBuilder<TContext> {
+    return this.withOptions({ notFound: fn });
   }
 
-  onError(fn: OnErrorHandler): this {
-    this.options.onError = fn;
-    return this;
+  onError(fn: OnErrorHandler): TrelonBuilder<TContext> {
+    return this.withOptions({ onError: fn });
   }
 }
 

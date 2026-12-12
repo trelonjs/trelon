@@ -39,7 +39,7 @@ class RawFacetsView implements RawRequestFacets {
   }
 
   get query(): ParsedQuery {
-    return (this._req._rawQuery ??= parseQueryString(this._req._c.req.url));
+    return (this._req._rawQuery ??= parseQueryString(this._req._c!.req.url));
   }
 
   get body(): unknown {
@@ -51,8 +51,14 @@ class RawFacetsView implements RawRequestFacets {
   }
 }
 
+/**
+ * The one request type. A root instance wraps the Hono context; a middleware view
+ * names a base instance and overlays its own `_splat` param, delegating every
+ * other facet to the base so validation coercion still propagates.
+ */
 class TrelonRequestImpl implements TrelonRequest {
-  readonly _c: Context;
+  readonly _base: TrelonRequestImpl | undefined;
+  readonly _c: Context | undefined;
   readonly _rawParams: Record<string, string>;
   _rawQuery: ParsedQuery | undefined = undefined;
   _rawBody: unknown = undefined;
@@ -65,54 +71,81 @@ class TrelonRequestImpl implements TrelonRequest {
   _paramsViewSource: Record<string, string> | undefined = undefined;
   _paramsView: Record<string, string> | undefined = undefined;
 
-  constructor(c: Context, rawParams: Record<string, string>, splat: string | undefined) {
+  constructor(
+    c: Context | undefined,
+    rawParams: Record<string, string>,
+    splat: string | undefined,
+    base?: TrelonRequestImpl | undefined,
+  ) {
+    this._base = base;
     this._c = c;
     this._rawParams = rawParams;
     this._params = rawParams;
     this._splat = splat;
   }
 
-  get [RAW_FACETS](): RawRequestFacets {
-    return (this._rawFacets ??= new RawFacetsView(this));
+  get [RAW_FACETS](): RawRequestFacets | undefined {
+    return this._base
+      ? this._base[RAW_FACETS]
+      : (this._rawFacets ??= new RawFacetsView(this));
   }
 
   get raw(): Request {
-    return this._c.req.raw;
+    return this._base ? this._base.raw : this._c!.req.raw;
   }
 
   get method(): string {
-    return this._c.req.method;
+    return this._base ? this._base.method : this._c!.req.method;
   }
 
   get url(): string {
-    return this._c.req.url;
+    return this._base ? this._base.url : this._c!.req.url;
   }
 
   get path(): string {
-    return this._c.req.path;
+    return this._base ? this._base.path : this._c!.req.path;
   }
 
   get headers(): TrelonHeaders {
-    return (this._headers ??= this._c.req.raw.headers as unknown as TrelonHeaders);
+    return this._base
+      ? this._base.headers
+      : (this._headers ??= this._c!.req.raw.headers as unknown as TrelonHeaders);
   }
 
   get query(): ParsedQuery {
-    return this._query;
+    return this._base ? this._base.query : this._query;
   }
 
   set query(val: ParsedQuery) {
-    this._query = val;
+    if (this._base) {
+      this._base.query = val;
+    } else {
+      this._query = val;
+    }
   }
 
   get body(): unknown {
-    return this._body;
+    return this._base ? this._base.body : this._body;
   }
 
   set body(val: unknown) {
-    this._body = val;
+    if (this._base) {
+      this._base.body = val;
+    } else {
+      this._body = val;
+    }
   }
 
   get params(): Record<string, string> {
+    if (this._base) {
+      const baseParams = this._base.params;
+      if (baseParams === EMPTY_PARAMS && this._splat === "") return EMPTY_SPLAT_PARAMS;
+      if (this._paramsViewSource !== baseParams) {
+        this._paramsViewSource = baseParams;
+        this._paramsView = { ...baseParams, _splat: this._splat! };
+      }
+      return this._paramsView!;
+    }
     if (this._splat === undefined) return this._params;
     if (this._paramsViewSource !== this._params) {
       this._paramsViewSource = this._params;
@@ -122,74 +155,12 @@ class TrelonRequestImpl implements TrelonRequest {
   }
 
   set params(value: Record<string, string>) {
+    if (this._base) {
+      this._base.params = value;
+      return;
+    }
     // `_splat` is a per-view overlay, so it must never persist in the shared facet.
     this._params = stripSplat(value);
-  }
-}
-
-class MiddlewareRequestView implements TrelonRequest {
-  readonly _base: TrelonRequest;
-  readonly _splat: string;
-  _paramsViewSource: Record<string, string> | undefined = undefined;
-  _paramsView: Record<string, string> | undefined = undefined;
-
-  constructor(base: TrelonRequest, splat: string) {
-    this._base = base;
-    this._splat = splat;
-  }
-
-  get [RAW_FACETS](): RawRequestFacets | undefined {
-    return (this._base as { [RAW_FACETS]?: RawRequestFacets })[RAW_FACETS];
-  }
-
-  get raw(): Request {
-    return this._base.raw;
-  }
-
-  get method(): string {
-    return this._base.method;
-  }
-
-  get url(): string {
-    return this._base.url;
-  }
-
-  get path(): string {
-    return this._base.path;
-  }
-
-  get headers(): TrelonHeaders {
-    return this._base.headers;
-  }
-
-  get query(): ParsedQuery {
-    return this._base.query;
-  }
-
-  set query(val: ParsedQuery) {
-    this._base.query = val;
-  }
-
-  get body(): unknown {
-    return this._base.body;
-  }
-
-  set body(val: unknown) {
-    this._base.body = val;
-  }
-
-  get params(): Record<string, string> {
-    const base = this._base.params;
-    if (base === EMPTY_PARAMS && this._splat === "") return EMPTY_SPLAT_PARAMS;
-    if (this._paramsViewSource !== base) {
-      this._paramsViewSource = base;
-      this._paramsView = { ...base, _splat: this._splat };
-    }
-    return this._paramsView!;
-  }
-
-  set params(value: Record<string, string>) {
-    this._base.params = value;
   }
 }
 
@@ -299,11 +270,12 @@ export function createMiddlewareRequest(
   req: TrelonRequest,
   mount: CompiledMount | string | null,
 ): TrelonRequest {
-  if (mount === null) return new MiddlewareRequestView(req, "");
+  const base = req as TrelonRequestImpl;
+  const view = (splat: string) =>
+    new TrelonRequestImpl(undefined, EMPTY_PARAMS, splat, base);
+  if (mount === null) return view("");
   if (typeof mount === "string") {
-    const splat = resolveSplat(req.path, mount, req.params) ?? "";
-    return new MiddlewareRequestView(req, splat);
+    return view(resolveSplat(req.path, mount, req.params) ?? "");
   }
-  const splat = resolveCompiledSplat(req.path, mount, () => req.params);
-  return new MiddlewareRequestView(req, splat);
+  return view(resolveCompiledSplat(req.path, mount, () => req.params));
 }

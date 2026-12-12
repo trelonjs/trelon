@@ -6,7 +6,7 @@ import {
   NITRO_ROUTING_STUB_SOURCE,
   nitroHandlerSource,
   nitroStandaloneAppSource,
-} from "./codegen.js";
+} from "./entries.js";
 import { detectHostServer } from "./host.js";
 import type { TrelonPluginOptions } from "./plugin.js";
 

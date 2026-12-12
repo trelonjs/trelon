@@ -13,6 +13,10 @@ import {
 import { DEFAULT_NITRO_PRESET, isNodeRuntimePreset, PRESET_CHOICES } from "../core/presets.js";
 import { scaffoldProject } from "../core/scaffold-engine.js";
 import {
+  DB_CHOICES,
+  DRIVER_CHOICES,
+  LOGGER_CHOICES,
+  VALIDATOR_CHOICES,
   type DbDriver,
   type DbOdm,
   type DeployPreset,
@@ -181,38 +185,38 @@ export async function promptInteractiveOptions(
   const validator = await selectOptional<ValidatorId>(
     "Standard Schema Validator",
     defaults.validator,
-    [
-      { value: "zod", label: "Zod" },
-      { value: "valibot", label: "Valibot" },
-      { value: "arktype", label: "Arktype" },
-    ],
+    VALIDATOR_CHOICES.map((choice) => ({ value: choice.id, label: choice.label })),
   );
 
-  const db = await selectOptional<DbOdm>("Database ORM / Query Builder", defaults.db, [
-    { value: "drizzle", label: "Drizzle" },
-    { value: "prisma", label: "Prisma" },
-    { value: "kysely", label: "Kysely" },
-  ]);
+  const db = await selectOptional<DbOdm>(
+    "Database ORM / Query Builder",
+    defaults.db,
+    DB_CHOICES.map((choice) => ({ value: choice.id, label: choice.label })),
+  );
 
   const driver = db
     ? (defaults.driver ??
       answer(
         await p.select<DbDriver>({
           message: "Database driver",
-          options: [
-            { value: "sqlite", label: "SQLite", hint: "default" },
-            { value: "postgres", label: "PostgreSQL" },
-            { value: "mysql", label: "MySQL" },
-          ],
+          options: DRIVER_CHOICES.map((choice) => {
+            const option: { value: DbDriver; label: string; hint?: string } = {
+              value: choice.id,
+              label: choice.label,
+            };
+            if (choice.hint) option.hint = choice.hint;
+            return option;
+          }),
           initialValue: "sqlite",
         }),
       ))
     : undefined;
 
-  const logger = await selectOptional<LoggerId>("Logger", defaults.logger, [
-    { value: "pino", label: "Pino" },
-    { value: "winston", label: "Winston" },
-  ]);
+  const logger = await selectOptional<LoggerId>(
+    "Logger",
+    defaults.logger,
+    LOGGER_CHOICES.map((choice) => ({ value: choice.id, label: choice.label })),
+  );
 
   const shouldInstall =
     defaults.skipInstall !== undefined

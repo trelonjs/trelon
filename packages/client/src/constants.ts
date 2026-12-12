@@ -1,15 +1,12 @@
-export const METHOD_MAP = {
-  GET: "$get",
-  POST: "$post",
-  PUT: "$put",
-  PATCH: "$patch",
-  DELETE: "$delete",
-  OPTIONS: "$options",
-  QUERY: "$query",
-} as const;
+import { HTTP_METHODS, type HttpMethodName } from "@trelon/utils";
 
-export type HttpMethodName = keyof typeof METHOD_MAP;
-export type ClientMethodKey = (typeof METHOD_MAP)[HttpMethodName];
+export type { HttpMethodName };
+
+export type ClientMethodKey = `$${Lowercase<HttpMethodName>}`;
+
+export const METHOD_MAP = Object.fromEntries(
+  HTTP_METHODS.map((method) => [method, `$${method.toLowerCase()}`]),
+) as Record<HttpMethodName, ClientMethodKey>;
 
 export const CLIENT_METHODS = new Set<string>(Object.values(METHOD_MAP));
 

@@ -26,29 +26,17 @@
   ],
   "type": "module",
   "sideEffects": false,
-  "main": "./dist/index.cjs",
+  "main": "./dist/index.js",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "import": {
-        "types": "./dist/index.d.ts",
-        "default": "./dist/index.js"
-      },
-      "require": {
-        "types": "./dist/index.d.cts",
-        "default": "./dist/index.cjs"
-      }
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
     },
     "./internal": {
-      "import": {
-        "types": "./dist/url.d.ts",
-        "default": "./dist/url.js"
-      },
-      "require": {
-        "types": "./dist/url.d.cts",
-        "default": "./dist/url.cjs"
-      }
+      "types": "./dist/url.d.ts",
+      "default": "./dist/url.js"
     },
     "./package.json": "./package.json"
   },
@@ -59,7 +47,7 @@
   "scripts": {
     "clean": "rimraf dist",
     "build": "tsdown",
-    "typecheck": "tsc --noEmit -p tsconfig.json && attw --pack . --profile node16",
+    "typecheck": "tsc --noEmit -p tsconfig.json && attw --pack . --profile esm-only",
     "test": "vitest run",
     "lint": "oxlint .",
     "prepublishOnly": "pnpm run build"
@@ -79,6 +67,6 @@
     "vitest": "catalog:"
   },
   "engines": {
-    "node": ">=20.19"
+    "node": ">=22.0.0"
   }
 }

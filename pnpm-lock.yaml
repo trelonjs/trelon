@@ -529,6 +529,9 @@ importers:
       '@arethetypeswrong/cli':
         specifier: 'catalog:'
         version: 0.18.5
+      '@trelon/cli':
+        specifier: workspace:*
+        version: link:../cli
       '@types/yargs':
         specifier: ^17.0.35
         version: 17.0.35

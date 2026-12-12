@@ -44,7 +44,7 @@
   "scripts": {
     "clean": "rimraf dist",
     "build": "tsdown",
-    "typecheck": "tsc --noEmit -p tsconfig.json && attw --pack . --profile node16",
+    "typecheck": "tsc --noEmit -p tsconfig.json && attw --pack . --profile esm-only",
     "test": "vitest run",
     "lint": "oxlint .",
     "prepublishOnly": "pnpm run build"

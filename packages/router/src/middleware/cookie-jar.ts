@@ -49,7 +49,7 @@ export function resolveCookieJarConfig(options: CookieJarOptions = {}): CookieJa
 const COOKIE_NAME_PREFIXES = { secure: "__Secure-", host: "__Host-" } as const;
 const NO_REQUEST_COOKIES: Cookie = Object.freeze(Object.create(null));
 /** Immutable-header responses are rebuilt, and these non-standard fields must survive that. */
-const RESPONSE_EXPANDO_KEYS = ["_data", "_status"] as const;
+const RESPONSE_EXPANDO_KEYS = ["_data", "_status", "_format"] as const;
 
 function prefixedName(name: string, prefix: CookiePrefixOptions | undefined): string {
   return prefix ? COOKIE_NAME_PREFIXES[prefix] + name : name;

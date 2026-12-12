@@ -132,6 +132,54 @@ function compileTerminalExecutor(
   };
 }
 
+/** Builds one layer's handler arguments; provided services spread last so they win name collisions. */
+function layerArgs(
+  req: TrelonRequest,
+  ctx: Record<string, unknown>,
+  state: Record<string, unknown>,
+  services?: Record<string, unknown> | undefined,
+): Record<string, unknown> {
+  const args: Record<string, unknown> = {
+    req,
+    ctx,
+    state,
+    params: req.params,
+    query: req.query,
+  };
+  return services ? { ...args, ...services } : args;
+}
+
+/** Wires `next`/`next.provide` over a layer's downstream dispatch, rejecting a second call. */
+function makeNext(
+  onNext: (state?: Record<string, unknown> | undefined) => Promise<Response>,
+  onProvide: (
+    services: Record<string, unknown>,
+    state?: Record<string, unknown> | undefined,
+  ) => Promise<Response>,
+): NextFunction {
+  let called = false;
+  const next = ((state?: Record<string, unknown> | undefined) => {
+    if (called) {
+      return Promise.reject(new Error("next() called multiple times"));
+    }
+    called = true;
+    return onNext(state);
+  }) as unknown as NextFunction;
+
+  next.provide = ((
+    providedServices: Record<string, unknown>,
+    nextState?: Record<string, unknown> | undefined,
+  ) => {
+    if (called) {
+      return Promise.reject(new Error("next() called multiple times"));
+    }
+    called = true;
+    return onProvide(providedServices, nextState);
+  }) as NextFunction["provide"];
+
+  return next;
+}
+
 export function createPipeline(
   middlewares: readonly MiddlewareHandler[],
   terminalHandler: RouteHandler,
@@ -155,13 +203,7 @@ export function createPipeline(
         ctx: Record<string, unknown>,
       ): Response | Promise<Response> {
         syncCtxState(ctx, EMPTY_STATE);
-        const res = executeTerminal({
-          req,
-          ctx,
-          state: EMPTY_STATE,
-          params: req.params,
-          query: req.query,
-        });
+        const res = executeTerminal(layerArgs(req, ctx, EMPTY_STATE));
         return onReject && res instanceof Promise ? res.catch(onReject) : res;
       };
     }
@@ -177,24 +219,12 @@ export function createPipeline(
         const settled = outcome.then((failure) =>
           failure
             ? rejectValidation(failure, honoContext)
-            : executeTerminal({
-                req,
-                ctx,
-                state: EMPTY_STATE,
-                params: req.params,
-                query: req.query,
-              }),
+            : executeTerminal(layerArgs(req, ctx, EMPTY_STATE)),
         );
         return onReject ? settled.catch(onReject) : settled;
       }
       if (outcome) return rejectValidation(outcome, honoContext);
-      const res = executeTerminal({
-        req,
-        ctx,
-        state: EMPTY_STATE,
-        params: req.params,
-        query: req.query,
-      });
+      const res = executeTerminal(layerArgs(req, ctx, EMPTY_STATE));
       return onReject && res instanceof Promise ? res.catch(onReject) : res;
     };
   }
@@ -222,56 +252,24 @@ export function createPipeline(
       req: TrelonRequest,
       ctx: Record<string, unknown>,
     ): Promise<Response> {
-      let called = false;
-
-      const next = ((nextState?: Record<string, unknown>) => {
-        if (called) {
-          return Promise.reject(new Error("next() called multiple times"));
-        }
-        called = true;
-        const state = nextState ?? EMPTY_STATE;
-        if (nextState) {
-          (ctx as any).state = nextState;
-        }
-        return runTerminal({
-          req,
-          ctx,
-          state,
-          params: req.params,
-          query: req.query,
-        });
-      }) as unknown as NextFunction;
-
-      next.provide = ((
-        providedServices: Record<string, unknown>,
-        nextState?: Record<string, unknown>,
-      ) => {
-        if (called) {
-          return Promise.reject(new Error("next() called multiple times"));
-        }
-        called = true;
-        const state = nextState ?? EMPTY_STATE;
-        syncCtxState(ctx, state, providedServices);
-        return runTerminal(
-          Object.assign(
-            {
-              req,
-              ctx,
-              state,
-              params: req.params,
-              query: req.query,
-            },
-            providedServices,
-          ),
-        );
-      }) as any;
+      const next = makeNext(
+        (nextState) => {
+          const state = nextState ?? EMPTY_STATE;
+          if (nextState) {
+            (ctx as any).state = nextState;
+          }
+          return runTerminal(layerArgs(req, ctx, state));
+        },
+        (providedServices, nextState) => {
+          const state = nextState ?? EMPTY_STATE;
+          syncCtxState(ctx, state, providedServices);
+          return runTerminal(layerArgs(req, ctx, state, providedServices));
+        },
+      );
 
       syncCtxState(ctx, EMPTY_STATE);
       try {
-        const res = middleware(
-          { req, ctx, state: EMPTY_STATE, params: req.params, query: req.query } as any,
-          next,
-        );
+        const res = middleware(layerArgs(req, ctx, EMPTY_STATE) as any, next);
         return res instanceof Promise
           ? res.then(checkResponse, onReject)
           : Promise.resolve(checkResponse(res));
@@ -315,72 +313,40 @@ export function createPipeline(
 
     function invokeMiddleware(index: number): Promise<Response> {
       const middleware = middlewares[index]!;
-      let called = false;
 
-      const next = ((nextState?: Record<string, unknown> | undefined) => {
-        if (called) {
-          return Promise.reject(new Error("next() called multiple times"));
-        }
-        called = true;
+      const next = makeNext(
+        (nextState) => {
+          const mergedState = nextState ? { ...currentState, ...nextState } : currentState;
+          return dispatch(index + 1, mergedState, currentServices, hasServices);
+        },
+        (providedServices, nextState) => {
+          const mergedServices = hasServices
+            ? { ...currentServices, ...providedServices }
+            : providedServices;
+          const mergedState = nextState ? { ...currentState, ...nextState } : currentState;
+          return dispatch(index + 1, mergedState, mergedServices, true);
+        },
+      );
 
-        const mergedState = nextState ? { ...currentState, ...nextState } : currentState;
-        return dispatch(index + 1, mergedState, currentServices, hasServices);
-      }) as unknown as NextFunction;
-
-      next.provide = ((
-        providedServices: Record<string, unknown>,
-        nextState?: Record<string, unknown> | undefined,
-      ) => {
-        if (called) {
-          return Promise.reject(new Error("next() called multiple times"));
-        }
-        called = true;
-
-        const mergedServices = hasServices
-          ? { ...currentServices, ...providedServices }
-          : providedServices;
-        const mergedState = nextState ? { ...currentState, ...nextState } : currentState;
-        return dispatch(index + 1, mergedState, mergedServices, true);
-      }) as any;
-
-      const middlewareArgs = hasServices
-        ? {
-            req,
-            ctx,
-            state: currentState,
-            params: req.params,
-            query: req.query,
-            ...currentServices,
-          }
-        : { req, ctx, state: currentState, params: req.params, query: req.query };
-
-      const res = middleware(middlewareArgs as any, next);
+      const res = middleware(
+        layerArgs(req, ctx, currentState, hasServices ? currentServices : undefined) as any,
+        next,
+      );
       const checkResponse = checkMiddlewareResponses[index]!;
       return res instanceof Promise ? res.then(checkResponse) : Promise.resolve(checkResponse(res));
     }
 
-    function terminalArgs(): Record<string, unknown> {
-      return hasServices
-        ? {
-            req,
-            ctx,
-            state: currentState,
-            params: req.params,
-            query: req.query,
-            ...currentServices,
-          }
-        : { req, ctx, state: currentState, params: req.params, query: req.query };
-    }
-
     function dispatchTerminal(): Promise<Response> {
+      // Built after validation so the handler sees the validated params and query.
+      const args = () =>
+        layerArgs(req, ctx, currentState, hasServices ? currentServices : undefined);
       if (hasRouteSchemas) {
         const validation = validateSchemas(routeSchemas, req, honoContext);
         if (validation instanceof Promise) {
-          return validation.then(() => runTerminal(terminalArgs()));
+          return validation.then(() => runTerminal(args()));
         }
       }
-      // Built after validation so the handler sees the validated params and query.
-      return runTerminal(terminalArgs());
+      return runTerminal(args());
     }
 
     const result = dispatch(0, EMPTY_STATE, EMPTY_SERVICES, false);

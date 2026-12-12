@@ -1,4 +1,3 @@
-import type { StandardSchemaV1 } from "@standard-schema/spec";
 import { t } from "@trelon/router";
 import { json, noContent, ok, text } from "@trelon/router/reply";
 import { blob, buffer, pipe } from "@trelon/router/stream";
@@ -6,25 +5,12 @@ import { describe, expect, it, vi } from "vitest";
 
 import { createClient } from "../src/index.js";
 import { safe } from "../src/safe.js";
-
-function schema<TInput, TOutput = TInput>(): StandardSchemaV1<TInput, TOutput> {
-  return {
-    "~standard": {
-      version: 1,
-      vendor: "test",
-      validate: () => ({ value: undefined as unknown as TOutput }),
-      types: {
-        input: undefined as unknown as TInput,
-        output: undefined as unknown as TOutput,
-      },
-    },
-  };
-}
+import { mockSchema } from "./helpers.js";
 
 const userRoute = t
   .get("/users/:id")
-  .params(schema<{ id: string }>())
-  .returns({ 200: schema<{ id: string; email: string }>(), 404: schema<{ message: string }>() })
+  .params(mockSchema<{ id: string }>())
+  .returns({ 200: mockSchema<{ id: string; email: string }>(), 404: mockSchema<{ message: string }>() })
   .handler(async () => json({ id: "u1", email: "a@b.c" }));
 
 const plainRoute = t.get("/plain").handler(async () => json({ ok: true }));

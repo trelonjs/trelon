@@ -1,4 +1,10 @@
 import type { DbDriver } from "../../core/types.js";
+import {
+  DB_BOOT_BINDING,
+  DRIVER_DEV_PACKAGES,
+  DRIVER_ENV_EXAMPLE,
+  DRIVER_PACKAGES,
+} from "../shared.js";
 import type { AddonDefinition } from "../types.js";
 
 function schemaTypesSource(): string {
@@ -58,64 +64,24 @@ export function createDb() {
   }
 }
 
-function driverPackages(driver: DbDriver): string[] {
-  switch (driver) {
-    case "postgres":
-      return ["pg"];
-    case "mysql":
-      return ["mysql2"];
-    case "sqlite":
-    default:
-      return ["better-sqlite3"];
-  }
-}
-
-function driverDevPackages(driver: DbDriver): string[] {
-  switch (driver) {
-    case "postgres":
-      return ["@types/pg"];
-    case "sqlite":
-      return ["@types/better-sqlite3"];
-    case "mysql":
-    default:
-      return [];
-  }
-}
-
-function envExample(driver: DbDriver): string {
-  switch (driver) {
-    case "postgres":
-      return "DATABASE_URL=postgresql://user:password@localhost:5432/mydb\n";
-    case "mysql":
-      return "DATABASE_URL=mysql://user:password@localhost:3306/mydb\n";
-    case "sqlite":
-    default:
-      return "DATABASE_URL=file:./local.db\n";
-  }
-}
-
 export const kyselyAddon: AddonDefinition = {
   id: "kysely",
   category: "database",
   dependencies(ctx) {
     const driver = ctx.driver ?? "sqlite";
-    return ["kysely", ...driverPackages(driver)];
+    return ["kysely", ...DRIVER_PACKAGES[driver]];
   },
   devDependencies(ctx) {
     const driver = ctx.driver ?? "sqlite";
-    return driverDevPackages(driver);
+    return DRIVER_DEV_PACKAGES[driver];
   },
   bootBinding() {
-    return {
-      key: "db",
-      importPath: "./db/index.js",
-      factoryName: "createDb",
-    };
+    return DB_BOOT_BINDING;
   },
   async apply(ctx, write) {
     const driver = ctx.driver ?? "sqlite";
     await write(`${ctx.serverDir}/db/schema.ts`, schemaTypesSource());
     await write(`${ctx.serverDir}/db/index.ts`, dbIndexSource(driver));
-    await write(".env.example", envExample(driver));
+    await write(".env.example", DRIVER_ENV_EXAMPLE[driver]);
   },
 };

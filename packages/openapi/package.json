@@ -26,34 +26,16 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "import": {
-        "types": "./dist/index.d.ts",
-        "default": "./dist/index.js"
-      },
-      "default": {
-        "types": "./dist/index.d.ts",
-        "default": "./dist/index.js"
-      }
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
     },
     "./plugin": {
-      "import": {
-        "types": "./dist/plugin-entry.d.ts",
-        "default": "./dist/plugin-entry.js"
-      },
-      "default": {
-        "types": "./dist/plugin-entry.d.ts",
-        "default": "./dist/plugin-entry.js"
-      }
+      "types": "./dist/plugin-entry.d.ts",
+      "default": "./dist/plugin-entry.js"
     },
     "./runtime": {
-      "import": {
-        "types": "./dist/runtime.d.ts",
-        "default": "./dist/runtime.js"
-      },
-      "default": {
-        "types": "./dist/runtime.d.ts",
-        "default": "./dist/runtime.js"
-      }
+      "types": "./dist/runtime.d.ts",
+      "default": "./dist/runtime.js"
     },
     "./package.json": "./package.json"
   },
@@ -64,7 +46,7 @@
   "scripts": {
     "clean": "rimraf dist",
     "build": "tsdown",
-    "typecheck": "tsc --noEmit -p tsconfig.json && attw --pack . --profile node16",
+    "typecheck": "tsc --noEmit -p tsconfig.json && attw --pack . --profile esm-only",
     "test": "vitest run",
     "lint": "oxlint .",
     "prepublishOnly": "pnpm run build"

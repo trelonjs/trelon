@@ -1,3 +1,4 @@
+import { LOGGER_BOOT_BINDING } from "../shared.js";
 import type { AddonDefinition } from "../types.js";
 
 export const pinoAddon: AddonDefinition = {
@@ -10,11 +11,7 @@ export const pinoAddon: AddonDefinition = {
     return [];
   },
   bootBinding() {
-    return {
-      key: "logger",
-      importPath: "./logger.js",
-      factoryName: "createLogger",
-    };
+    return LOGGER_BOOT_BINDING;
   },
   async apply(ctx, write) {
     await write(

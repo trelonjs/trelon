@@ -50,33 +50,7 @@ async function validateBodyFacet(
   return finishFacet(req, "body", await executeSchema(schema, raw.body));
 }
 
-async function validateRemainingAfterParams(
-  schemas: RouteSchemas,
-  req: AnyTrelonRequest,
-  raw: RawRequestFacets,
-  c?: Context,
-): Promise<ValidationOutcome> {
-  if (schemas.query) {
-    const failed = finishFacet(req, "query", await executeSchema(schemas.query, raw.query));
-    if (failed) return failed;
-  }
-
-  return validateRemainingAfterQuery(schemas, req, raw, c);
-}
-
-async function validateRemainingAfterQuery(
-  schemas: RouteSchemas,
-  req: AnyTrelonRequest,
-  raw: RawRequestFacets,
-  c?: Context,
-): Promise<ValidationOutcome> {
-  if (!schemas.body) return undefined;
-
-  if (raw.body === undefined && c) {
-    raw.body = await extractBody(c, schemas.body.mode);
-  }
-  return validateBodyFacet(schemas.body.schema, req, raw);
-}
+const FACET_ORDER = ["params", "query"] as const;
 
 /**
  * Validates params, query and body against internal raw inputs in that order,
@@ -95,31 +69,19 @@ export function validateSchemasResult(
   const s = schemas!;
   const raw = getRawRequestFacets(req);
 
-  if (s.params) {
-    const result = executeSchema(s.params, raw.params);
-    if (result instanceof Promise) {
-      return result.then((settled) => {
-        const failed = finishFacet(req, "params", settled);
-        return failed ?? validateRemainingAfterParams(s, req, raw, c);
-      });
+  const runFacet = (index: number): ValidationOutcome | Promise<ValidationOutcome> => {
+    if (index < FACET_ORDER.length) {
+      const facet = FACET_ORDER[index]!;
+      const schema = s[facet];
+      if (!schema) return runFacet(index + 1);
+      const result = executeSchema(schema, raw[facet]);
+      if (result instanceof Promise) {
+        return result.then((settled) => finishFacet(req, facet, settled) ?? runFacet(index + 1));
+      }
+      return finishFacet(req, facet, result) ?? runFacet(index + 1);
     }
-    const failed = finishFacet(req, "params", result);
-    if (failed) return failed;
-  }
 
-  if (s.query) {
-    const result = executeSchema(s.query, raw.query);
-    if (result instanceof Promise) {
-      return result.then((settled) => {
-        const failed = finishFacet(req, "query", settled);
-        return failed ?? validateRemainingAfterQuery(s, req, raw, c);
-      });
-    }
-    const failed = finishFacet(req, "query", result);
-    if (failed) return failed;
-  }
-
-  if (s.body) {
+    if (!s.body) return undefined;
     if (raw.body === undefined && c) {
       return extractBody(c, s.body.mode).then((body) => {
         raw.body = body;
@@ -132,9 +94,9 @@ export function validateSchemasResult(
       return result.then((settled) => finishFacet(req, "body", settled));
     }
     return finishFacet(req, "body", result);
-  }
+  };
 
-  return undefined;
+  return runFacet(0);
 }
 
 /** The 422 envelope for rejected input, shared by the direct path and `app.onError`. */

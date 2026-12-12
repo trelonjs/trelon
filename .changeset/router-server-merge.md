@@ -4,6 +4,7 @@
 "@trelon/plugin": minor
 "@trelon/client": minor
 "@trelon/openapi": minor
+"@trelon/tanstack-query": minor
 "create-trelon": minor
 ---
 
@@ -20,3 +21,6 @@ formerly in utils now live in `@trelon/router` (same public specifiers: root
 error exports, `@trelon/router/reply`, `@trelon/router/stream`). The
 route-path helpers and response-format wire values shared by `@trelon/router`,
 `@trelon/openapi`, and `@trelon/client` are internal and bundled into each.
+
+All packages are ESM-only and require Node.js >= 22; the former CommonJS
+builds are dropped (apps are bundled by Vite or Nitro even when legacy).

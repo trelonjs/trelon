@@ -44,7 +44,7 @@
   "scripts": {
     "clean": "rimraf dist",
     "build": "tsdown",
-    "typecheck": "tsc --noEmit -p tsconfig.json && attw --pack . --profile node16",
+    "typecheck": "tsc --noEmit -p tsconfig.json && attw --pack . --profile esm-only",
     "test": "vitest run",
     "e2e": "pnpm run build && node scripts/scaffold-e2e.mjs",
     "e2e:release": "pnpm run build && node scripts/scaffold-e2e.mjs --release",
@@ -61,6 +61,7 @@
   "devDependencies": {
     "@arethetypeswrong/cli": "catalog:",
     "@types/yargs": "^17.0.35",
+    "@trelon/cli": "workspace:*",
     "publint": "catalog:",
     "rimraf": "^6.1.4",
     "tsdown": "catalog:",
@@ -68,6 +69,6 @@
     "vitest": "catalog:"
   },
   "engines": {
-    "node": ">=20.19"
+    "node": ">=22.0.0"
   }
 }

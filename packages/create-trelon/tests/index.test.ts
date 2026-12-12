@@ -21,12 +21,6 @@ describe("create-trelon API-only scaffolds", () => {
     } catch {}
   });
 
-  it("exports run, runCreateCommand, and scaffoldProject", () => {
-    expect(typeof run).toBe("function");
-    expect(typeof runCreateCommand).toBe("function");
-    expect(typeof scaffoldProject).toBe("function");
-  });
-
   it("scaffolds an API-only project on the Node.js Nitro preset", async () => {
     const targetDir = join(tempDir, "default-app");
     const result = await scaffoldProject({

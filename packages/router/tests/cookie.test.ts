@@ -295,6 +295,7 @@ describe("CookieJar flush", () => {
     const redirect = Response.redirect("http://localhost/next", 302);
     (redirect as any)._data = null;
     (redirect as any)._status = 302;
+    (redirect as any)._format = "redirect";
 
     const flushed = jar.flush(redirect);
     expect(flushed).not.toBe(redirect);
@@ -302,6 +303,7 @@ describe("CookieJar flush", () => {
     expect(flushed.headers.get("location")).toBe("http://localhost/next");
     expect(flushed.headers.getSetCookie()).toEqual(["a=1; Path=/"]);
     expect((flushed as any)._status).toBe(302);
+    expect((flushed as any)._format).toBe("redirect");
     expect("_data" in flushed).toBe(true);
   });
 

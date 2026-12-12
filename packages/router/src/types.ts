@@ -1,4 +1,5 @@
 import type { StandardSchemaV1 } from "@standard-schema/spec";
+import type { HttpMethodName } from "@trelon/utils";
 import type { RequestHeader } from "hono/utils/headers";
 
 import type { BodyMode } from "./shared/media.js";
@@ -31,7 +32,7 @@ export interface RouteSchemas {
   returns?: Record<StatusCode, StandardSchemaV1> | undefined;
 }
 
-export type StandardHttpMethod = "GET" | "POST" | "PUT" | "DELETE" | "PATCH" | "OPTIONS" | "QUERY";
+export type StandardHttpMethod = HttpMethodName;
 
 export type HttpMethod = StandardHttpMethod | "ALL" | "ANY";
 export type HttpNoBodyMethod = "GET";

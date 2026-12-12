@@ -26,89 +26,41 @@
   ],
   "type": "module",
   "sideEffects": false,
-  "main": "./dist/index.cjs",
+  "main": "./dist/index.js",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "import": {
-        "types": "./dist/index.d.ts",
-        "default": "./dist/index.js"
-      },
-      "require": {
-        "types": "./dist/index.d.cts",
-        "default": "./dist/index.cjs"
-      }
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
     },
     "./middleware": {
-      "import": {
-        "types": "./dist/middleware/index.d.ts",
-        "default": "./dist/middleware/index.js"
-      },
-      "require": {
-        "types": "./dist/middleware/index.d.cts",
-        "default": "./dist/middleware/index.cjs"
-      }
+      "types": "./dist/middleware/index.d.ts",
+      "default": "./dist/middleware/index.js"
     },
     "./middleware/*": {
-      "import": {
-        "types": "./dist/middleware/*.d.ts",
-        "default": "./dist/middleware/*.js"
-      },
-      "require": {
-        "types": "./dist/middleware/*.d.cts",
-        "default": "./dist/middleware/*.cjs"
-      }
+      "types": "./dist/middleware/*.d.ts",
+      "default": "./dist/middleware/*.js"
     },
     "./server": {
-      "import": {
-        "types": "./dist/server/index.d.ts",
-        "default": "./dist/server/index.js"
-      },
-      "require": {
-        "types": "./dist/server/index.d.cts",
-        "default": "./dist/server/index.cjs"
-      }
+      "types": "./dist/server/index.d.ts",
+      "default": "./dist/server/index.js"
     },
     "./server/serve": {
-      "import": {
-        "types": "./dist/server/serve.d.ts",
-        "default": "./dist/server/serve.js"
-      },
-      "require": {
-        "types": "./dist/server/serve.d.cts",
-        "default": "./dist/server/serve.cjs"
-      }
+      "types": "./dist/server/serve.d.ts",
+      "default": "./dist/server/serve.js"
     },
     "./server/serve/node": {
-      "import": {
-        "types": "./dist/server/serve-node.d.ts",
-        "default": "./dist/server/serve-node.js"
-      },
-      "require": {
-        "types": "./dist/server/serve-node.d.cts",
-        "default": "./dist/server/serve-node.cjs"
-      }
+      "types": "./dist/server/serve-node.d.ts",
+      "default": "./dist/server/serve-node.js"
     },
     "./reply": {
-      "import": {
-        "types": "./dist/reply.d.ts",
-        "default": "./dist/reply.js"
-      },
-      "require": {
-        "types": "./dist/reply.d.cts",
-        "default": "./dist/reply.cjs"
-      }
+      "types": "./dist/reply.d.ts",
+      "default": "./dist/reply.js"
     },
     "./stream": {
-      "import": {
-        "types": "./dist/stream.d.ts",
-        "default": "./dist/stream.js"
-      },
-      "require": {
-        "types": "./dist/stream.d.cts",
-        "default": "./dist/stream.cjs"
-      }
+      "types": "./dist/stream.d.ts",
+      "default": "./dist/stream.js"
     },
     "./package.json": "./package.json"
   },
@@ -124,7 +76,7 @@
     "bench:node": "pnpm bench:build && node --expose-gc bench/harness.ts",
     "bench:check": "pnpm bench:build && node --expose-gc bench/harness.ts --check",
     "bench:update": "pnpm bench:build && node --expose-gc bench/harness.ts --update-baseline --rounds 15",
-    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p bench/tsconfig.json && tsc --noEmit -p tests/server/tsconfig.json && attw --pack . --profile node16",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p bench/tsconfig.json && tsc --noEmit -p tests/server/tsconfig.json && attw --pack . --profile esm-only",
     "test": "vitest run",
     "lint": "oxlint .",
     "prepublishOnly": "pnpm run build"
@@ -144,6 +96,6 @@
     "vitest": "catalog:"
   },
   "engines": {
-    "node": ">=20.19"
+    "node": ">=22.0.0"
   }
 }

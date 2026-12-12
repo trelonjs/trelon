@@ -1,4 +1,3 @@
-import type { StandardSchemaV1 } from "@standard-schema/spec";
 import { t } from "@trelon/router";
 import { json, notFound, text } from "@trelon/router/reply";
 import { blob } from "@trelon/router/stream";
@@ -11,24 +10,11 @@ import {
   type InferResponseType,
   type SafeData,
 } from "../src/index.js";
-
-function schema<TInput, TOutput = TInput>(): StandardSchemaV1<TInput, TOutput> {
-  return {
-    "~standard": {
-      version: 1,
-      vendor: "test",
-      validate: () => ({ value: undefined as unknown as TOutput }),
-      types: {
-        input: undefined as unknown as TInput,
-        output: undefined as unknown as TOutput,
-      },
-    },
-  };
-}
+import { mockSchema } from "./helpers.js";
 
 const textRoute = t
   .get("/text")
-  .query(schema<{ page?: string }>())
+  .query(mockSchema<{ page?: string }>())
   .handler(async () => text("hello"));
 const jsonRoute = t.get("/json").handler(async () => json({ ok: true }));
 const binaryOrNotFoundRoute = t.get("/file").handler(async () => {

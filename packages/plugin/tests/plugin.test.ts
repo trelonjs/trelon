@@ -18,7 +18,7 @@ import {
   nitroStandaloneAppSource,
   relativeHostImport,
   serveShimSource,
-} from "../src/codegen.js";
+} from "../src/entries.js";
 import { detectHostServer } from "../src/host.js";
 import { detectFullStack, isServerMode, shouldRegenerate, trelonPlugin } from "../src/plugin.js";
 

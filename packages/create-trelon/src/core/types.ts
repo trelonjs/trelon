@@ -20,17 +20,31 @@ export type DeployPreset = string;
 export type HostId = "none" | "express" | "fastify" | "hono" | "elysia";
 
 export type DbOdm = "drizzle" | "prisma" | "kysely";
-export const DB_ODMS: readonly DbOdm[] = ["drizzle", "prisma", "kysely"];
+export const DB_CHOICES: readonly { id: DbOdm; label: string }[] = [
+  { id: "drizzle", label: "Drizzle" },
+  { id: "prisma", label: "Prisma" },
+  { id: "kysely", label: "Kysely" },
+];
 
 export type DbDriver = "postgres" | "sqlite" | "mysql";
-export const DB_DRIVERS: readonly DbDriver[] = ["postgres", "sqlite", "mysql"];
-export const DEFAULT_DB_DRIVER: DbDriver = "sqlite";
+export const DRIVER_CHOICES: readonly { id: DbDriver; label: string; hint?: string }[] = [
+  { id: "sqlite", label: "SQLite", hint: "default" },
+  { id: "postgres", label: "PostgreSQL" },
+  { id: "mysql", label: "MySQL" },
+];
 
 export type LoggerId = "pino" | "winston";
-export const LOGGERS: readonly LoggerId[] = ["pino", "winston"];
+export const LOGGER_CHOICES: readonly { id: LoggerId; label: string }[] = [
+  { id: "pino", label: "Pino" },
+  { id: "winston", label: "Winston" },
+];
 
 export type ValidatorId = "zod" | "arktype" | "valibot";
-export const VALIDATORS: readonly ValidatorId[] = ["zod", "arktype", "valibot"];
+export const VALIDATOR_CHOICES: readonly { id: ValidatorId; label: string }[] = [
+  { id: "zod", label: "Zod" },
+  { id: "valibot", label: "Valibot" },
+  { id: "arktype", label: "Arktype" },
+];
 
 export interface ScaffoldContext {
   projectName: string;

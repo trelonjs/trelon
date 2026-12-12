@@ -240,13 +240,7 @@ export type ClientMethodFn<Entry, Method> =
       ) => ClientMethodReturn<Entry>;
 
 type MethodToClientKey = {
-  GET: "$get";
-  POST: "$post";
-  PUT: "$put";
-  PATCH: "$patch";
-  DELETE: "$delete";
-  OPTIONS: "$options";
-  QUERY: "$query";
+  [K in HttpMethodName]: `$${Lowercase<K>}`;
 };
 
 export type ClientMethods<Methods> = {

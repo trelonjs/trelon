@@ -1,5 +1,10 @@
 import { safe, type ClientRequestOptions } from "@trelon/client";
-import { buildQueryEntries, decodeClientSegment, isDynamicSegment } from "@trelon/client/internal";
+import {
+  buildQueryEntries,
+  clientSegmentParam,
+  decodeClientSegment,
+  isDynamicSegment,
+} from "@trelon/client/internal";
 
 // Structural shapes so `@tanstack/query-core` is never imported at runtime.
 export type TrelonQueryOptions<TData> = {
@@ -39,13 +44,11 @@ const SPLAT_PARAM = "_splat";
 const byKey = ([a]: readonly [string, unknown], [b]: readonly [string, unknown]) =>
   a < b ? -1 : a > b ? 1 : 0;
 
-const paramName = (segment: string) =>
-  segment === SPLAT_SEGMENT || segment === SPLAT_PARAM ? SPLAT_PARAM : segment.slice(1);
-
+/** Same plain-object test as `@trelon/router`'s `isPlainObject`, kept local to avoid a router dep. */
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   if (value === null || typeof value !== "object") return false;
   const proto = Object.getPrototypeOf(value);
-  return proto === null || proto === Object.prototype;
+  return (proto === null || proto === Object.prototype) && !(Symbol.toStringTag in value);
 }
 
 function normalizeBody(value: unknown): unknown {
@@ -75,7 +78,7 @@ function resolvePath(
       continue;
     }
 
-    const name = paramName(segment);
+    const name = clientSegmentParam(segment);
     const raw = param?.[name] ?? (name === SPLAT_PARAM ? param?.[SPLAT_SEGMENT] : undefined);
 
     if (raw === undefined || raw === null) {

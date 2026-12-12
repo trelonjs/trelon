@@ -12,7 +12,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve } from "pathe";
 import { createUnplugin } from "unplugin";
 import type { ViteDevServer } from "vite";
 
-import { emitServeShim, relativeHostImport } from "./codegen.js";
+import { emitServeShim, relativeHostImport } from "./entries.js";
 import { detectHostServer, mountHost } from "./host.js";
 import { setupTrelonNitro } from "./nitro-setup.js";
 

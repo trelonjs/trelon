@@ -10,5 +10,4 @@ export default definePackageBuild({
     "src/server/serve.ts",
     "src/server/serve-node.ts",
   ],
-  cjs: true,
 });

@@ -3,14 +3,18 @@ import yargs from "yargs";
 import { hideBin } from "yargs/helpers";
 
 import { runCreateCommand, type RunCreateCommandOptions } from "./commands/create.js";
-import type {
-  DbDriver,
-  DbOdm,
-  DeployPreset,
-  FrameworkId,
-  HostId,
-  LoggerId,
-  ValidatorId,
+import {
+  DB_CHOICES,
+  DRIVER_CHOICES,
+  LOGGER_CHOICES,
+  VALIDATOR_CHOICES,
+  type DbDriver,
+  type DbOdm,
+  type DeployPreset,
+  type FrameworkId,
+  type HostId,
+  type LoggerId,
+  type ValidatorId,
 } from "./core/types.js";
 import { FRAMEWORK_IDS } from "./frameworks/registry.js";
 import { HOST_IDS } from "./hosts/registry.js";
@@ -53,23 +57,23 @@ export async function run(argv: string[] = hideBin(process.argv)): Promise<void>
           .option("validator", {
             alias: "v",
             type: "string",
-            choices: ["zod", "valibot", "arktype", "none"],
+            choices: [...VALIDATOR_CHOICES.map((choice) => choice.id), "none"],
             description: "Standard Schema validator",
           })
           .option("db", {
             type: "string",
-            choices: ["drizzle", "prisma", "kysely", "none"],
+            choices: [...DB_CHOICES.map((choice) => choice.id), "none"],
             description: "Database ORM / Query builder",
           })
           .option("driver", {
             type: "string",
-            choices: ["sqlite", "postgres", "mysql"],
+            choices: DRIVER_CHOICES.map((choice) => choice.id),
             description: "Database driver",
           })
           .option("logger", {
             alias: "l",
             type: "string",
-            choices: ["pino", "winston", "none"],
+            choices: [...LOGGER_CHOICES.map((choice) => choice.id), "none"],
             description: "Logger addon",
           })
           .option("skip-install", {

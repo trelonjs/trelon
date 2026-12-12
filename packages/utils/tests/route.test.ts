@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_HTTP_METHODS, joinRoutePath, normalizeBasePath } from "../src/route.js";
+import {
+  DEFAULT_HTTP_METHODS,
+  HTTP_METHODS,
+  joinRoutePath,
+  normalizeBasePath,
+} from "../src/route.js";
 
 describe("normalizeBasePath", () => {
   it("returns empty for missing or root base paths", () => {
@@ -22,6 +27,20 @@ describe("joinRoutePath", () => {
     expect(joinRoutePath("/api", "/users")).toBe("/api/users");
     expect(joinRoutePath("/api/", "users")).toBe("/api/users");
     expect(joinRoutePath("/api", "/")).toBe("/api");
+  });
+});
+
+describe("HTTP_METHODS", () => {
+  it("lists every routable method, including OPTIONS and QUERY", () => {
+    expect(HTTP_METHODS).toEqual([
+      "GET",
+      "POST",
+      "PUT",
+      "DELETE",
+      "PATCH",
+      "OPTIONS",
+      "QUERY",
+    ]);
   });
 });
 
