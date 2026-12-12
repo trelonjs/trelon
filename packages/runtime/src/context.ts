@@ -1,6 +1,6 @@
-import type { ContextDefinition } from "@taserjs/router";
+import type { ContextDefinition } from "@trelon/router";
 
-export { createContext } from "@taserjs/router";
+export { createContext } from "@trelon/router";
 
 export interface BootManager {
   getBoot: () => Promise<Record<string, unknown>>;

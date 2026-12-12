@@ -2,8 +2,8 @@ import { STATUS_CODES } from "node:http";
 
 import { toOpenAPISchema } from "@standard-community/standard-openapi";
 import type { StandardSchemaV1 } from "@standard-schema/spec";
-import type { RouteManifest, RouteManifestEntry, TaserDefinition } from "@taserjs/runtime";
-import { DEFAULT_HTTP_METHODS, joinRoutePath, normalizeBasePath } from "@taserjs/utils";
+import type { RouteManifest, RouteManifestEntry, TrelonDefinition } from "@trelon/runtime";
+import { DEFAULT_HTTP_METHODS, joinRoutePath, normalizeBasePath } from "@trelon/utils";
 import type { OpenAPIV3_1 } from "openapi-types";
 import type ts from "typescript";
 
@@ -32,7 +32,7 @@ import {
 
 export interface GenerateOpenApiOptions {
   readonly manifest: RouteManifest;
-  readonly taser?: TaserDefinition<any> | undefined;
+  readonly trelon?: TrelonDefinition<any> | undefined;
   readonly routesGenPath?: string | undefined;
   readonly cwd?: string | undefined;
   readonly tsconfigPath?: string | undefined;
@@ -396,7 +396,7 @@ function pickValidationErrorSchemaName(
 
   for (let index = 0; ; index += 1) {
     const suffix = index === 0 ? "" : String(index + 1);
-    const candidate = `Taser${VALIDATION_ERROR_SCHEMA_NAME}${suffix}`;
+    const candidate = `Trelon${VALIDATION_ERROR_SCHEMA_NAME}${suffix}`;
     if (!schemas[candidate] || schemas[candidate] === VALIDATION_ERROR_SCHEMA) return candidate;
   }
 }
@@ -716,9 +716,9 @@ function sortPaths(paths: OpenAPIV3_1.PathsObject): OpenAPIV3_1.PathsObject {
 export async function generateOpenApi(
   options: GenerateOpenApiOptions,
 ): Promise<GenerateOpenApiResult> {
-  const { manifest, taser } = options;
-  const effectiveBasePath = resolveEffectiveBasePath(taser?.options?.basePath, options.servers);
-  const hasOnError = Boolean(taser?.options?.onError);
+  const { manifest, trelon } = options;
+  const effectiveBasePath = resolveEffectiveBasePath(trelon?.options?.basePath, options.servers);
+  const hasOnError = Boolean(trelon?.options?.onError);
 
   const analyzer =
     options.routesGenPath && options.cwd
@@ -776,7 +776,7 @@ export async function generateOpenApi(
       const httpMethods = expandHttpMethods(methodKey, routeDef).filter((method) => {
         if (method === "query") {
           console.warn(
-            `[taserjs/openapi] Skipping QUERY ${canonicalPath}: OpenAPI 3.1.0 does not support the QUERY method.`,
+            `[trelon/openapi] Skipping QUERY ${canonicalPath}: OpenAPI 3.1.0 does not support the QUERY method.`,
           );
           return false;
         }

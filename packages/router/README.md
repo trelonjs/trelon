@@ -1,19 +1,19 @@
-# @taserjs/router
+# @trelon/router
 
-Type-safe route builder and middleware composition for Taser.js.
+Type-safe route builder and middleware composition for Trelon.
 
 ## Installation
 
 ```bash
-npm install @taserjs/router
+npm install @trelon/router
 # or
-pnpm add @taserjs/router
+pnpm add @trelon/router
 ```
 
 ## Documentation
 
-Guides and API reference: [taserjs.dev](https://taserjs.dev)
+Guides and API reference: [trelon.dev](https://trelon.dev)
 
 ## License
 
-[ISC](https://github.com/taserjs/taserjs/blob/main/LICENSE)
+[ISC](https://github.com/trelonjs/trelon/blob/main/LICENSE)

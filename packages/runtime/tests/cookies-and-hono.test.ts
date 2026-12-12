@@ -1,11 +1,11 @@
-import { t } from "@taserjs/router";
-import { cookie } from "@taserjs/router/middleware/cookie";
-import { json } from "@taserjs/utils";
+import { t } from "@trelon/router";
+import { cookie } from "@trelon/router/middleware/cookie";
+import { json } from "@trelon/utils";
 import { setCookie } from "hono/cookie";
 import { cors } from "hono/cors";
 import { describe, it, expect } from "vitest";
 
-import { createTaserApp } from "../src/index.js";
+import { createTrelonApp } from "../src/index.js";
 
 describe("Dynamic Services, Cookie Middleware, and t.hono Adapter Integration", () => {
   it("injects services via next.provide across layout hierarchy and accesses them as top-level destructured siblings", async () => {
@@ -38,7 +38,7 @@ describe("Dynamic Services, Cookie Middleware, and t.hono Adapter Integration", 
       });
     });
 
-    const app = createTaserApp({
+    const app = createTrelonApp({
       layouts: {
         "/*": rootLayout,
         "/admin/*": adminLayout,
@@ -87,7 +87,7 @@ describe("Dynamic Services, Cookie Middleware, and t.hono Adapter Integration", 
       return json({ ok: true });
     });
 
-    const app = createTaserApp({
+    const app = createTrelonApp({
       layouts: { "/*": rootLayout },
       routes: {
         "/auth/login": { POST: { layouts: ["/*"], route: loginRoute } },
@@ -137,7 +137,7 @@ describe("Dynamic Services, Cookie Middleware, and t.hono Adapter Integration", 
   it("t.hono fluent adapter handles early returns, header mutation, and integrates with hono/cors", async () => {
     const corsMw = t.hono(
       cors({
-        origin: "https://taser.dev",
+        origin: "https://trelon.dev",
         allowMethods: ["GET", "POST"],
         allowHeaders: ["Content-Type", "Authorization"],
       }),
@@ -155,10 +155,10 @@ describe("Dynamic Services, Cookie Middleware, and t.hono Adapter Integration", 
     const layout = t.layout("/*").use(corsMw).use(authHonoMw);
 
     const route = t.get("/api/data").handler(async () => {
-      return json({ message: "hello from taser" });
+      return json({ message: "hello from trelon" });
     });
 
-    const app = createTaserApp({
+    const app = createTrelonApp({
       layouts: { "/*": layout },
       routes: {
         "/api/data": {
@@ -170,31 +170,31 @@ describe("Dynamic Services, Cookie Middleware, and t.hono Adapter Integration", 
     // 1. Unauthenticated request short-circuits via Hono middleware early return
     const unauthRes = await app.request("/api/data", {
       method: "GET",
-      headers: { Origin: "https://taser.dev" },
+      headers: { Origin: "https://trelon.dev" },
     });
 
     expect(unauthRes.status).toBe(401);
     expect(await unauthRes.json()).toEqual({ error: "Unauthorized" });
     // CORS headers applied even on early return
-    expect(unauthRes.headers.get("Access-Control-Allow-Origin")).toBe("https://taser.dev");
+    expect(unauthRes.headers.get("Access-Control-Allow-Origin")).toBe("https://trelon.dev");
 
     // 2. Authenticated GET request runs through pipeline and sets all headers
     const authRes = await app.request("/api/data", {
       method: "GET",
       headers: {
-        Origin: "https://taser.dev",
+        Origin: "https://trelon.dev",
         Authorization: "Bearer valid-token",
       },
     });
 
     expect(authRes.status).toBe(200);
-    expect(authRes.headers.get("Access-Control-Allow-Origin")).toBe("https://taser.dev");
+    expect(authRes.headers.get("Access-Control-Allow-Origin")).toBe("https://trelon.dev");
     expect(authRes.headers.get("Vary")).toContain("Origin");
     expect(authRes.headers.get("X-Custom-Hono")).toBe("active");
     expect(authRes.headers.get("X-Hono-Finished")).toBe("true");
 
     const body = await authRes.json();
-    expect(body).toEqual({ message: "hello from taser" });
+    expect(body).toEqual({ message: "hello from trelon" });
   });
 
   it("merges cookies and headers when cookie middleware and Hono middlewares run together", async () => {
@@ -210,11 +210,11 @@ describe("Dynamic Services, Cookie Middleware, and t.hono Adapter Integration", 
       .use(cookie());
 
     const route = t.get("/session").handler(async ({ cookies }: any) => {
-      cookies.set("taser_cookie", "from_taser_jar", { path: "/" });
+      cookies.set("trelon_cookie", "from_trelon_jar", { path: "/" });
       return json({ authenticated: true });
     });
 
-    const app = createTaserApp({
+    const app = createTrelonApp({
       layouts: { "/*": rootLayout },
       routes: {
         "/session": {
@@ -234,7 +234,7 @@ describe("Dynamic Services, Cookie Middleware, and t.hono Adapter Integration", 
     const cookies = res.headers.getSetCookie();
     expect(cookies.length).toBe(2);
     expect(cookies.some((c) => c.includes("hono_cookie=from_hono_mw"))).toBe(true);
-    expect(cookies.some((c) => c.includes("taser_cookie=from_taser_jar"))).toBe(true);
+    expect(cookies.some((c) => c.includes("trelon_cookie=from_trelon_jar"))).toBe(true);
   });
 
   it("isolates cookie management to the subtree where cookie middleware is mounted without polluting siblings", async () => {
@@ -254,7 +254,7 @@ describe("Dynamic Services, Cookie Middleware, and t.hono Adapter Integration", 
       );
     });
 
-    const app = createTaserApp({
+    const app = createTrelonApp({
       layouts: {
         "/auth/*": authLayout,
       },
@@ -279,7 +279,7 @@ describe("Dynamic Services, Cookie Middleware, and t.hono Adapter Integration", 
     expect(await apiRes.json()).toEqual({ data: 123 });
   });
 
-  it("integrates t.hono(mw, refine) seamlessly into createTaserApp pipeline and handlers", async () => {
+  it("integrates t.hono(mw, refine) seamlessly into createTrelonApp pipeline and handlers", async () => {
     // 1. Root layout with bare t.hono middleware (e.g. CORS)
     // 2. Sub-layout with t.hono(mw, refine) simulating JWT / auth middleware setting c.set("user")
     const authMw = t.hono(
@@ -315,7 +315,7 @@ describe("Dynamic Services, Cookie Middleware, and t.hono Adapter Integration", 
         });
       });
 
-    const app = createTaserApp({
+    const app = createTrelonApp({
       layouts: {
         "/protected/*": protectedLayout,
       },
@@ -348,15 +348,15 @@ describe("Dynamic Services, Cookie Middleware, and t.hono Adapter Integration", 
   });
 
   describe("cookies when the request does not return normally", () => {
-    function appWithCookieRoute(handler: (args: any) => unknown, taser?: any) {
-      return createTaserApp(
+    function appWithCookieRoute(handler: (args: any) => unknown, trelon?: any) {
+      return createTrelonApp(
         {
           layouts: { "/*": t.layout("/*").use(cookie()) },
           routes: {
             "/work": { POST: { layouts: ["/*"], route: t.post("/work").handler(handler as any) } },
           },
         },
-        taser,
+        trelon,
       );
     }
 
@@ -388,7 +388,7 @@ describe("Dynamic Services, Cookie Middleware, and t.hono Adapter Integration", 
           cookies.set("refreshed", "1", { path: "/" });
           throw new Error("boom");
         },
-        { kind: "taser", options: { onError: () => new Response("custom", { status: 500 }) } },
+        { kind: "trelon", options: { onError: () => new Response("custom", { status: 500 }) } },
       );
 
       const res = await app.request("/work", { method: "POST" });
@@ -404,7 +404,7 @@ describe("Dynamic Services, Cookie Middleware, and t.hono Adapter Integration", 
           validate: () => ({ issues: [{ message: "nope" }] }),
         },
       } as any;
-      const app = createTaserApp({
+      const app = createTrelonApp({
         layouts: { "/*": t.layout("/*").use(cookie()) },
         routes: {
           "/work": {

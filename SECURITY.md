@@ -2,7 +2,7 @@
 
 ## Supported Versions
 
-Taser.js is pre-1.0. All `@taserjs/*` packages and `create-taserjs` are released together under one version, and security fixes land only in the latest release.
+Trelon is pre-1.0. All `@trelon/*` packages and `create-trelon` are released together under one version, and security fixes land only in the latest release.
 
 | Version  | Supported |
 | :------- | :-------- |
@@ -15,7 +15,7 @@ Please do not open a public issue, pull request, or Discord message for a suspec
 
 Report it privately through GitHub:
 
-1. Open [Report a vulnerability](https://github.com/taserjs/taserjs/security/advisories/new) in the repository's **Security** tab.
+1. Open [Report a vulnerability](https://github.com/trelonjs/trelon/security/advisories/new) in the repository's **Security** tab.
 2. Describe the issue, the affected package and version, and steps or a minimal reproduction.
 3. Include the impact you expect (for example request smuggling, validation bypass, or arbitrary file write during generation).
 
@@ -25,14 +25,14 @@ You can expect an acknowledgement within 5 business days. We will keep you updat
 
 In scope:
 
-- `@taserjs/router`, `@taserjs/runtime`, `@taserjs/utils`, `@taserjs/client`
-- `@taserjs/cli`, `@taserjs/plugin`, `create-taserjs` (for example unsafe file writes, path traversal during route scanning, or code injection into generated files)
+- `@trelon/router`, `@trelon/runtime`, `@trelon/utils`, `@trelon/client`
+- `@trelon/cli`, `@trelon/plugin`, `create-trelon` (for example unsafe file writes, path traversal during route scanning, or code injection into generated files)
 
 Out of scope:
 
-- Vulnerabilities in third-party dependencies (Hono, srvx, Vite, Nitro, and so on). Report those upstream; tell us if Taser.js needs a version bump to pick up a fix.
+- Vulnerabilities in third-party dependencies (Hono, srvx, Vite, Nitro, and so on). Report those upstream; tell us if Trelon needs a version bump to pick up a fix.
 - Issues in the `examples/` apps or the documentation site that do not affect published packages.
-- Application-level security mistakes in projects built with Taser.js, such as missing authentication on a route.
+- Application-level security mistakes in projects built with Trelon, such as missing authentication on a route.
 
 ## Disclosure
 

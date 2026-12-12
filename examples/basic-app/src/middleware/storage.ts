@@ -1,4 +1,4 @@
-import { middleware } from "@taserjs/router";
+import { middleware } from "@trelon/router";
 
 /**
  * Storage — mounted by the /admin/* layout, beside auth.

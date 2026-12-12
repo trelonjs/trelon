@@ -1,6 +1,6 @@
-import { openapi } from "@taserjs/openapi";
-import { t } from "@taserjs/router";
-import { json } from "@taserjs/router/reply";
+import { openapi } from "@trelon/openapi";
+import { t } from "@trelon/router";
+import { json } from "@trelon/router/reply";
 
 export default t
   .get("/admin/settings")

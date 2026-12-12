@@ -5,7 +5,7 @@ import { SectionSeparator } from "./section-separator";
 /**
  * Two sources, both verifiable:
  *   - throughput: packages/runtime/bench/baseline.json (Node 24.7.0, 15 rounds, vs. raw Hono)
- *   - size: bundlephobia.com/package/@taserjs/router (11,307 B min / 4,207 B gzip at v0.3.2)
+ *   - size: bundlephobia.com/package/@trelon/client (3,683 B min / 1,576 B gzip)
  */
 const PROOFS = [
   {
@@ -21,19 +21,19 @@ const PROOFS = [
     href: "/docs/how-it-works/request-lifecycle",
   },
   {
-    value: "11.3 kB",
+    value: "3.7 kB",
     unit: "minified",
-    label: "router, dependencies excluded",
-    detail: "the whole @taserjs/router package",
-    href: "https://bundlephobia.com/package/@taserjs/router",
+    label: "client, dependencies excluded",
+    detail: "the whole @trelon/client package",
+    href: "https://bundlephobia.com/package/@trelon/client",
     external: true,
   },
   {
-    value: "4.2 kB",
+    value: "1.6 kB",
     unit: "minified + gzipped",
     label: "what ships to the browser",
     detail: "measured by bundlephobia",
-    href: "https://bundlephobia.com/package/@taserjs/router",
+    href: "https://bundlephobia.com/package/@trelon/client",
     external: true,
   },
 ];
@@ -83,7 +83,7 @@ export function ProofSection() {
           <span className="text-fd-muted-foreground">packages/runtime/bench/baseline.json</span>).
           Size measured by{" "}
           <a
-            href="https://bundlephobia.com/package/@taserjs/router"
+            href="https://bundlephobia.com/package/@trelon/client"
             target="_blank"
             rel="noopener noreferrer"
             className="text-fd-primary hover:underline"

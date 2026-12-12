@@ -4,36 +4,36 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { closeTaserWatcher, createTaser } from "../src/next.js";
+import { closeTrelonWatcher, createTrelon } from "../src/next.js";
 
-describe("@taserjs/plugin next adapter", () => {
+describe("@trelon/plugin next adapter", () => {
   let tempDir: string;
   let manifestFile: string;
 
   beforeEach(() => {
-    tempDir = mkdtempSync(join(tmpdir(), "taser-next-test-"));
+    tempDir = mkdtempSync(join(tmpdir(), "trelon-next-test-"));
     const routesDir = join(tempDir, "src", "server", "routes");
-    manifestFile = join(tempDir, "src", "server", ".taserjs", "routes.gen.ts");
+    manifestFile = join(tempDir, "src", "server", ".trelon", "routes.gen.ts");
     mkdirSync(routesDir, { recursive: true });
 
     writeFileSync(
-      join(tempDir, "taserjs.config.ts"),
+      join(tempDir, "trelon.config.ts"),
       'export default { serverDir: "src/server" };\n',
     );
     writeFileSync(
       join(routesDir, "ping.get.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.get("/ping").handler(() => Response.json({ ping: "pong" }));\n',
+      'import { t } from "@trelon/router";\nexport default t.get("/ping").handler(() => Response.json({ ping: "pong" }));\n',
     );
   });
 
   afterEach(async () => {
-    await closeTaserWatcher();
+    await closeTrelonWatcher();
     rmSync(tempDir, { recursive: true, force: true });
   });
 
   it("generates the manifest on config load and keeps the user's config", async () => {
     const userWebpack = vi.fn((config: any) => ({ ...config, touched: true }));
-    const enhanced: any = createTaser({ cwd: tempDir })({
+    const enhanced: any = createTrelon({ cwd: tempDir })({
       reactStrictMode: true,
       webpack: userWebpack,
     });
@@ -53,7 +53,7 @@ describe("@taserjs/plugin next adapter", () => {
 
     it("keeps the settings a sync function config returns", async () => {
       const userWebpack = vi.fn((config: any) => ({ ...config, touched: true }));
-      const enhanced = createTaser({ cwd: tempDir })((receivedPhase: string) => ({
+      const enhanced = createTrelon({ cwd: tempDir })((receivedPhase: string) => ({
         reactStrictMode: receivedPhase === phase,
         webpack: userWebpack,
       }));
@@ -68,7 +68,7 @@ describe("@taserjs/plugin next adapter", () => {
     });
 
     it("keeps the settings an async function config resolves to", async () => {
-      const enhanced = createTaser({ cwd: tempDir })(async () => ({
+      const enhanced = createTrelon({ cwd: tempDir })(async () => ({
         reactStrictMode: true,
         turbopack: { root: "/" },
       }));
@@ -84,13 +84,13 @@ describe("@taserjs/plugin next adapter", () => {
       const userConfig = vi.fn(() => ({}));
       const defaultConfig = { reactStrictMode: false };
 
-      await createTaser({ cwd: tempDir })(userConfig)(phase, { defaultConfig });
+      await createTrelon({ cwd: tempDir })(userConfig)(phase, { defaultConfig });
 
       expect(userConfig).toHaveBeenCalledWith(phase, { defaultConfig });
     });
 
     it("still generates the manifest on config load", async () => {
-      createTaser({ cwd: tempDir })(() => ({}));
+      createTrelon({ cwd: tempDir })(() => ({}));
 
       await vi.waitFor(() => expect(existsSync(manifestFile)).toBe(true));
     });
@@ -102,7 +102,7 @@ describe("@taserjs/plugin next adapter", () => {
     writeFileSync(brokenRoute, "export const notARoute = 1;\n");
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
 
-    createTaser({ cwd: tempDir })();
+    createTrelon({ cwd: tempDir })();
     await vi.waitFor(() => expect(consoleError).toHaveBeenCalled());
     expect(existsSync(manifestFile)).toBe(false);
 
@@ -114,15 +114,15 @@ describe("@taserjs/plugin next adapter", () => {
   });
 
   it("injects the webpack plugin when the user has no webpack hook", () => {
-    const enhanced: any = createTaser({ cwd: tempDir })();
+    const enhanced: any = createTrelon({ cwd: tempDir })();
 
     expect(enhanced.webpack({}, {}).plugins).toHaveLength(1);
   });
 
-  it("executes configured TaserPlugins during config load", async () => {
-    const artifact = join(tempDir, "src", "server", ".taserjs", "plugin-ran.txt");
+  it("executes configured TrelonPlugins during config load", async () => {
+    const artifact = join(tempDir, "src", "server", ".trelon", "plugin-ran.txt");
     writeFileSync(
-      join(tempDir, "taserjs.config.ts"),
+      join(tempDir, "trelon.config.ts"),
       `import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 export default {
@@ -143,7 +143,7 @@ export default {
 `,
     );
 
-    createTaser({ cwd: tempDir })();
+    createTrelon({ cwd: tempDir })();
     await vi.waitFor(() => expect(existsSync(artifact)).toBe(true), { timeout: 5000 });
     await vi.waitFor(() =>
       expect(readFileSync(manifestFile, "utf-8")).toContain("{ plugins: [testRuntime] }"),

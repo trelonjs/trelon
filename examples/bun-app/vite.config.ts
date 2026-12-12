@@ -1,6 +1,6 @@
-import { taser } from "@taserjs/plugin/vite";
+import { trelon } from "@trelon/plugin/vite";
 import { defineConfig } from "vite";
 
 export default defineConfig({
-  plugins: [taser()],
+  plugins: [trelon()],
 });

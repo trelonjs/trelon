@@ -135,26 +135,26 @@ importers:
 
   examples/basic-app:
     dependencies:
-      '@taserjs/client':
+      '@trelon/client':
         specifier: workspace:*
         version: link:../../packages/client
-      '@taserjs/openapi':
+      '@trelon/openapi':
         specifier: workspace:*
         version: link:../../packages/openapi
-      '@taserjs/router':
+      '@trelon/router':
         specifier: workspace:*
         version: link:../../packages/router
-      '@taserjs/runtime':
+      '@trelon/runtime':
         specifier: workspace:*
         version: link:../../packages/runtime
       zod:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
-      '@taserjs/cli':
+      '@trelon/cli':
         specifier: workspace:*
         version: link:../../packages/cli
-      '@taserjs/plugin':
+      '@trelon/plugin':
         specifier: workspace:*
         version: link:../../packages/plugin
       '@types/node':
@@ -175,23 +175,23 @@ importers:
 
   examples/bun-app:
     dependencies:
-      '@taserjs/client':
+      '@trelon/client':
         specifier: workspace:*
         version: link:../../packages/client
-      '@taserjs/router':
+      '@trelon/router':
         specifier: workspace:*
         version: link:../../packages/router
-      '@taserjs/runtime':
+      '@trelon/runtime':
         specifier: workspace:*
         version: link:../../packages/runtime
       zod:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
-      '@taserjs/cli':
+      '@trelon/cli':
         specifier: workspace:*
         version: link:../../packages/cli
-      '@taserjs/plugin':
+      '@trelon/plugin':
         specifier: workspace:*
         version: link:../../packages/plugin
       '@types/bun':
@@ -209,13 +209,13 @@ importers:
 
   examples/hono-app:
     dependencies:
-      '@taserjs/client':
+      '@trelon/client':
         specifier: workspace:*
         version: link:../../packages/client
-      '@taserjs/router':
+      '@trelon/router':
         specifier: workspace:*
         version: link:../../packages/router
-      '@taserjs/runtime':
+      '@trelon/runtime':
         specifier: workspace:*
         version: link:../../packages/runtime
       hono:
@@ -231,10 +231,10 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
-      '@taserjs/cli':
+      '@trelon/cli':
         specifier: workspace:*
         version: link:../../packages/cli
-      '@taserjs/plugin':
+      '@trelon/plugin':
         specifier: workspace:*
         version: link:../../packages/plugin
       '@types/node':
@@ -252,13 +252,13 @@ importers:
 
   examples/next-app:
     dependencies:
-      '@taserjs/client':
+      '@trelon/client':
         specifier: workspace:*
         version: link:../../packages/client
-      '@taserjs/router':
+      '@trelon/router':
         specifier: workspace:*
         version: link:../../packages/router
-      '@taserjs/runtime':
+      '@trelon/runtime':
         specifier: workspace:*
         version: link:../../packages/runtime
       next:
@@ -274,10 +274,10 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
-      '@taserjs/cli':
+      '@trelon/cli':
         specifier: workspace:*
         version: link:../../packages/cli
-      '@taserjs/plugin':
+      '@trelon/plugin':
         specifier: workspace:*
         version: link:../../packages/plugin
       '@types/node':
@@ -301,23 +301,23 @@ importers:
 
   examples/nitro-app:
     dependencies:
-      '@taserjs/client':
+      '@trelon/client':
         specifier: workspace:*
         version: link:../../packages/client
-      '@taserjs/router':
+      '@trelon/router':
         specifier: workspace:*
         version: link:../../packages/router
-      '@taserjs/runtime':
+      '@trelon/runtime':
         specifier: workspace:*
         version: link:../../packages/runtime
       zod:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
-      '@taserjs/cli':
+      '@trelon/cli':
         specifier: workspace:*
         version: link:../../packages/cli
-      '@taserjs/plugin':
+      '@trelon/plugin':
         specifier: workspace:*
         version: link:../../packages/plugin
       '@types/node':
@@ -344,13 +344,13 @@ importers:
       '@tanstack/react-start':
         specifier: ^1.170.0
         version: 1.170.0(@types/react@19.3.3)(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.3.4)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
-      '@taserjs/client':
+      '@trelon/client':
         specifier: workspace:*
         version: link:../../packages/client
-      '@taserjs/router':
+      '@trelon/router':
         specifier: workspace:*
         version: link:../../packages/router
-      '@taserjs/runtime':
+      '@trelon/runtime':
         specifier: workspace:*
         version: link:../../packages/runtime
       nitro:
@@ -366,10 +366,10 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
-      '@taserjs/cli':
+      '@trelon/cli':
         specifier: workspace:*
         version: link:../../packages/cli
-      '@taserjs/plugin':
+      '@trelon/plugin':
         specifier: workspace:*
         version: link:../../packages/plugin
       '@types/node':
@@ -396,13 +396,13 @@ importers:
 
   examples/vue-app:
     dependencies:
-      '@taserjs/client':
+      '@trelon/client':
         specifier: workspace:*
         version: link:../../packages/client
-      '@taserjs/router':
+      '@trelon/router':
         specifier: workspace:*
         version: link:../../packages/router
-      '@taserjs/runtime':
+      '@trelon/runtime':
         specifier: workspace:*
         version: link:../../packages/runtime
       '@vueuse/core':
@@ -415,10 +415,10 @@ importers:
         specifier: ^5.6.1
         version: 5.6.1(@vue/compiler-sfc@3.5.47)(esbuild@0.28.2)(rolldown@1.3.4)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(vue@3.5.47(typescript@6.0.3))
     devDependencies:
-      '@taserjs/cli':
+      '@trelon/cli':
         specifier: workspace:*
         version: link:../../packages/cli
-      '@taserjs/plugin':
+      '@trelon/plugin':
         specifier: workspace:*
         version: link:../../packages/plugin
       '@tsconfig/node24':
@@ -470,10 +470,10 @@ importers:
         specifier: ^2.0.3
         version: 2.0.3
     devDependencies:
-      '@taserjs/router':
+      '@trelon/router':
         specifier: workspace:*
         version: link:../router
-      '@taserjs/runtime':
+      '@trelon/runtime':
         specifier: workspace:*
         version: link:../runtime
       publint:
@@ -501,13 +501,13 @@ importers:
       '@hono/node-server':
         specifier: ^2.1.11
         version: 2.1.11(hono@4.13.23)
-      '@taserjs/router':
+      '@trelon/router':
         specifier: workspace:*
         version: link:../router
-      '@taserjs/runtime':
+      '@trelon/runtime':
         specifier: workspace:*
         version: link:../runtime
-      '@taserjs/utils':
+      '@trelon/utils':
         specifier: workspace:*
         version: link:../utils
       publint:
@@ -526,7 +526,7 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
-  packages/create-taserjs:
+  packages/create-trelon:
     dependencies:
       '@clack/prompts':
         specifier: ^1.9.0
@@ -574,7 +574,7 @@ importers:
       '@standard-schema/spec':
         specifier: 'catalog:'
         version: 1.1.0
-      '@taserjs/utils':
+      '@trelon/utils':
         specifier: workspace:*
         version: link:../utils
       jiti:
@@ -590,13 +590,13 @@ importers:
         specifier: ^2.10.0
         version: 2.10.0
     devDependencies:
-      '@taserjs/cli':
+      '@trelon/cli':
         specifier: workspace:*
         version: link:../cli
-      '@taserjs/router':
+      '@trelon/router':
         specifier: workspace:*
         version: link:../router
-      '@taserjs/runtime':
+      '@trelon/runtime':
         specifier: workspace:*
         version: link:../runtime
       hono:
@@ -623,10 +623,10 @@ importers:
 
   packages/plugin:
     dependencies:
-      '@taserjs/cli':
+      '@trelon/cli':
         specifier: workspace:^
         version: link:../cli
-      '@taserjs/runtime':
+      '@trelon/runtime':
         specifier: workspace:^
         version: link:../runtime
       pathe:
@@ -636,9 +636,9 @@ importers:
         specifier: ^3.7.0
         version: 3.7.0(esbuild@0.28.2)(rolldown@1.3.4)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
     devDependencies:
-      create-taserjs:
+      create-trelon:
         specifier: workspace:*
-        version: link:../create-taserjs
+        version: link:../create-trelon
       publint:
         specifier: 'catalog:'
         version: 0.3.25
@@ -663,7 +663,7 @@ importers:
       '@standard-schema/spec':
         specifier: 'catalog:'
         version: 1.1.0
-      '@taserjs/utils':
+      '@trelon/utils':
         specifier: workspace:*
         version: link:../utils
       hono:
@@ -688,10 +688,10 @@ importers:
 
   packages/runtime:
     dependencies:
-      '@taserjs/router':
+      '@trelon/router':
         specifier: workspace:*
         version: link:../router
-      '@taserjs/utils':
+      '@trelon/utils':
         specifier: workspace:*
         version: link:../utils
       hono:
@@ -719,7 +719,7 @@ importers:
 
   packages/tanstack-query:
     dependencies:
-      '@taserjs/client':
+      '@trelon/client':
         specifier: workspace:*
         version: link:../client
     devDependencies:
@@ -729,10 +729,10 @@ importers:
       '@tanstack/query-core':
         specifier: ^5.108.6
         version: 5.108.6
-      '@taserjs/router':
+      '@trelon/router':
         specifier: workspace:*
         version: link:../router
-      '@taserjs/runtime':
+      '@trelon/runtime':
         specifier: workspace:*
         version: link:../runtime
       publint:
@@ -781,10 +781,10 @@ importers:
       '@fontsource/jetbrains-mono':
         specifier: ^5.3.1
         version: 5.3.1
-      '@taserjs/cli':
+      '@trelon/cli':
         specifier: workspace:*
         version: link:../packages/cli
-      '@taserjs/runtime':
+      '@trelon/runtime':
         specifier: workspace:*
         version: link:../packages/runtime
       esbuild-wasm:
@@ -812,10 +812,10 @@ importers:
       '@tailwindcss/vite':
         specifier: ^4.3.5
         version: 4.3.5(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
-      '@taserjs/client':
+      '@trelon/client':
         specifier: workspace:*
         version: link:../packages/client
-      '@taserjs/router':
+      '@trelon/router':
         specifier: workspace:*
         version: link:../packages/router
       '@types/react':
@@ -3143,6 +3143,7 @@ packages:
   dts-resolver@3.0.0:
     resolution: {integrity: sha512-1T1f+z+4tl9XD+m+0HBgWoL/nm0bOIffyWaUuUSBlFg/86IWvfx+wjNaO/ybU0AJzG9/Mi5hBUgGV6zCmWEN7Q==}
     engines: {node: ^22.18.0 || >=24.0.0}
+    deprecated: 'Deprecated: oxc-resolver now has a built-in .d.ts resolver. Use ResolverFactory#resolveDtsSync from oxc-resolver >= 11.25.0 instead. See https://github.com/sxzz/dts-resolver#migration'
     peerDependencies:
       oxc-resolver: '>=11.0.0'
     peerDependenciesMeta:

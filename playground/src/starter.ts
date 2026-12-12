@@ -1,4 +1,4 @@
-import { routeStub } from "@taserjs/cli/codegen";
+import { routeStub } from "@trelon/cli/codegen";
 
 /**
  * The default starter project, mirroring examples/start-app: a root layout with a
@@ -7,17 +7,17 @@ import { routeStub } from "@taserjs/cli/codegen";
  */
 export function starterProject(): Record<string, string> {
   return {
-    "/taser.ts": `import { createContext, defineTaser } from "@taserjs/router";
+    "/trelon.ts": `import { createContext, defineTrelon } from "@trelon/router";
 
 const context = createContext({
   request: () => ({ requestId: crypto.randomUUID() }),
 });
 
-export default defineTaser().context(context);
+export default defineTrelon().context(context);
 `,
     "/routes/index.get.ts": routeStub("GET", "/"),
-    "/routes/users/$id.get.ts": `import { t } from "@taserjs/router";
-import { json } from "@taserjs/router/reply";
+    "/routes/users/$id.get.ts": `import { t } from "@trelon/router";
+import { json } from "@trelon/router/reply";
 import z from "zod";
 
 export default t
@@ -33,7 +33,7 @@ export default t
     });
   });
 `,
-    "/routes/$.ts": `import { t } from "@taserjs/router";
+    "/routes/$.ts": `import { t } from "@trelon/router";
 
 export default t.layout("/*").use(async (_args, next) => {
   // Root layout middleware: inherited by every route beneath it.

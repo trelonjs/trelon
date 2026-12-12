@@ -26,7 +26,7 @@ const monacoWorkerAliases: { find: string; replacement: string }[] = [
 }));
 
 interface PkgSpec {
-  /** Name as taserjs files import it. */
+  /** Name as trelon files import it. */
   name: string;
   /** Directory to search .d.ts files from. */
   root: string;
@@ -56,7 +56,7 @@ const SPECS: PkgSpec[] = [
       types?: string;
     };
     return {
-      name: `@taserjs/${leaf}`,
+      name: `@trelon/${leaf}`,
       root,
       dir: "dist",
       types: (real.types ?? "./dist/index.d.ts").replace("./dist/", "./"),
@@ -108,15 +108,15 @@ function dtsFiles(dir: string): string[] {
   return files;
 }
 
-/** Exposes the collected declaration files as `virtual:taser-dts` (Record<virtualPath, content>). */
-function taserTypesPlugin(): Plugin {
+/** Exposes the collected declaration files as `virtual:trelon-dts` (Record<virtualPath, content>). */
+function trelonTypesPlugin(): Plugin {
   return {
-    name: "taser-dts",
+    name: "trelon-dts",
     resolveId(id) {
-      if (id === "virtual:taser-dts") return id;
+      if (id === "virtual:trelon-dts") return id;
     },
     load(id) {
-      if (id !== "virtual:taser-dts") return;
+      if (id !== "virtual:trelon-dts") return;
       return `export default ${JSON.stringify(collectDts())};`;
     },
   };
@@ -124,7 +124,7 @@ function taserTypesPlugin(): Plugin {
 
 export default defineConfig({
   base: "./",
-  plugins: [tailwindcss(), react(), taserTypesPlugin()],
+  plugins: [tailwindcss(), react(), trelonTypesPlugin()],
   resolve: {
     alias: monacoWorkerAliases,
   },

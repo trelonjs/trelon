@@ -27,9 +27,9 @@ const COLUMNS = [
     title: "Reference",
     links: [
       { label: "File Conventions", href: "/docs/reference/file-conventions" },
-      { label: "@taserjs/router", href: "/docs/reference/router-api" },
-      { label: "@taserjs/client", href: "/docs/reference/client-api" },
-      { label: "@taserjs/plugin", href: "/docs/reference/plugin" },
+      { label: "@trelon/router", href: "/docs/reference/router-api" },
+      { label: "@trelon/client", href: "/docs/reference/client-api" },
+      { label: "@trelon/plugin", href: "/docs/reference/plugin" },
       { label: "Config", href: "/docs/reference/config" },
       { label: "Troubleshooting", href: "/docs/reference/troubleshooting" },
     ],
@@ -52,7 +52,7 @@ const RESOURCES = [
   { label: "Playground", href: playgroundUrl, icon: BookOpen, external: true },
   {
     label: "Agent skill",
-    href: "https://github.com/taserjs/taserjs/tree/main/skills",
+    href: "https://github.com/trelonjs/trelon/tree/main/skills",
     icon: Package,
     external: true,
   },
@@ -65,7 +65,7 @@ const RESOURCES = [
 const SOCIALS = [
   { label: "GitHub", href: repoUrl, Icon: GithubIcon },
   { label: "Discord", href: "https://discord.gg/Q3AQUBKqt", Icon: DiscordIcon },
-  { label: "X (Twitter)", href: "https://x.com/taserjs", Icon: XIcon },
+  { label: "X (Twitter)", href: "https://x.com/trelonjs", Icon: XIcon },
 ];
 
 export function Footer() {
@@ -143,7 +143,7 @@ export function Footer() {
         {/* Bottom bar */}
         <div className="mt-12 flex flex-col items-center justify-between gap-3 border-t border-fd-border/60 pt-6 sm:flex-row">
           <p className="text-[11px] text-fd-muted-foreground">
-            © {currentYear} Taser.js · ISC License
+            © {currentYear} Trelon · ISC License
           </p>
           <div className="flex items-center gap-3 text-[11px] text-fd-muted-foreground">
             <a

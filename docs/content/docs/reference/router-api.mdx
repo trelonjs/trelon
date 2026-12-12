@@ -1,42 +1,42 @@
 ---
-title: "@taserjs/router"
-description: "Complete API reference for @taserjs/router: createTaserApp, createContext, fluent RouteBuilder chaining, reply helpers, and core types."
+title: "@trelon/router"
+description: "Complete API reference for @trelon/router: createTrelonApp, createContext, fluent RouteBuilder chaining, reply helpers, and core types."
 icon: Code
 ---
 
 import { Callout } from "fumadocs-ui/components/callout";
 import { Card, Cards } from "fumadocs-ui/components/card";
 
-The `@taserjs/router` package is the core routing and context engine of the Taser.js ecosystem.
+The `@trelon/router` package is the core routing and context engine of the Trelon ecosystem.
 
 ---
 
 ## Core Functions
 
-### `defineTaser(options?)` / `t.app()`
+### `defineTrelon(options?)` / `t.app()`
 
-The application definition. Returns an uninstantiated `TaserBuilder` — it describes configuration and imports no routes. `t.app` is the same function.
+The application definition. Returns an uninstantiated `TrelonBuilder` — it describes configuration and imports no routes. `t.app` is the same function.
 
 ```ts
-function defineTaser<TContext = {}>(options?: TaserAppOptions<TContext>): TaserBuilder<TContext>;
+function defineTrelon<TContext = {}>(options?: TrelonAppOptions<TContext>): TrelonBuilder<TContext>;
 ```
 
-`TaserBuilder` methods are chainable and all return `this`:
+`TrelonBuilder` methods are chainable and all return `this`:
 
-| Method     | Type                                                     | Description                                                            |
-| :--------- | :------------------------------------------------------- | :--------------------------------------------------------------------- |
-| `basePath` | `(path: string) => this`                                 | URL prefix for every route. Use this, never plugin options.            |
-| `context`  | `(def: ContextDefinition) => TaserBuilder<TBoot & TReq>` | Binds `boot` and `request` context, widening the ambient `AppContext`. |
-| `response` | `(options: ResponseOptions) => this`                     | Merges response-validation options.                                    |
-| `onError`  | `(fn: OnErrorHandler) => this`                           | Global handler for unhandled errors. Receives `(err, req)`.            |
-| `notFound` | `(fn: NotFoundHandler) => this`                          | Handler for unmatched routes. Receives `{ req, ctx }`.                 |
+| Method     | Type                                                      | Description                                                            |
+| :--------- | :-------------------------------------------------------- | :--------------------------------------------------------------------- |
+| `basePath` | `(path: string) => this`                                  | URL prefix for every route. Use this, never plugin options.            |
+| `context`  | `(def: ContextDefinition) => TrelonBuilder<TBoot & TReq>` | Binds `boot` and `request` context, widening the ambient `AppContext`. |
+| `response` | `(options: ResponseOptions) => this`                      | Merges response-validation options.                                    |
+| `onError`  | `(fn: OnErrorHandler) => this`                            | Global handler for unhandled errors. Receives `(err, req)`.            |
+| `notFound` | `(fn: NotFoundHandler) => this`                           | Handler for unmatched routes. Receives `{ req, ctx }`.                 |
 
-```ts title="src/taser.ts"
-import { defineTaser } from "@taserjs/router";
+```ts title="src/trelon.ts"
+import { defineTrelon } from "@trelon/router";
 
 import { context } from "./context.js";
 
-export default defineTaser()
+export default defineTrelon()
   .basePath("/api")
   .context(context)
   .onError((error, req) => {
@@ -45,7 +45,7 @@ export default defineTaser()
   });
 ```
 
-#### `TaserAppOptions`
+#### `TrelonAppOptions`
 
 <TypeTable
   type={{
@@ -60,11 +60,11 @@ export default defineTaser()
     onError: {
       description:
         "Global handler for unhandled errors (not ValidationError or ResponseValidationError).",
-      type: "(err: unknown, req: TaserRequest) => Response | Promise<Response>",
+      type: "(err: unknown, req: TrelonRequest) => Response | Promise<Response>",
     },
     notFound: {
       description: "Handler for paths that match no route.",
-      type: "(args: { req: TaserRequest; ctx: TContext }) => Response | Promise<Response>",
+      type: "(args: { req: TrelonRequest; ctx: TContext }) => Response | Promise<Response>",
     },
     "response.validate": {
       description:
@@ -78,48 +78,48 @@ export default defineTaser()
   }}
 />
 
-<Callout type="info" title="Cookies are middleware, not defineTaser options">
-  Mount `cookie({ secret, ... })` from `@taserjs/router/middleware/cookie` on a layout. See
+<Callout type="info" title="Cookies are middleware, not defineTrelon options">
+  Mount `cookie({ secret, ... })` from `@trelon/router/middleware/cookie` on a layout. See
   [Response](/docs/guides/responses/response).
 </Callout>
 
 ---
 
-### `createTaserApp(manifest, taser?)`
+### `createTrelonApp(manifest, trelon?)`
 
 The compiler, not the definition. It takes a generated route manifest and an optional
-`TaserDefinition` and returns a runnable Hono app. You rarely call this yourself — the generated
-`src/.taserjs/routes.gen.ts` already does — but it is the supported way to build an app against a
+`TrelonDefinition` and returns a runnable Hono app. You rarely call this yourself — the generated
+`src/.trelon/routes.gen.ts` already does — but it is the supported way to build an app against a
 substituted definition in tests.
 
 ```ts
-import { createTaserApp } from "@taserjs/runtime";
+import { createTrelonApp } from "@trelon/runtime";
 
-function createTaserApp(manifest: RouteManifest, taser?: TaserDefinition): TaserApp;
-// TaserApp is a Hono instance
+function createTrelonApp(manifest: RouteManifest, trelon?: TrelonDefinition): TrelonApp;
+// TrelonApp is a Hono instance
 ```
 
-| Parameter  | Type              | Description                                                                  |
-| :--------- | :---------------- | :--------------------------------------------------------------------------- |
-| `manifest` | `RouteManifest`   | The generated route table, exported from `routes.gen.ts` as `routeManifest`. |
-| `taser`    | `TaserDefinition` | Optional application definition. Omit to run with defaults.                  |
+| Parameter  | Type               | Description                                                                  |
+| :--------- | :----------------- | :--------------------------------------------------------------------------- |
+| `manifest` | `RouteManifest`    | The generated route table, exported from `routes.gen.ts` as `routeManifest`. |
+| `trelon`   | `TrelonDefinition` | Optional application definition. Omit to run with defaults.                  |
 
 ```ts title="tests/orders.test.ts"
-import { createContext, defineTaser } from "@taserjs/router";
-import { createTaserApp } from "@taserjs/runtime";
+import { createContext, defineTrelon } from "@trelon/router";
+import { createTrelonApp } from "@trelon/runtime";
 
-import { routeManifest } from "../src/.taserjs/routes.gen.js";
+import { routeManifest } from "../src/.trelon/routes.gen.js";
 
-const app = createTaserApp(
+const app = createTrelonApp(
   routeManifest,
-  defineTaser().context(createContext({ boot: () => ({ db: stubDb }) })),
+  defineTrelon().context(createContext({ boot: () => ({ db: stubDb }) })),
 );
 ```
 
-> **`createTaserApp` lives in `@taserjs/runtime`, not `@taserjs/router`**
+> **`createTrelonApp` lives in `@trelon/runtime`, not `@trelon/router`**
 >
-> It has nothing to do with `defineTaser()`. The two are a pair: `defineTaser` declares, and
-> `createTaserApp` compiles. See [Architecture](/docs/how-it-works/architecture) for the split.
+> It has nothing to do with `defineTrelon()`. The two are a pair: `defineTrelon` declares, and
+> `createTrelonApp` compiles. See [Architecture](/docs/how-it-works/architecture) for the split.
 
 ---
 
@@ -186,10 +186,10 @@ const scopedMw = middleware("/admin/*")
 
 ### `hono()` / `t.hono()`
 
-Adapts a Web Standard / Hono-compatible middleware function `(c, next) => ...` into a Taser.js-compatible `MiddlewareDefinition`.
+Adapts a Web Standard / Hono-compatible middleware function `(c, next) => ...` into a Trelon-compatible `MiddlewareDefinition`.
 
 ```ts
-import { hono, t } from "@taserjs/router";
+import { hono, t } from "@trelon/router";
 import { cors } from "hono/cors";
 
 // Used via t.hono() or hono() in route/layout chains
@@ -213,7 +213,7 @@ For simple unvalidated middlewares, short function signatures `middleware((args,
 
 ## `t` Route Builders (`t.<verb>`)
 
-Imported as `import { t } from "@taserjs/router"`. `t` provides builder factory functions for defining file-based route endpoints and layouts.
+Imported as `import { t } from "@trelon/router"`. `t` provides builder factory functions for defining file-based route endpoints and layouts.
 
 | Member       | Signature                                                                           | Description                                                               |
 | :----------- | :---------------------------------------------------------------------------------- | :------------------------------------------------------------------------ |
@@ -229,7 +229,7 @@ Imported as `import { t } from "@taserjs/router"`. `t` provides builder factory 
 | `layout`     | `(layoutId: string) => LayoutBuilder`                                               | Creates a layout middleware builder for root or scoped route directories. |
 | `middleware` | `MiddlewareFn`                                                                      | Namespace reference to the `middleware()` function.                       |
 | `hono`       | `(fn: (c, next) => Promise<Response> \| Response, refine?) => MiddlewareDefinition` | Adapts Hono/web-standard middleware.                                      |
-| `app`        | `defineTaser`                                                                       | Alias of `defineTaser` for building the application definition.           |
+| `app`        | `defineTrelon`                                                                      | Alias of `defineTrelon` for building the application definition.          |
 
 ### `t.any()` vs. `t.all()`
 
@@ -238,8 +238,8 @@ Both exist as dedicated file suffixes (`.any.ts` and `.all.ts`) and differ only 
 - **`t.any(path, methods)`** — handles a known list of verbs. Use it for webhook endpoints that receive both a verification handshake and events:
 
   ```ts title="src/routes/webhooks/stripe.any.ts"
-  import { t } from "@taserjs/router";
-  import { json } from "@taserjs/router/reply";
+  import { t } from "@trelon/router";
+  import { json } from "@trelon/router/reply";
 
   export default t.any("/webhooks/stripe", ["GET", "POST"]).handler(({ req }) => {
     if (req.method === "GET") return json({ status: "webhook endpoint active" });
@@ -250,8 +250,8 @@ Both exist as dedicated file suffixes (`.any.ts` and `.all.ts`) and differ only 
 - **`t.all(path)`** — handles every verb. Use it as a catch-all fallback for a subtree, not as a substitute for `t.any()`:
 
   ```ts title="src/routes/proxy/$.all.ts"
-  import { t } from "@taserjs/router";
-  import { methodNotAllowed } from "@taserjs/router/reply";
+  import { t } from "@trelon/router";
+  import { methodNotAllowed } from "@trelon/router/reply";
 
   export default t.all("/proxy/*").handler(({ req }) => {
     return methodNotAllowed({ message: `Unsupported method ${req.method}` });
@@ -297,9 +297,9 @@ Unlike a `t.layout()`, both still produce a terminal route with its own `.handle
 
 ---
 
-## Tree-Shakeable Reply Helpers (`@taserjs/router/reply`)
+## Tree-Shakeable Reply Helpers (`@trelon/router/reply`)
 
-Every helper returns a `Response` with a literal status type, so `.returns()` and `@taserjs/client` infer exact payloads.
+Every helper returns a `Response` with a literal status type, so `.returns()` and `@trelon/client` infer exact payloads.
 
 | Helper                 | Status | Signature                                                                  |
 | :--------------------- | :----- | :------------------------------------------------------------------------- |
@@ -329,7 +329,7 @@ Every helper returns a `Response` with a literal status type, so `.returns()` an
 
 ---
 
-## `stream` Helpers (`@taserjs/router/stream`)
+## `stream` Helpers (`@trelon/router/stream`)
 
 Edge-compatible Web Standard helpers (no filesystem `file()` helper):
 
@@ -361,9 +361,9 @@ Edge-compatible Web Standard helpers (no filesystem `file()` helper):
 
 ---
 
-## `cookie()` Middleware & `TaserCookieJar`
+## `cookie()` Middleware & `TrelonCookieJar`
 
-Import `cookie` from `@taserjs/router/middleware/cookie` and mount it on a layout (`t.layout("/*").use(cookie({ secret }))`). Handlers under that layout receive `{ cookies: TaserCookieJar }`.
+Import `cookie` from `@trelon/router/middleware/cookie` and mount it on a layout (`t.layout("/*").use(cookie({ secret }))`). Handlers under that layout receive `{ cookies: TrelonCookieJar }`.
 
 <TypeTable
   type={{
@@ -377,11 +377,11 @@ Import `cookie` from `@taserjs/router/middleware/cookie` and mount it on a layou
     },
     "cookies.set": {
       description: "Queue a Set-Cookie header (flushed when middleware unwinds).",
-      type: "(name: string, value: string, options?: CookieOptions) => TaserCookieJar",
+      type: "(name: string, value: string, options?: CookieOptions) => TrelonCookieJar",
     },
     "cookies.setSigned": {
       description: "Sign a value and queue a Set-Cookie header.",
-      type: "(name: string, value: string, secretOrOpt?: string | BufferSource | CookieOptions, opt?: CookieOptions) => Promise<TaserCookieJar>",
+      type: "(name: string, value: string, secretOrOpt?: string | BufferSource | CookieOptions, opt?: CookieOptions) => Promise<TrelonCookieJar>",
     },
     "cookies.delete": {
       description: "Expire a cookie (Max-Age=0) and return the prior value when present.",
@@ -420,19 +420,19 @@ import type {
   RouterRegister,
   StandardSchemaV1,
   StatusCode,
-  TaserAppOptions,
-  TaserDefinition,
-  TaserHeaders,
-  TaserRequest,
+  TrelonAppOptions,
+  TrelonDefinition,
+  TrelonHeaders,
+  TrelonRequest,
   ValidationFacet,
-} from "@taserjs/router";
+} from "@trelon/router";
 
 import type {
   Cookie,
   CookieJarOptions,
   CookieOptions,
-  TaserCookieJar,
-} from "@taserjs/router/middleware";
+  TrelonCookieJar,
+} from "@trelon/router/middleware";
 ```
 
 <Callout type="info" title="Context Type Extraction Best Practice">

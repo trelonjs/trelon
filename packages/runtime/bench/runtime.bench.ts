@@ -1,6 +1,6 @@
 import { describe, test } from "vitest";
 
-import { loadBuiltCreateTaserApp } from "./load-runtime.ts";
+import { loadBuiltCreateTrelonApp } from "./load-runtime.ts";
 import { createBenchCases } from "./scenarios.ts";
 
 /**
@@ -13,7 +13,7 @@ const BENCH_OPTIONS = {
   time: 1000,
 };
 
-const cases = createBenchCases(await loadBuiltCreateTaserApp());
+const cases = createBenchCases(await loadBuiltCreateTrelonApp());
 
 const casesByGroup = new Map<string, typeof cases>();
 for (const benchCase of cases) {
@@ -24,10 +24,10 @@ for (const benchCase of cases) {
 
 for (const [group, groupCases] of casesByGroup) {
   describe(group, () => {
-    for (const { name, taser, hono } of groupCases) {
+    for (const { name, trelon, hono } of groupCases) {
       test(name, async ({ bench }) => {
         await bench.compare(
-          bench(`Taser: ${name}`, async () => void (await taser())),
+          bench(`Trelon: ${name}`, async () => void (await trelon())),
           bench(`Hono: ${name}`, async () => void (await hono())),
           BENCH_OPTIONS,
         );

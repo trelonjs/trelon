@@ -1,7 +1,7 @@
 {
-  "name": "@taserjs/cli",
+  "name": "@trelon/cli",
   "version": "0.3.5",
-  "description": "Unified CLI: scanning and manifest code generation for Taser.js",
+  "description": "Unified CLI: scanning and manifest code generation for Trelon",
   "keywords": [
     "api-routes",
     "cli",
@@ -10,18 +10,18 @@
     "manifest",
     "rest-api",
     "route-scanner",
-    "taserjs",
+    "trelon",
     "type-safe-api",
     "typescript"
   ],
   "license": "ISC",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/taserjs/taserjs.git",
+    "url": "git+https://github.com/trelonjs/trelon.git",
     "directory": "packages/cli"
   },
   "bin": {
-    "taser": "./dist/bin.js"
+    "trelon": "./dist/bin.js"
   },
   "files": [
     "dist",
@@ -54,8 +54,8 @@
     "pathe": "^2.0.3"
   },
   "devDependencies": {
-    "@taserjs/router": "workspace:*",
-    "@taserjs/runtime": "workspace:*",
+    "@trelon/router": "workspace:*",
+    "@trelon/runtime": "workspace:*",
     "publint": "catalog:",
     "rimraf": "^6.1.4",
     "tsdown": "catalog:",

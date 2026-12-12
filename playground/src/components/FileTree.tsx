@@ -1,5 +1,5 @@
 import { Popover } from "@base-ui/react/popover";
-import { parseFilePath } from "@taserjs/cli/codegen";
+import { parseFilePath } from "@trelon/cli/codegen";
 import {
   ChevronRight,
   FileCode2,
@@ -192,7 +192,7 @@ export function FileTree({ active, onOpen, onRenamePath }: FileTreeProps): React
       try {
         const abs = resolveCreateTarget(parent, name, kind);
         if (!abs || abs === "/" || isHiddenPath(abs)) {
-          setError("Enter a valid name (internal .taserjs paths are reserved).");
+          setError("Enter a valid name (internal .trelon paths are reserved).");
           return false;
         }
         if (kind === "folder") {
@@ -235,7 +235,7 @@ export function FileTree({ active, onOpen, onRenamePath }: FileTreeProps): React
     const parentDir = oldPath.slice(0, oldPath.lastIndexOf("/"));
     const nextPath = `${parentDir}/${trimmed}`.replace(/\/{2,}/g, "/");
     if (isHiddenPath(nextPath)) {
-      setError("Internal .taserjs paths are reserved.");
+      setError("Internal .trelon paths are reserved.");
       return false;
     }
     if (nextPath === oldPath) {
@@ -258,7 +258,7 @@ export function FileTree({ active, onOpen, onRenamePath }: FileTreeProps): React
         for (const { to } of moves) {
           const invalid = pathError(to);
           if (invalid) throw new Error(`Cannot rename to "${to}": ${invalid}`);
-          if (isHiddenPath(to)) throw new Error("Internal .taserjs paths are reserved.");
+          if (isHiddenPath(to)) throw new Error("Internal .trelon paths are reserved.");
           if (vfs.has(to) && !sourceSet.has(to)) {
             throw new Error(`A file already exists at "${to}"`);
           }
@@ -336,7 +336,7 @@ export function FileTree({ active, onOpen, onRenamePath }: FileTreeProps): React
     }
     const nonEmpty = targets.some((target) => (vfs.read(target) ?? "").trim() !== "");
     const breakApp = targets.some((target) => {
-      if (target === "/taser.ts") return true;
+      if (target === "/trelon.ts") return true;
       if (!isFolder && target.startsWith("/routes/")) {
         return parseFilePath(target.slice("/routes/".length)) !== null;
       }

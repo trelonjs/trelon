@@ -14,7 +14,7 @@ interface ImportMeta {
   ) => Record<string, T>;
 }
 
-declare module "virtual:taser-dts" {
+declare module "virtual:trelon-dts" {
   const dts: Record<string, string>;
   export default dts;
 }

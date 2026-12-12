@@ -12,7 +12,7 @@ export type CookieJarOptions = CookieOptions & {
 };
 
 /** The cookie jar handed to route handlers and middleware below `cookie()`. */
-export interface TaserCookieJar {
+export interface TrelonCookieJar {
   get(name: string, prefixOptions?: CookiePrefixOptions): string | undefined;
   get(): Cookie;
   getSigned(
@@ -21,13 +21,13 @@ export interface TaserCookieJar {
     prefixOptions?: CookiePrefixOptions,
   ): Promise<string | undefined | false>;
   getSigned(secret?: CookieSecret): Promise<SignedCookie>;
-  set(name: string, value: string, opt?: CookieOptions): TaserCookieJar;
+  set(name: string, value: string, opt?: CookieOptions): TrelonCookieJar;
   setSigned(
     name: string,
     value: string,
     secretOrOpt?: CookieSecret | CookieOptions,
     opt?: CookieOptions,
-  ): Promise<TaserCookieJar>;
+  ): Promise<TrelonCookieJar>;
   delete(name: string, opt?: CookieOptions): string | undefined;
 }
 
@@ -91,7 +91,7 @@ function appendSetCookies(res: Response, cookies: readonly string[]): Response {
  * appended to the outgoing response exactly once. It deliberately never touches a Hono `Context`:
  * reading `c.res` or assigning it forces Hono to build and clone a `Response`.
  */
-export class CookieJar implements TaserCookieJar {
+export class CookieJar implements TrelonCookieJar {
   readonly _requestHeaders: Headers;
   readonly _config: CookieJarConfig;
   _cookieHeader: string | null | undefined = undefined;

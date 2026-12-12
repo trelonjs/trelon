@@ -5,7 +5,7 @@ import {
   ResponseValidationError,
   UnsupportedMediaTypeError,
   ValidationError,
-} from "@taserjs/utils";
+} from "@trelon/utils";
 import { Hono } from "hono";
 import type { Context } from "hono";
 
@@ -15,16 +15,16 @@ import { createPipeline } from "./pipeline.js";
 import {
   compileMountPath,
   createMiddlewareRequest,
-  createTaserRequest,
+  createTrelonRequest,
   isStaticRoutePath,
 } from "./request.js";
 import type {
-  CreateTaserAppOptions,
+  CreateTrelonAppOptions,
   MiddlewareHandler,
   RouteManifest,
-  TaserApp,
-  TaserDefinition,
-  TaserRequest,
+  TrelonApp,
+  TrelonDefinition,
+  TrelonRequest,
 } from "./types.js";
 import { validationErrorResponse } from "./validation.js";
 
@@ -45,12 +45,12 @@ function withMiddlewareRequest(handler: MiddlewareHandler, mountPath: string): M
   };
 }
 
-export function createTaserApp(
+export function createTrelonApp(
   manifest: RouteManifest,
-  taser?: TaserDefinition<any>,
-  appOptions?: CreateTaserAppOptions,
-): TaserApp {
-  const options = taser?.options;
+  trelon?: TrelonDefinition<any>,
+  appOptions?: CreateTrelonAppOptions,
+): TrelonApp {
+  const options = trelon?.options;
   const basePath = normalizeBasePath(options?.basePath);
   const app = new Hono();
   const contextDef = options?.context;
@@ -74,7 +74,7 @@ export function createTaserApp(
     return null;
   }
 
-  async function resolveContext(c: Context, req: TaserRequest): Promise<Record<string, unknown>> {
+  async function resolveContext(c: Context, req: TrelonRequest): Promise<Record<string, unknown>> {
     const syncResult = resolveContextSync(c);
     if (syncResult) return syncResult;
 
@@ -113,7 +113,7 @@ export function createTaserApp(
     }
 
     if (customOnError) {
-      const req = createTaserRequest(c);
+      const req = createTrelonRequest(c);
       return await customOnError(err, req);
     }
 
@@ -144,7 +144,7 @@ export function createTaserApp(
 
       const routeHandler = (c: Context) => {
         try {
-          const req = createTaserRequest(c, targetPath, isStatic);
+          const req = createTrelonRequest(c, targetPath, isStatic);
           const syncCtx = resolveContextSync(c);
           if (syncCtx) {
             return pipeline(req, syncCtx);
@@ -174,13 +174,13 @@ export function createTaserApp(
 
   if (appOptions?.plugins) {
     for (const plugin of appOptions.plugins) {
-      plugin.mount(app, { basePath, taser });
+      plugin.mount(app, { basePath, trelon });
     }
   }
 
   if (customNotFound) {
     const notFoundHandler = async (c: Context) => {
-      const req = createTaserRequest(c);
+      const req = createTrelonRequest(c);
       const ctx = resolveContextSync(c) ?? (await resolveContext(c, req));
       return await customNotFound({ req, ctx });
     };

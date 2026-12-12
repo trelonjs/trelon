@@ -1,20 +1,20 @@
-import { createContext, defineTaser, t, type StandardSchemaV1 } from "@taserjs/router";
-import { cookie } from "@taserjs/router/middleware/cookie";
-import { json } from "@taserjs/utils";
+import { createContext, defineTrelon, t, type StandardSchemaV1 } from "@trelon/router";
+import { cookie } from "@trelon/router/middleware/cookie";
+import { json } from "@trelon/utils";
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { getCookie, setCookie } from "hono/cookie";
 
-import type { createTaserApp as CreateTaserAppFn } from "../src/index.ts";
+import type { createTrelonApp as CreateTrelonAppFn } from "../src/index.ts";
 import type { RouteManifest } from "../src/types.ts";
 
-export type CreateTaserApp = typeof CreateTaserAppFn;
+export type CreateTrelonApp = typeof CreateTrelonAppFn;
 
 type CaseRunner = () => Response | Promise<Response>;
 type Fetchable = { fetch: (request: Request) => Response | Promise<Response> };
 
 /**
- * A Taser/Hono pair that performs the same observable work.
+ * A Trelon/Hono pair that performs the same observable work.
  * Both runners must resolve to `expectedStatus`; the harnesses verify this before measuring so a
  * regression into an error page can never masquerade as a speed-up.
  */
@@ -22,7 +22,7 @@ export interface BenchCase {
   group: string;
   name: string;
   expectedStatus: number;
-  taser: CaseRunner;
+  trelon: CaseRunner;
   hono: CaseRunner;
 }
 
@@ -182,13 +182,13 @@ const invalidJsonPayload = JSON.stringify({ name: 12345, age: "not-a-number" });
 // Scenarios
 // ============================================================================
 
-export function createBenchCases(createTaserApp: CreateTaserApp): BenchCase[] {
+export function createBenchCases(createTrelonApp: CreateTrelonApp): BenchCase[] {
   const cases: BenchCase[] = [];
 
   // --------------------------------------------------------------------------
   // 1. Plain route
   // --------------------------------------------------------------------------
-  const plainTaserApp = createTaserApp({
+  const plainTrelonApp = createTrelonApp({
     routes: {
       "/plain": {
         GET: {
@@ -205,7 +205,7 @@ export function createBenchCases(createTaserApp: CreateTaserApp): BenchCase[] {
     group: "1. Plain Route (Baseline GET)",
     name: "plain route",
     expectedStatus: 200,
-    taser: prebuiltGet(plainTaserApp, "/plain"),
+    trelon: prebuiltGet(plainTrelonApp, "/plain"),
     hono: prebuiltGet(plainHonoApp, "/plain"),
   });
 
@@ -216,7 +216,7 @@ export function createBenchCases(createTaserApp: CreateTaserApp): BenchCase[] {
     return await next();
   });
 
-  const routeMwTaserApp = createTaserApp({
+  const routeMwTrelonApp = createTrelonApp({
     routes: {
       "/route-mw": {
         GET: {
@@ -242,7 +242,7 @@ export function createBenchCases(createTaserApp: CreateTaserApp): BenchCase[] {
     group: "2. Route Middleware (1 inline middleware)",
     name: "1 route middleware",
     expectedStatus: 200,
-    taser: prebuiltGet(routeMwTaserApp, "/route-mw"),
+    trelon: prebuiltGet(routeMwTrelonApp, "/route-mw"),
     hono: prebuiltGet(routeMwHonoApp, "/route-mw"),
   });
 
@@ -253,7 +253,7 @@ export function createBenchCases(createTaserApp: CreateTaserApp): BenchCase[] {
     return await next({ user: { id: 1, role: "admin" } });
   });
 
-  const layoutStateTaserApp = createTaserApp({
+  const layoutStateTrelonApp = createTrelonApp({
     layouts: {
       "/layout-state": {
         middlewares: [layoutStateMw],
@@ -282,7 +282,7 @@ export function createBenchCases(createTaserApp: CreateTaserApp): BenchCase[] {
     group: "3. Layout Middleware with State",
     name: "1 layout middleware with state",
     expectedStatus: 200,
-    taser: prebuiltGet(layoutStateTaserApp, "/layout-state/profile"),
+    trelon: prebuiltGet(layoutStateTrelonApp, "/layout-state/profile"),
     hono: prebuiltGet(layoutStateHonoApp, "/layout-state/profile"),
   });
 
@@ -297,7 +297,7 @@ export function createBenchCases(createTaserApp: CreateTaserApp): BenchCase[] {
     return await next({ reqId: "req-bench-123" });
   });
 
-  const composedTaserApp = createTaserApp({
+  const composedTrelonApp = createTrelonApp({
     layouts: {
       "/composed": {
         middlewares: [composedLayoutMw],
@@ -334,7 +334,7 @@ export function createBenchCases(createTaserApp: CreateTaserApp): BenchCase[] {
     group: "4. Composed Layout + Route Middleware",
     name: "1 layout + 1 route middleware",
     expectedStatus: 200,
-    taser: prebuiltGet(composedTaserApp, "/composed/item"),
+    trelon: prebuiltGet(composedTrelonApp, "/composed/item"),
     hono: prebuiltGet(composedHonoApp, "/composed/item"),
   });
 
@@ -349,7 +349,7 @@ export function createBenchCases(createTaserApp: CreateTaserApp): BenchCase[] {
     return await next.provide({ calcService: mockCalcService }, { user: { id: 100 } });
   });
 
-  const serviceTaserApp = createTaserApp({
+  const serviceTrelonApp = createTrelonApp({
     layouts: {
       "/service": {
         middlewares: [serviceLayoutMw],
@@ -385,14 +385,14 @@ export function createBenchCases(createTaserApp: CreateTaserApp): BenchCase[] {
     group: "5. Layout Middleware with State & Dynamic Service",
     name: "layout state + dynamic service",
     expectedStatus: 200,
-    taser: prebuiltGet(serviceTaserApp, "/service/calc"),
+    trelon: prebuiltGet(serviceTrelonApp, "/service/calc"),
     hono: prebuiltGet(serviceHonoApp, "/service/calc"),
   });
 
   // --------------------------------------------------------------------------
   // 6 and 11. Body parsing, schema validation and the 422 rejection path
   // --------------------------------------------------------------------------
-  const bodyTaserApp = createTaserApp({
+  const bodyTrelonApp = createTrelonApp({
     routes: {
       "/body/validate": {
         POST: {
@@ -416,7 +416,7 @@ export function createBenchCases(createTaserApp: CreateTaserApp): BenchCase[] {
     group: "6. Body Parsing & Schema Validation",
     name: "POST JSON with Standard Schema validation",
     expectedStatus: 200,
-    taser: freshJsonPost(bodyTaserApp, "/body/validate", validJsonPayload),
+    trelon: freshJsonPost(bodyTrelonApp, "/body/validate", validJsonPayload),
     hono: freshJsonPost(bodyHonoApp, "/body/validate", validJsonPayload),
   });
 
@@ -424,21 +424,21 @@ export function createBenchCases(createTaserApp: CreateTaserApp): BenchCase[] {
     group: "11. Validation Error Fast Path (422 Rejection)",
     name: "422 early rejection on invalid body",
     expectedStatus: 422,
-    taser: freshJsonPost(bodyTaserApp, "/body/validate", invalidJsonPayload),
+    trelon: freshJsonPost(bodyTrelonApp, "/body/validate", invalidJsonPayload),
     hono: freshJsonPost(bodyHonoApp, "/body/validate", invalidJsonPayload),
   });
 
   // --------------------------------------------------------------------------
   // 7. Context resolution (boot + request context)
   // --------------------------------------------------------------------------
-  const taserContextDef = defineTaser().context(
+  const trelonContextDef = defineTrelon().context(
     createContext({
       boot: async () => ({ env: "production", version: "1.0.0" }),
       request: async () => ({ requestId: "req-bench-999" }),
     }),
   );
 
-  const contextTaserApp = createTaserApp(
+  const contextTrelonApp = createTrelonApp(
     {
       routes: {
         "/context/data": {
@@ -450,7 +450,7 @@ export function createBenchCases(createTaserApp: CreateTaserApp): BenchCase[] {
         },
       },
     },
-    taserContextDef,
+    trelonContextDef,
   );
 
   const honoBootData = { env: "production", version: "1.0.0" };
@@ -469,14 +469,14 @@ export function createBenchCases(createTaserApp: CreateTaserApp): BenchCase[] {
     group: "7. Context Resolution Overhead (boot + request context)",
     name: "createContext resolution",
     expectedStatus: 200,
-    taser: prebuiltGet(contextTaserApp, "/context/data"),
+    trelon: prebuiltGet(contextTrelonApp, "/context/data"),
     hono: prebuiltGet(contextHonoApp, "/context/data"),
   });
 
   // --------------------------------------------------------------------------
   // 8. Dynamic route parameters
   // --------------------------------------------------------------------------
-  const dynamicTaserApp = createTaserApp({
+  const dynamicTrelonApp = createTrelonApp({
     routes: {
       "/users/:id/posts/:postId": {
         GET: {
@@ -516,14 +516,14 @@ export function createBenchCases(createTaserApp: CreateTaserApp): BenchCase[] {
       group: "8. Dynamic Route Parameter Extraction",
       name: "params extraction (no schema)",
       expectedStatus: 200,
-      taser: prebuiltGet(dynamicTaserApp, "/users/42/posts/108"),
+      trelon: prebuiltGet(dynamicTrelonApp, "/users/42/posts/108"),
       hono: prebuiltGet(dynamicHonoApp, "/users/42/posts/108"),
     },
     {
       group: "8. Dynamic Route Parameter Extraction",
       name: "params extraction + schema coercion",
       expectedStatus: 200,
-      taser: prebuiltGet(dynamicTaserApp, "/users/42/posts/108/coerced"),
+      trelon: prebuiltGet(dynamicTrelonApp, "/users/42/posts/108/coerced"),
       hono: prebuiltGet(dynamicHonoApp, "/users/42/posts/108/coerced"),
     },
   );
@@ -531,7 +531,7 @@ export function createBenchCases(createTaserApp: CreateTaserApp): BenchCase[] {
   // --------------------------------------------------------------------------
   // 9. Query parameters
   // --------------------------------------------------------------------------
-  const queryTaserApp = createTaserApp({
+  const queryTrelonApp = createTrelonApp({
     routes: {
       "/search": {
         GET: {
@@ -588,21 +588,21 @@ export function createBenchCases(createTaserApp: CreateTaserApp): BenchCase[] {
       group: "9. Query Parameter Extraction & Coercion",
       name: "query extraction (no schema)",
       expectedStatus: 200,
-      taser: prebuiltGet(queryTaserApp, searchUrl),
+      trelon: prebuiltGet(queryTrelonApp, searchUrl),
       hono: prebuiltGet(queryHonoApp, searchUrl),
     },
     {
       group: "9. Query Parameter Extraction & Coercion",
       name: "query extraction + schema coercion",
       expectedStatus: 200,
-      taser: prebuiltGet(queryTaserApp, searchCoercedUrl),
+      trelon: prebuiltGet(queryTrelonApp, searchCoercedUrl),
       hono: prebuiltGet(queryHonoApp, searchCoercedUrl),
     },
     {
       group: "9. Query Parameter Extraction & Coercion",
       name: "query string present, handler ignores it",
       expectedStatus: 200,
-      taser: prebuiltGet(queryTaserApp, ignoredQueryUrl),
+      trelon: prebuiltGet(queryTrelonApp, ignoredQueryUrl),
       hono: prebuiltGet(queryHonoApp, ignoredQueryUrl),
     },
   );
@@ -610,7 +610,7 @@ export function createBenchCases(createTaserApp: CreateTaserApp): BenchCase[] {
   // --------------------------------------------------------------------------
   // 10. Cookie middleware
   // --------------------------------------------------------------------------
-  const cookieTaserApp = createTaserApp({
+  const cookieTrelonApp = createTrelonApp({
     layouts: {
       "/cookies": {
         middlewares: [cookie()],
@@ -645,7 +645,7 @@ export function createBenchCases(createTaserApp: CreateTaserApp): BenchCase[] {
     group: "10. Cookie Middleware & Flushing Lifecycle",
     name: "cookie read + 2 Set-Cookie writes",
     expectedStatus: 200,
-    taser: prebuiltGet(cookieTaserApp, "/cookies/session", cookieRequestHeaders),
+    trelon: prebuiltGet(cookieTrelonApp, "/cookies/session", cookieRequestHeaders),
     hono: prebuiltGet(cookieHonoApp, "/cookies/session", cookieRequestHeaders),
   });
 

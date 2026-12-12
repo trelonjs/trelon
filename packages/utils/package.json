@@ -1,7 +1,7 @@
 {
-  "name": "@taserjs/utils",
+  "name": "@trelon/utils",
   "version": "0.3.5",
-  "description": "Shared primitives and Standard Schema validators for Taser.js",
+  "description": "Shared primitives and Standard Schema validators for Trelon",
   "keywords": [
     "api-utils",
     "backend",
@@ -9,7 +9,7 @@
     "response-validation",
     "rest-api",
     "standard-schema",
-    "taserjs",
+    "trelon",
     "typescript",
     "validation",
     "zod"
@@ -17,7 +17,7 @@
   "license": "ISC",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/taserjs/taserjs.git",
+    "url": "git+https://github.com/trelonjs/trelon.git",
     "directory": "packages/utils"
   },
   "files": [

@@ -1,19 +1,19 @@
-# @taserjs/client
+# @trelon/client
 
-Type-safe client-side RPC and fetch proxy for Taser.js.
+Type-safe client-side RPC and fetch proxy for Trelon.
 
 ## Installation
 
 ```bash
-npm install @taserjs/client
+npm install @trelon/client
 # or
-pnpm add @taserjs/client
+pnpm add @trelon/client
 ```
 
 ## Documentation
 
-Guides and API reference: [taserjs.dev](https://taserjs.dev)
+Guides and API reference: [trelon.dev](https://trelon.dev)
 
 ## License
 
-[ISC](https://github.com/taserjs/taserjs/blob/main/LICENSE)
+[ISC](https://github.com/trelonjs/trelon/blob/main/LICENSE)

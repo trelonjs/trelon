@@ -17,8 +17,8 @@ async function readStream(stream: ReadableStream<Uint8Array>): Promise<string> {
   return result;
 }
 
-describe("@taserjs/router/stream", () => {
-  it("re-exports all stream helpers from @taserjs/utils", () => {
+describe("@trelon/router/stream", () => {
+  it("re-exports all stream helpers from @trelon/utils", () => {
     expect(typeof pipe).toBe("function");
     expect(typeof buffer).toBe("function");
     expect(typeof blob).toBe("function");

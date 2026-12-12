@@ -1,11 +1,11 @@
-import { ValidationError } from "@taserjs/utils";
+import { ValidationError } from "@trelon/utils";
 import type { Context } from "hono";
 import { describe, it, expect, vi } from "vitest";
 
 import { createPipeline } from "../src/pipeline.js";
-import type { MiddlewareHandler, TaserRequest } from "../src/types.js";
+import type { MiddlewareHandler, TrelonRequest } from "../src/types.js";
 
-function createDummyRequest(): TaserRequest {
+function createDummyRequest(): TrelonRequest {
   const raw = new Request("http://localhost/test");
   return {
     params: {},
@@ -200,7 +200,7 @@ describe("createPipeline (onion execution pipeline)", () => {
     };
 
     const handler = async (args: {
-      req: TaserRequest;
+      req: TrelonRequest;
       ctx: Record<string, unknown>;
       state: Record<string, unknown>;
       myService?: { name: string };

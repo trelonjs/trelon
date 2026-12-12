@@ -15,17 +15,17 @@ Every HTTP request flows through a deterministic, compiled onion pipeline. The o
 <RequestFlowDiagram />
 
 1. **Platform Dispatch** — Whether hosted standalone (Vite + Nitro), inside a fullstack framework (Next.js, TanStack Start, Nuxt, SvelteKit, React Router), or via host pass-through (Express, Fastify, Hono), incoming requests enter `app.fetch(request)`.
-2. **Context Initialization** — Taser evaluates the `request` hook from `createContext()` for per-request metadata (such as `requestId`) and merges it with `boot` singletons (such as `db` and `logger`) created once at startup.
+2. **Context Initialization** — Trelon evaluates the `request` hook from `createContext()` for per-request metadata (such as `requestId`) and merges it with `boot` singletons (such as `db` and `logger`) created once at startup.
 3. **Cascading Layout Pipeline** — Layouts execute from outermost (`src/routes/$.ts`) to innermost (`src/routes/admin.ts`, `src/routes/admin/_auth.ts`). Each layout can short-circuit with a `Response`, transform the downstream `Response` via `await next()`, or forward typed data (`next({ user })`) and services (`next.provide({ cookies })`).
-4. **Input Validation** — Before the terminal handler runs, `req.params`, `req.query`, and `req.body` are validated against their Standard Schema contracts. Failures raise `ValidationError` (built-in **422** response), bypassing `defineTaser().onError()`. To customise the envelope, catch `ValidationError` in middleware `try/catch`.
-5. **Handler Execution** — The terminal `.handler()` runs with facet-split arguments and returns a Web `Response`, usually via `@taserjs/router/reply` or `@taserjs/router/stream`.
-6. **Response Contract Verification** — At compile time TypeScript verifies returned payloads against `.returns()`. When runtime validation is enabled, Taser.js also validates outgoing bodies in development and raises `ResponseValidationError` (**500**) on mismatch.
+4. **Input Validation** — Before the terminal handler runs, `req.params`, `req.query`, and `req.body` are validated against their Standard Schema contracts. Failures raise `ValidationError` (built-in **422** response), bypassing `defineTrelon().onError()`. To customise the envelope, catch `ValidationError` in middleware `try/catch`.
+5. **Handler Execution** — The terminal `.handler()` runs with facet-split arguments and returns a Web `Response`, usually via `@trelon/router/reply` or `@trelon/router/stream`.
+6. **Response Contract Verification** — At compile time TypeScript verifies returned payloads against `.returns()`. When runtime validation is enabled, Trelon also validates outgoing bodies in development and raises `ResponseValidationError` (**500**) on mismatch.
 
 ---
 
 ## 2. The 4-Way Handler Facets
 
-Instead of stuffing everything onto a single `c` or `req` object, Taser.js splits handler arguments into four orthogonal facets:
+Instead of stuffing everything onto a single `c` or `req` object, Trelon splits handler arguments into four orthogonal facets:
 
 | Facet             | Source                                    | Lifetime              | Typical Contents                                                                         |
 | :---------------- | :---------------------------------------- | :-------------------- | :--------------------------------------------------------------------------------------- |
@@ -45,7 +45,7 @@ export default t.post("/admin/reports").handler(({ req, ctx, state, cookies }) =
 
 ### Why Separate `ctx`, `state`, and `next.provide`?
 
-Each facet answers a different question, and mixing them is what causes the `req.user as User` casts Taser.js removes:
+Each facet answers a different question, and mixing them is what causes the `req.user as User` casts Trelon removes:
 
 - **`ctx`** — infrastructure that exists on _every_ route regardless of URL branch: database pools, loggers, correlation IDs.
 - **`state`** — data that only exists _after_ a branch layout or guard succeeds. `state.user` is only in scope under `/admin/*`, and that is enforced by the type system rather than by convention.

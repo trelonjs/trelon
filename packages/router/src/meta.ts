@@ -1,15 +1,15 @@
-import { isPlainObject } from "@taserjs/utils";
+import { isPlainObject } from "@trelon/utils";
 
 import type {
   MiddlewareDefinition,
   MiddlewareHandler,
   RouteSchemas,
-  TaserMetaEntry,
+  TrelonMetaEntry,
 } from "./types.js";
 
 export function mergeMeta(
   base: Record<string, unknown> | undefined,
-  entries: readonly TaserMetaEntry[],
+  entries: readonly TrelonMetaEntry[],
 ): Record<string, unknown> {
   const result: Record<string, unknown> = base ? { ...base } : {};
   for (const entry of entries) {
@@ -42,7 +42,7 @@ export function createMiddlewareDefinition(
     metadata,
   };
   Object.defineProperty(def, "meta", {
-    value: (...entries: TaserMetaEntry[]) =>
+    value: (...entries: TrelonMetaEntry[]) =>
       createMiddlewareDefinition(handler, layoutId, schemas, mergeMeta(metadata, entries)),
     enumerable: false,
   });

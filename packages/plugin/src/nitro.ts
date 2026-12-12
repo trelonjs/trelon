@@ -1,19 +1,19 @@
-import { setupTaserNitro } from "./nitro-setup.js";
-import { taserPlugin, type TaserPluginOptions } from "./plugin.js";
+import { setupTrelonNitro } from "./nitro-setup.js";
+import { trelonPlugin, type TrelonPluginOptions } from "./plugin.js";
 
 /**
- * Taser Nitro module.
+ * Trelon Nitro module.
  *
- * Use as a Nitro module (`modules: [taser()]`) in `nitro.config.ts`,
+ * Use as a Nitro module (`modules: [trelon()]`) in `nitro.config.ts`,
  * or chain it as a rollup plugin.
  */
-export function taser(options: TaserPluginOptions = {}) {
+export function trelon(options: TrelonPluginOptions = {}) {
   return {
-    ...taserPlugin.rollup(options),
-    name: "taserjs:plugin",
-    setup: (nitro: any) => setupTaserNitro(nitro, options),
+    ...trelonPlugin.rollup(options),
+    name: "trelon:plugin",
+    setup: (nitro: any) => setupTrelonNitro(nitro, options),
   };
 }
 
-export default taser;
-export type { TaserPluginOptions };
+export default trelon;
+export type { TrelonPluginOptions };

@@ -1,12 +1,12 @@
-import { defineTaser, t } from "@taserjs/router";
-import { created, json } from "@taserjs/utils";
+import { defineTrelon, t } from "@trelon/router";
+import { created, json } from "@trelon/utils";
 import { Hono } from "hono";
 // oxlint-disable no-await-in-loop
 import { describe, it, expect } from "vitest";
 
-import { createTaserApp } from "../src/index.js";
+import { createTrelonApp } from "../src/index.js";
 
-declare module "@taserjs/router" {
+declare module "@trelon/router" {
   interface RouterRegister {
     LayoutTree: {
       "/*": any;
@@ -16,9 +16,9 @@ declare module "@taserjs/router" {
   }
 }
 
-describe("createTaserApp and Hono runtime dispatch", () => {
+describe("createTrelonApp and Hono runtime dispatch", () => {
   it("returns a native Hono app instance", () => {
-    const app = createTaserApp({
+    const app = createTrelonApp({
       routes: {},
     });
     expect(app).toBeInstanceOf(Hono);
@@ -29,7 +29,7 @@ describe("createTaserApp and Hono runtime dispatch", () => {
       .get("/hello")
       .handler(({ req }) => json({ message: "hello world", method: req.method }));
 
-    const app = createTaserApp({
+    const app = createTrelonApp({
       routes: {
         "/hello": {
           GET: {
@@ -54,7 +54,7 @@ describe("createTaserApp and Hono runtime dispatch", () => {
       });
     });
 
-    const app = createTaserApp({
+    const app = createTrelonApp({
       routes: {
         "/users/:id": {
           GET: {
@@ -77,7 +77,7 @@ describe("createTaserApp and Hono runtime dispatch", () => {
       });
     });
 
-    const app = createTaserApp({
+    const app = createTrelonApp({
       routes: {
         "/posts/:category?": {
           GET: {
@@ -105,7 +105,7 @@ describe("createTaserApp and Hono runtime dispatch", () => {
       });
     });
 
-    const app = createTaserApp({
+    const app = createTrelonApp({
       routes: {
         "/files/*": {
           GET: {
@@ -136,7 +136,7 @@ describe("createTaserApp and Hono runtime dispatch", () => {
         });
       });
 
-    const app = createTaserApp({
+    const app = createTrelonApp({
       routes: {
         "/admin/me": {
           GET: {
@@ -166,7 +166,7 @@ describe("createTaserApp and Hono runtime dispatch", () => {
 
     const route = t.get("/_auth/me").handler(({ req }) => json({ params: req.params }));
 
-    const app = createTaserApp({
+    const app = createTrelonApp({
       layouts: {
         "/*": rootLayout,
         "/_auth/*": authLayout,
@@ -202,7 +202,7 @@ describe("createTaserApp and Hono runtime dispatch", () => {
       .use(useRole)
       .handler(({ req }) => json({ params: req.params }));
 
-    const app = createTaserApp({
+    const app = createTrelonApp({
       routes: {
         "/_auth/me": {
           GET: { route },
@@ -228,7 +228,7 @@ describe("createTaserApp and Hono runtime dispatch", () => {
       .use(useRole)
       .handler(({ req }) => json({ params: req.params }));
 
-    const app = createTaserApp(
+    const app = createTrelonApp(
       {
         routes: {
           "/_auth/me": {
@@ -236,7 +236,7 @@ describe("createTaserApp and Hono runtime dispatch", () => {
           },
         },
       },
-      defineTaser().basePath("/api"),
+      defineTrelon().basePath("/api"),
     );
 
     const res = await app.request("/api/_auth/me");
@@ -255,7 +255,7 @@ describe("createTaserApp and Hono runtime dispatch", () => {
       })
       .handler(({ req }) => json({ params: req.params }));
 
-    const app = createTaserApp({
+    const app = createTrelonApp({
       routes: {
         "/plain": {
           GET: { route },
@@ -278,7 +278,7 @@ describe("createTaserApp and Hono runtime dispatch", () => {
 
     const route = t.get("/admin/assets/*").handler(({ req }) => json({ splat: req.params._splat }));
 
-    const app = createTaserApp({
+    const app = createTrelonApp({
       layouts: {
         "/admin/*": adminLayout,
       },
@@ -302,7 +302,7 @@ describe("createTaserApp and Hono runtime dispatch", () => {
       return created({ created: true, path: req.url });
     });
 
-    const app = createTaserApp({
+    const app = createTrelonApp({
       routes: {
         "/items": {
           POST: {
@@ -326,7 +326,7 @@ describe("createTaserApp and Hono runtime dispatch", () => {
       return json({ ok: true });
     });
 
-    const app = createTaserApp({
+    const app = createTrelonApp({
       routes: {
         "/escape-hatch": {
           GET: {
@@ -348,7 +348,7 @@ describe("createTaserApp and Hono runtime dispatch", () => {
         return json({ method: req.method, path: req.path });
       });
 
-      const app = createTaserApp({
+      const app = createTrelonApp({
         routes: {
           "/proxy/*": {
             ALL: {
@@ -372,7 +372,7 @@ describe("createTaserApp and Hono runtime dispatch", () => {
         return json({ webhookReceived: true, method: req.method });
       });
 
-      const app = createTaserApp({
+      const app = createTrelonApp({
         routes: {
           "/webhook": {
             ANY: {
@@ -408,7 +408,7 @@ describe("createTaserApp and Hono runtime dispatch", () => {
         });
       });
 
-      const app = createTaserApp({
+      const app = createTrelonApp({
         routes: {
           "/search": {
             QUERY: {
@@ -464,7 +464,7 @@ describe("createTaserApp and Hono runtime dispatch", () => {
           });
         });
 
-      const app = createTaserApp({
+      const app = createTrelonApp({
         layouts: {
           "/admin/*": adminLayout,
         },
@@ -492,7 +492,7 @@ describe("createTaserApp and Hono runtime dispatch", () => {
         return json({ type: "get-items" }, { headers: { "x-route": "get" } });
       });
 
-      const app = createTaserApp({
+      const app = createTrelonApp({
         layouts: {},
         routes: {
           "/api/items": {

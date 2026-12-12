@@ -6,7 +6,7 @@ icon: GitBranch
 
 import { Callout } from "fumadocs-ui/components/callout";
 
-A layout that authenticates but cannot tell its children who the user is has solved half the problem. Taser.js closes the gap by letting a layout push typed values downstream, where the type system carries them the rest of the way.
+A layout that authenticates but cannot tell its children who the user is has solved half the problem. Trelon closes the gap by letting a layout push typed values downstream, where the type system carries them the rest of the way.
 
 There are two channels, and keeping them separate is what avoids `req.user as User` casts.
 
@@ -36,7 +36,7 @@ Note that `requestId` is not injected here: it exists on every request, so it co
 Each layer only names what it adds. `billing.ts` can read `state.user` because `admin.ts` above it declared it — and TypeScript knows that, so no assertion is needed:
 
 ```ts title="src/routes/admin/billing.ts"
-import { t } from "@taserjs/router";
+import { t } from "@trelon/router";
 
 export default t.layout("/admin/billing/*").use(async ({ ctx, state }, next) => {
   // state.user is typed here; admin.ts put it there
@@ -66,7 +66,7 @@ export default t.get("/admin/billing/invoices").handler(({ state }) => {
 `next.provide({ ... })` places values as **top-level handler arguments** rather than on `state`:
 
 ```ts title="src/middleware/tenant-client.ts"
-import { middleware } from "@taserjs/router";
+import { middleware } from "@trelon/router";
 
 export const withTenantClient = middleware("/tenants/*", async ({ ctx, state }, next) => {
   const tenantDb = ctx.db.forTenant(state.tenantId);

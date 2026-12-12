@@ -1,7 +1,7 @@
 import type { StandardSchemaV1 } from "@standard-schema/spec";
-import { t } from "@taserjs/router";
-import { json, notFound, text } from "@taserjs/router/reply";
-import { blob } from "@taserjs/router/stream";
+import { t } from "@trelon/router";
+import { json, notFound, text } from "@trelon/router/reply";
+import { blob } from "@trelon/router/stream";
 import { describe, expectTypeOf, it } from "vitest";
 
 import {

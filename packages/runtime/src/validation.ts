@@ -1,16 +1,11 @@
-import {
-  executeSchema,
-  isPlainObject,
-  ValidationError,
-  type ValidationFacet,
-} from "@taserjs/utils";
+import { executeSchema, isPlainObject, ValidationError, type ValidationFacet } from "@trelon/utils";
 import type { Context } from "hono";
 
 import { extractBody } from "./body.js";
 import { getRawRequestFacets, type RawRequestFacets } from "./request.js";
-import type { RouteSchemas, TaserRequest } from "./types.js";
+import type { RouteSchemas, TrelonRequest } from "./types.js";
 
-type AnyTaserRequest = TaserRequest<any, any, any>;
+type AnyTrelonRequest = TrelonRequest<any, any, any>;
 type ValidationIssues = ValidationError["issues"];
 type BodySchema = NonNullable<RouteSchemas["body"]>["schema"];
 
@@ -37,7 +32,7 @@ function failure(issues: ValidationIssues, facet: ValidationFacet): ValidationFa
 }
 
 function finishFacet(
-  req: AnyTaserRequest,
+  req: AnyTrelonRequest,
   facet: ValidationFacet,
   result: { readonly issues?: ValidationIssues | undefined; readonly value?: unknown },
 ): ValidationOutcome {
@@ -48,7 +43,7 @@ function finishFacet(
 
 async function validateBodyFacet(
   schema: BodySchema,
-  req: AnyTaserRequest,
+  req: AnyTrelonRequest,
   raw: RawRequestFacets,
 ): Promise<ValidationOutcome> {
   return finishFacet(req, "body", await executeSchema(schema, raw.body));
@@ -56,7 +51,7 @@ async function validateBodyFacet(
 
 async function validateRemainingAfterParams(
   schemas: RouteSchemas,
-  req: AnyTaserRequest,
+  req: AnyTrelonRequest,
   raw: RawRequestFacets,
   c?: Context,
 ): Promise<ValidationOutcome> {
@@ -70,7 +65,7 @@ async function validateRemainingAfterParams(
 
 async function validateRemainingAfterQuery(
   schemas: RouteSchemas,
-  req: AnyTaserRequest,
+  req: AnyTrelonRequest,
   raw: RawRequestFacets,
   c?: Context,
 ): Promise<ValidationOutcome> {
@@ -92,7 +87,7 @@ async function validateRemainingAfterQuery(
  */
 export function validateSchemasResult(
   schemas: RouteSchemas | undefined,
-  req: AnyTaserRequest,
+  req: AnyTrelonRequest,
   c?: Context,
 ): ValidationOutcome | Promise<ValidationOutcome> {
   if (!hasSchemas(schemas)) return undefined;
@@ -156,7 +151,7 @@ function throwIfFailed(outcome: ValidationOutcome): void {
  */
 export function validateSchemas(
   schemas: RouteSchemas | undefined,
-  req: AnyTaserRequest,
+  req: AnyTrelonRequest,
   c?: Context,
 ): void | Promise<void> {
   const outcome = validateSchemasResult(schemas, req, c);

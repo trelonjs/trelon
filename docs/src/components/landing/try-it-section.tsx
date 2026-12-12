@@ -221,7 +221,7 @@ export function TryItSection() {
               title={
                 <span className="flex items-center gap-1.5 font-mono text-xs font-semibold text-fd-foreground">
                   <TerminalIcon className="size-3.5 text-fd-muted-foreground" />
-                  bash: create-taserjs
+                  bash: create-trelon
                 </span>
               }
               className="h-full flex flex-col justify-between shadow-lg shadow-black/5 dark:shadow-black/30"
@@ -230,9 +230,9 @@ export function TryItSection() {
                 <div>
                   <div className="mb-3">
                     <span className="rounded bg-cyan-500/20 px-2 py-0.5 text-[11px] font-bold text-cyan-600 dark:text-cyan-300">
-                      create-taserjs
+                      create-trelon
                     </span>
-                    <span className="ml-2 text-fd-muted-foreground text-[11px]">v0.0.1</span>
+                    <span className="ml-2 text-fd-muted-foreground text-[11px]">latest</span>
                   </div>
 
                   <div className="space-y-0.5">

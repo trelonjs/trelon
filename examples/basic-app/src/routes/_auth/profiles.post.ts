@@ -1,5 +1,5 @@
-import { t } from "@taserjs/router";
-import { created } from "@taserjs/router/reply";
+import { t } from "@trelon/router";
+import { created } from "@trelon/router/reply";
 import { z } from "zod";
 
 /**
@@ -7,7 +7,7 @@ import { z } from "zod";
  *
  * A create is `POST` on the collection, and the payload is a resource: a profile with a name.
  * `"form"` accepts both multipart/form-data and urlencoded bodies; pair with `formBody()` from
- * @taserjs/client on the client side.
+ * @trelon/client on the client side.
  */
 export default t
   .post("/profiles")

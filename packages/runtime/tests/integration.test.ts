@@ -1,8 +1,8 @@
-import { createContext, defineTaser, t } from "@taserjs/router";
-import { forbidden, json, unauthorized } from "@taserjs/utils";
+import { createContext, defineTrelon, t } from "@trelon/router";
+import { forbidden, json, unauthorized } from "@trelon/utils";
 import { describe, it, expect } from "vitest";
 
-import { createTaserApp } from "../src/index.js";
+import { createTrelonApp } from "../src/index.js";
 
 describe("Composed Onion Pipeline Integration", () => {
   it("executes root layout, directory layout, pathless layout, route middlewares, and route handler in onion order with state inheritance", async () => {
@@ -55,7 +55,7 @@ describe("Composed Onion Pipeline Integration", () => {
         });
       });
 
-    const app = createTaserApp({
+    const app = createTrelonApp({
       layouts: {
         "/*": rootLayout,
         "/admin/*": adminLayout,
@@ -124,7 +124,7 @@ describe("Composed Onion Pipeline Integration", () => {
         return json({ ok: true });
       });
 
-    const app = createTaserApp({
+    const app = createTrelonApp({
       layouts: {
         "/_auth/*": authLayout,
       },
@@ -159,7 +159,7 @@ describe("Composed Onion Pipeline Integration", () => {
         throw new Error("Pipeline exploded at endpoint");
       });
 
-    const app = createTaserApp({
+    const app = createTrelonApp({
       routes: {
         "/fail": {
           GET: {
@@ -193,7 +193,7 @@ describe("Composed Onion Pipeline Integration", () => {
       return json({ ok: true });
     });
 
-    const app = createTaserApp({
+    const app = createTrelonApp({
       routes: {
         "/inspect/:category/:itemId": {
           GET: {
@@ -227,7 +227,7 @@ describe("Composed Onion Pipeline Integration", () => {
       })
       .handler(async () => json({ ok: true }));
 
-    const app = createTaserApp({
+    const app = createTrelonApp({
       routes: {
         "/mw-fail": {
           GET: {
@@ -266,7 +266,7 @@ describe("Composed Onion Pipeline Integration", () => {
 
     const route = t.get("/nested-short-circuit").handler(async () => json({ ok: true }));
 
-    const app = createTaserApp({
+    const app = createTrelonApp({
       layouts: {
         "/*": rootLayout,
         "/inner/*": innerLayout,
@@ -291,7 +291,7 @@ describe("Composed Onion Pipeline Integration", () => {
   it("bubbles boot failure to Hono app.onError() on request", async () => {
     let caughtError: Error | null = null;
 
-    const app = createTaserApp(
+    const app = createTrelonApp(
       {
         routes: {
           "/boot-fail": {
@@ -301,7 +301,7 @@ describe("Composed Onion Pipeline Integration", () => {
           },
         },
       },
-      defineTaser().context(
+      defineTrelon().context(
         createContext({
           boot: async () => {
             throw new Error("Failed to connect to database");
@@ -342,7 +342,7 @@ describe("Composed Onion Pipeline Integration", () => {
       return json({ ok: true });
     });
 
-    const app = createTaserApp({
+    const app = createTrelonApp({
       routes: {
         "/headers-test": {
           GET: { route },

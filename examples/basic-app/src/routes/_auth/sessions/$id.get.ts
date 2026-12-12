@@ -1,5 +1,5 @@
-import { t } from "@taserjs/router";
-import { json } from "@taserjs/router/reply";
+import { t } from "@trelon/router";
+import { json } from "@trelon/router/reply";
 
 /**
  * Sessions are a collection under the pathless `_authenticated` group, so this serves

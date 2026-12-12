@@ -1,6 +1,6 @@
 import type { StandardSchemaV1 } from "@standard-schema/spec";
-import { t } from "@taserjs/router";
-import { json } from "@taserjs/router/reply";
+import { t } from "@trelon/router";
+import { json } from "@trelon/router/reply";
 import { describe, expectTypeOf, it } from "vitest";
 
 import { createClient, type InferRequestType, type InferResponseType } from "../src/index.js";

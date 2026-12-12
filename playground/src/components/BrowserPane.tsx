@@ -680,7 +680,7 @@ export function BrowserPane({ buildStatus, onJumpToError }: BrowserPaneProps): R
                 <Loader2 className="size-5 animate-spin text-pg-primary" />
                 <p className="text-xs font-medium text-pg-fg">Initializing browser runtime…</p>
                 <p className="text-[11px] text-pg-fg-muted">
-                  Loading esbuild-wasm and compiling your Taser.js routes.
+                  Loading esbuild-wasm and compiling your Trelon routes.
                 </p>
               </>
             ) : (

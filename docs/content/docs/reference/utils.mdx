@@ -1,16 +1,16 @@
 ---
-title: "@taserjs/utils"
-description: "Shared primitives behind @taserjs/router: the standard error classes, reply helpers, stream helpers, and schema execution."
+title: "@trelon/utils"
+description: "Shared primitives behind @trelon/router: the standard error classes, reply helpers, stream helpers, and schema execution."
 icon: Wrench
 ---
 
-`@taserjs/utils` is the shared foundation for `@taserjs/router` and `@taserjs/runtime`. Most of it is re-exported through `@taserjs/router`, so you rarely import it directly — the exception is when you need to `instanceof`-check an error, or reuse a helper outside a route.
+`@trelon/utils` is the shared foundation for `@trelon/router` and `@trelon/runtime`. Most of it is re-exported through `@trelon/router`, so you rarely import it directly — the exception is when you need to `instanceof`-check an error, or reuse a helper outside a route.
 
 ---
 
 ## 1. Error Classes
 
-These are the errors Taser.js raises itself. Catching them is how you customise envelopes; the [Error Handling guide](/docs/guides/responses/error-handling) shows the middleware `try/catch` pattern.
+These are the errors Trelon raises itself. Catching them is how you customise envelopes; the [Error Handling guide](/docs/guides/responses/error-handling) shows the middleware `try/catch` pattern.
 
 | Class                       | Status | Raised when                                                                     | Reaches `.onError()`?       |
 | :-------------------------- | :----- | :------------------------------------------------------------------------------ | :-------------------------- |
@@ -19,14 +19,14 @@ These are the errors Taser.js raises itself. Catching them is how you customise 
 | `UnsupportedMediaTypeError` | `415`  | The request `Content-Type` does not match the declared `.body()` mode.          | No — built-in JSON envelope |
 
 ```ts
-import { ValidationError } from "@taserjs/router";
+import { ValidationError } from "@trelon/router";
 ```
 
 `ValidationError` exposes the schema failures on `issues`, which is what a custom 422 envelope should forward:
 
 ```ts title="src/routes/$.ts"
-import { t, ValidationError } from "@taserjs/router";
-import { json } from "@taserjs/router/reply";
+import { t, ValidationError } from "@trelon/router";
+import { json } from "@trelon/router/reply";
 
 export default t.layout("/*").use(async (_args, next) => {
   try {
@@ -49,13 +49,13 @@ export default t.layout("/*").use(async (_args, next) => {
 Without that middleware the default body is `{ "errors": [...] }` — the raw Standard Schema issue
 list, with no `code` field. `code: "VALIDATION_ERROR"` above is this example's own convention.
 
-Any error that is _not_ one of the three above propagates to `defineTaser().onError()`. See the [error table](/docs/guides/responses/error-handling#1-which-errors-reach-onerror) for the full routing rules.
+Any error that is _not_ one of the three above propagates to `defineTrelon().onError()`. See the [error table](/docs/guides/responses/error-handling#1-which-errors-reach-onerror) for the full routing rules.
 
 ---
 
 ## 2. Reply Helpers
 
-Re-exported from `@taserjs/router/reply`. Each returns a `Response` with a literal status type so `.returns()` and `@taserjs/client` can infer exact payloads. The complete table lives in the [router reference](/docs/reference/router-api#tree-shakeable-reply-helpers-taserjsrouterreply).
+Re-exported from `@trelon/router/reply`. Each returns a `Response` with a literal status type so `.returns()` and `@trelon/client` can infer exact payloads. The complete table lives in the [router reference](/docs/reference/router-api#tree-shakeable-reply-helpers-trelonrouterreply).
 
 | Helper                                                                                | Status       |
 | :------------------------------------------------------------------------------------ | :----------- |
@@ -82,7 +82,7 @@ The runtime uses these to run Standard Schema contracts. Call them directly only
 
 ## 4. Stream & Media Helpers
 
-`blob`, `buffer`, `pipe`, `sse`, `formatSSE` and their types are re-exported from `@taserjs/router/stream` — see [Reply & Streaming](/docs/guides/responses/response#2-streaming-binary--sse-taserjsrouterstream).
+`blob`, `buffer`, `pipe`, `sse`, `formatSSE` and their types are re-exported from `@trelon/router/stream` — see [Reply & Streaming](/docs/guides/responses/response#2-streaming-binary--sse-trelonrouterstream).
 
 `BodyMode` and `unsupportedMediaType` describe the five request body modes (`"json" | "form" | "urlencoded" | "text" | "raw"`).
 

@@ -189,7 +189,7 @@ export function createTsAnalyzer(options: {
       } catch (error) {
         const reason = error instanceof Error ? error.message : String(error);
         const location = routeLabel ? ` for ${routeLabel}` : "";
-        console.warn(`[taserjs/openapi] Could not infer response schema${location}: ${reason}`);
+        console.warn(`[trelon/openapi] Could not infer response schema${location}: ${reason}`);
         return {};
       }
     },

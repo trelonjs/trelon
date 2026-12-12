@@ -33,20 +33,24 @@ const tabs: TabData[] = [
     problemTitle: "Express / Hono (Manual Wiring)",
     problemBadge: "Generic & Cast Drift",
     problemFilename: "hono-admin.ts",
-    problemCode: `// Real Hono: the user is stored in an env-typed Variables map.
-type AdminEnv = { Variables: { user: User } };
-const admin = new Hono<AdminEnv>();
+    problemCode: `// Real Hono, the idiomatic way: one factory carries the Env type.
+import { createFactory } from "hono/factory";
 
-admin.use(async (c, next) => {
+type AdminEnv = { Variables: { user: User } };
+const { createMiddleware, createHandlers } = createFactory<AdminEnv>();
+
+const requireUser = createMiddleware(async (c, next) => {
   c.set("user", await verifyUser(c)); // string-keyed, no relation to /admin
   await next();
 });
 
-admin.post("/reports", (c) => {
-  const user = c.get("user"); // typed only if every mount repeats AdminEnv
+const report = createHandlers(requireUser, (c) => {
+  const user = c.get("user"); // typed — because this factory declared it
   return c.json({ by: user.id });
-});`,
-    solutionTitle: "Taser.js (Cascading Layouts)",
+});
+
+app.post("/admin/reports", ...report);`,
+    solutionTitle: "Trelon (Cascading Layouts)",
     solutionBadge: "Zero Casts or Generics",
     solutionFilename: "routes/admin.ts → routes/admin/reports.post.ts",
     solutionCode: `// routes/admin.ts: a layout is middleware for a whole subtree.
@@ -84,7 +88,7 @@ publicRouter.get("/health", requireActiveUser, (c) => {
   return c.json({ tier: c.get("user").tier });
   // compiles, but throws at runtime when nothing set "user"
 });`,
-    solutionTitle: "Taser.js (Branch-Bound Guards)",
+    solutionTitle: "Trelon (Branch-Bound Guards)",
     solutionBadge: "Enforced by tsc",
     solutionFilename: "middleware/plan.ts",
     solutionCode: `// Bound to /admin/*, a generated LayoutTree key.
@@ -117,11 +121,11 @@ const data = await res.json(); // any: drifts silently from the server
 
 // Option B: keep an OpenAPI document in sync and run codegen
 // after every route change, or the client falls behind.`,
-    solutionTitle: "Taser.js (Manifest RPC)",
+    solutionTitle: "Trelon (Manifest RPC)",
     solutionBadge: "Manifest Inference",
     solutionFilename: "src/client.ts",
-    solutionCode: `import { createClient } from "@taserjs/client";
-import type { AppManifest } from "./.taserjs/routes.gen.js";
+    solutionCode: `import { createClient } from "@trelon/client";
+import type { AppManifest } from "./.trelon/routes.gen.js";
 
 const api = createClient<AppManifest>({ baseUrl: "http://localhost:3000" });
 
@@ -147,7 +151,7 @@ const data = await res.json();
 // - Freeze feature work for weeks while migrating
 
 // Result: Teams stay stuck on untyped legacy routers.`,
-    solutionTitle: "Taser.js (Host Pass-Through)",
+    solutionTitle: "Trelon (Host Pass-Through)",
     solutionBadge: "Adopt Route by Route",
     solutionFilename: "src/server.node.ts",
     solutionCode: `// src/server.node.ts: your existing Express app stays untouched
@@ -162,12 +166,12 @@ app.get("/legacy/health", (_req, res) => {
 
 export default app; // The plugin auto-detects this file.
 
-// New src/routes/*.ts endpoints run through Taser.js first;
+// New src/routes/*.ts endpoints run through Trelon first;
 // anything unmatched falls through to this Express app.
-// src/routes/users/$id.get.ts  ->  GET /users/:id  (Taser.js)
+// src/routes/users/$id.get.ts  ->  GET /users/:id  (Trelon)
 // GET /legacy/health           ->  Express         (pass-through)`,
     takeaway:
-      "Because Taser.js compiles to standard Hono / Web Fetch, you can mount it in front of Express, Fastify, Hono, or Elysia and migrate one route at a time.",
+      "Because Trelon compiles to standard Hono / Web Fetch, you can mount it in front of Express, Fastify, Hono, or Elysia and migrate one route at a time.",
   },
 ];
 
@@ -176,7 +180,7 @@ export function ProblemSolutionTabs() {
   const activeTab = tabs.find((t) => t.id === activeTabId) ?? tabs[0];
 
   return (
-    <section id="why-taser" className="relative bg-fd-muted/20 scroll-mt-14">
+    <section id="why-trelon" className="relative bg-fd-muted/20 scroll-mt-14">
       <SectionSeparator />
       <div className="mx-auto max-w-(--fd-layout-width) px-6 py-16 md:py-24">
         <SectionHeader
@@ -187,7 +191,7 @@ export function ProblemSolutionTabs() {
               Stop fighting <SectionAccent>router drift at scale</SectionAccent>
             </>
           }
-          description="Traditional Node.js routers force trade-offs between clean folders, real type safety, and migration speed. Taser.js eliminates the compromises."
+          description="Traditional Node.js routers force trade-offs between clean folders, real type safety, and migration speed. Trelon eliminates the compromises."
         />
 
         {/* Tab Switcher */}
@@ -245,7 +249,7 @@ export function ProblemSolutionTabs() {
             </div>
           </WindowFrame>
 
-          {/* Taser Card (The Solution) */}
+          {/* Trelon Card (The Solution) */}
           <WindowFrame
             title={activeTab.solutionTitle}
             tone="emerald"

@@ -1,5 +1,5 @@
-import { t } from "@taserjs/router";
-import { ok } from "@taserjs/router/reply";
+import { t } from "@trelon/router";
+import { ok } from "@trelon/router/reply";
 import { describe, expect, it } from "vitest";
 
 import { openapi } from "../src/index.js";

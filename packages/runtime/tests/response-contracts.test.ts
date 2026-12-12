@@ -1,14 +1,14 @@
 import {
-  defineTaser,
+  defineTrelon,
   t,
   ResponseValidationError,
   ValidationError,
   type StandardSchemaV1,
-} from "@taserjs/router";
-import { json, ok } from "@taserjs/router/reply";
+} from "@trelon/router";
+import { json, ok } from "@trelon/router/reply";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 
-import { createTaserApp } from "../src/index.js";
+import { createTrelonApp } from "../src/index.js";
 
 function createTestSchema<T>(
   validateFn: (
@@ -64,7 +64,7 @@ describe("Response Contracts & Validation Pipeline", () => {
         return ok({ id: "u-123", name: "Alice" });
       });
 
-    const app = createTaserApp({
+    const app = createTrelonApp({
       routes: {
         "/user": {
           GET: { route },
@@ -80,7 +80,7 @@ describe("Response Contracts & Validation Pipeline", () => {
 
   it("throws ResponseValidationError and returns 500 when response payload violates .returns() schema", async () => {
     const onErrorSpy = vi.fn();
-    const taserDef = defineTaser().onError(onErrorSpy);
+    const trelonDef = defineTrelon().onError(onErrorSpy);
 
     const route = t
       .get("/user-invalid")
@@ -92,7 +92,7 @@ describe("Response Contracts & Validation Pipeline", () => {
         return ok({ id: "u-123" } as any);
       });
 
-    const app = createTaserApp(
+    const app = createTrelonApp(
       {
         routes: {
           "/user-invalid": {
@@ -100,7 +100,7 @@ describe("Response Contracts & Validation Pipeline", () => {
           },
         },
       },
-      taserDef,
+      trelonDef,
     );
 
     const res = await app.request("/user-invalid");
@@ -129,7 +129,7 @@ describe("Response Contracts & Validation Pipeline", () => {
         });
       });
 
-    const app = createTaserApp({
+    const app = createTrelonApp({
       routes: {
         "/raw-response": {
           GET: { route },
@@ -147,7 +147,7 @@ describe("Response Contracts & Validation Pipeline", () => {
   it("strictly bypasses response validation in production (NODE_ENV=production) even if response.validate is true", async () => {
     process.env.NODE_ENV = "production";
 
-    const taserDef = defineTaser({ response: { validate: true } });
+    const trelonDef = defineTrelon({ response: { validate: true } });
 
     const route = t
       .get("/prod-bypass")
@@ -159,7 +159,7 @@ describe("Response Contracts & Validation Pipeline", () => {
         return ok({ totallyBroken: true } as any);
       });
 
-    const app = createTaserApp(
+    const app = createTrelonApp(
       {
         routes: {
           "/prod-bypass": {
@@ -167,7 +167,7 @@ describe("Response Contracts & Validation Pipeline", () => {
           },
         },
       },
-      taserDef,
+      trelonDef,
     );
 
     const res = await app.request("/prod-bypass");
@@ -177,7 +177,7 @@ describe("Response Contracts & Validation Pipeline", () => {
   });
 
   it("bypasses response validation in development when response.validate is false", async () => {
-    const taserDef = defineTaser().response({ validate: false });
+    const trelonDef = defineTrelon().response({ validate: false });
 
     const route = t
       .get("/explicit-disable")
@@ -188,7 +188,7 @@ describe("Response Contracts & Validation Pipeline", () => {
         return ok({ unvalidated: true } as any);
       });
 
-    const app = createTaserApp(
+    const app = createTrelonApp(
       {
         routes: {
           "/explicit-disable": {
@@ -196,7 +196,7 @@ describe("Response Contracts & Validation Pipeline", () => {
           },
         },
       },
-      taserDef,
+      trelonDef,
     );
 
     const res = await app.request("/explicit-disable");
@@ -257,7 +257,7 @@ describe("Response Contracts & Validation Pipeline", () => {
         return ok({ success: true });
       });
 
-    const app = createTaserApp({
+    const app = createTrelonApp({
       layouts: {
         "/*": rootLayout,
       },
@@ -311,7 +311,7 @@ describe("Response Contracts & Validation Pipeline", () => {
         return new Response("Service Unavailable", { status: 503 });
       }) as any);
 
-    const app = createTaserApp({
+    const app = createTrelonApp({
       routes: {
         "/unmapped-status": {
           GET: { route },

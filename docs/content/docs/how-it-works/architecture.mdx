@@ -1,6 +1,6 @@
 ---
 title: Architecture
-description: "How a Taser.js application is assembled: the TanStack-inspired mental model, and the split between defineTaser() and the generated routes.gen.ts entry."
+description: "How a Trelon application is assembled: the TanStack-inspired mental model, and the split between defineTrelon() and the generated routes.gen.ts entry."
 icon: Cpu
 ---
 
@@ -8,7 +8,7 @@ import { Card, Cards } from "fumadocs-ui/components/card";
 
 Traditional TypeScript backends separate route registration, middleware ordering, and client types into disconnected files. Over time, `Variables` generics drift, `req.user as User` casts creep in, and middleware ends up mounted on the wrong URL branch.
 
-Taser.js solves this by adapting **TanStack Router's filesystem mental model** to backend REST APIs and compiling the result into a standard **Hono** application.
+Trelon solves this by adapting **TanStack Router's filesystem mental model** to backend REST APIs and compiling the result into a standard **Hono** application.
 
 ---
 
@@ -35,23 +35,23 @@ The naming rules are covered exhaustively in [File Conventions](/docs/reference/
 
 ## 2. Two Layers: Definition vs. Runtime
 
-Taser.js separates _declaring_ an application from _compiling_ one.
+Trelon separates _declaring_ an application from _compiling_ one.
 
-| Layer                       | File                         | Produced by                         | Contains                                                             |
-| :-------------------------- | :--------------------------- | :---------------------------------- | :------------------------------------------------------------------- |
-| **Application Definition**  | `src/taser.ts`               | you                                 | `context`, `basePath`, `.onError()`, `.notFound()`, response options |
-| **Generated Runtime Entry** | `src/.taserjs/routes.gen.ts` | `@taserjs/plugin` or `@taserjs/cli` | The runnable `app`, route manifest, and ambient types                |
+| Layer                       | File                        | Produced by                       | Contains                                                             |
+| :-------------------------- | :-------------------------- | :-------------------------------- | :------------------------------------------------------------------- |
+| **Application Definition**  | `src/trelon.ts`             | you                               | `context`, `basePath`, `.onError()`, `.notFound()`, response options |
+| **Generated Runtime Entry** | `src/.trelon/routes.gen.ts` | `@trelon/plugin` or `@trelon/cli` | The runnable `app`, route manifest, and ambient types                |
 
 ### The Application Definition
 
-`defineTaser()` returns an uninstantiated `TaserDefinition`. It describes configuration only — no server is created and no routes are imported:
+`defineTrelon()` returns an uninstantiated `TrelonDefinition`. It describes configuration only — no server is created and no routes are imported:
 
-```ts title="src/taser.ts"
-import { defineTaser } from "@taserjs/router";
+```ts title="src/trelon.ts"
+import { defineTrelon } from "@trelon/router";
 
 import { context } from "./context.js";
 
-export default defineTaser().context(context);
+export default defineTrelon().context(context);
 ```
 
 Because this file has no knowledge of your routes, it is safe to import from tests and from tooling.
@@ -60,20 +60,20 @@ Because this file has no knowledge of your routes, it is safe to import from tes
 
 `routes.gen.ts` imports your definition plus every discovered route and layout, then compiles them into a Hono instance:
 
-```ts title="src/.taserjs/routes.gen.ts (generated)"
-export const app = createTaserApp(routeManifest, taser);
+```ts title="src/.trelon/routes.gen.ts (generated)"
+export const app = createTrelonApp(routeManifest, trelon);
 export default app;
 
 export type AppManifest = RouteManifest;
 export type RoutePath = "/health" | "/users" | "/users/:id" | /* … */;
 export type LayoutHierarchy = { … };
-export type AppContext = typeof taser.$Infer.Context;
+export type AppContext = typeof trelon.$Infer.Context;
 ```
 
 It exports four things you will actually use:
 
 - **`app`** — the runnable Hono instance (also the default export)
-- **`createApp`** — builds an `app` against an override `TaserDefinition`, for tests
+- **`createApp`** — builds an `app` against an override `TrelonDefinition`, for tests
 - **`routeManifest`** — the composed route table
 - **`AppManifest`**, **`RoutePath`**, **`LayoutHierarchy`**, **`AppContext`** — ambient types
 

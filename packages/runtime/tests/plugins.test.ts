@@ -1,12 +1,12 @@
-import { t } from "@taserjs/router";
-import { ok } from "@taserjs/router/reply";
+import { t } from "@trelon/router";
+import { ok } from "@trelon/router/reply";
 import { describe, expect, it } from "vitest";
 
-import { createTaserApp } from "../src/index.js";
+import { createTrelonApp } from "../src/index.js";
 
-describe("createTaserApp runtime plugins", () => {
+describe("createTrelonApp runtime plugins", () => {
   it("mounts plugins with normalized basePath before customNotFound and outside root layout", async () => {
-    const taser = t.app({
+    const trelon = t.app({
       basePath: "/api/",
       notFound: ({ req }) => new Response(`Custom 404: ${req.path}`, { status: 404 }),
     });
@@ -15,7 +15,7 @@ describe("createTaserApp runtime plugins", () => {
       throw new Error("Root layout should not run on runtime plugin routes");
     });
 
-    const app = createTaserApp(
+    const app = createTrelonApp(
       {
         layouts: { "/*": rootLayout },
         routes: {
@@ -27,7 +27,7 @@ describe("createTaserApp runtime plugins", () => {
           },
         },
       },
-      taser,
+      trelon,
       {
         plugins: [
           {

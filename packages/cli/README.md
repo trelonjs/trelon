@@ -1,21 +1,21 @@
-# @taserjs/cli
+# @trelon/cli
 
-Unified CLI for Taser.js: file scanning, manifest code generation, and project tooling.
+Unified CLI for Trelon: file scanning, manifest code generation, and project tooling.
 
 ## Installation
 
 ```bash
-npm install -D @taserjs/cli
+npm install -D @trelon/cli
 # or
-pnpm add -D @taserjs/cli
+pnpm add -D @trelon/cli
 ```
 
-The `taser` binary is available after install.
+The `trelon` binary is available after install.
 
 ## Documentation
 
-Guides and API reference: [taserjs.dev](https://taserjs.dev)
+Guides and API reference: [trelon.dev](https://trelon.dev)
 
 ## License
 
-[ISC](https://github.com/taserjs/taserjs/blob/main/LICENSE)
+[ISC](https://github.com/trelonjs/trelon/blob/main/LICENSE)

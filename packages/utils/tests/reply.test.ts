@@ -24,7 +24,7 @@ import {
   type ResponseFormat,
 } from "../src/reply.js";
 
-describe("@taserjs/utils reply helpers", () => {
+describe("@trelon/utils reply helpers", () => {
   it("creates json response with default 200", async () => {
     const res = json({ hello: "world" });
     expect(res).toBeInstanceOf(Response);

@@ -1,6 +1,6 @@
 export {
   cookie,
-  type TaserCookieJar,
+  type TrelonCookieJar,
   type CookieJarOptions,
   type Cookie,
   type CookieOptions,

@@ -1,19 +1,19 @@
-# @taserjs/runtime
+# @trelon/runtime
 
-High-performance type-safe runtime engine for Taser.js backed by Hono.
+High-performance type-safe runtime engine for Trelon backed by Hono.
 
 ## Installation
 
 ```bash
-npm install @taserjs/runtime
+npm install @trelon/runtime
 # or
-pnpm add @taserjs/runtime
+pnpm add @trelon/runtime
 ```
 
 ## Documentation
 
-Guides and API reference: [taserjs.dev](https://taserjs.dev)
+Guides and API reference: [trelon.dev](https://trelon.dev)
 
 ## License
 
-[ISC](https://github.com/taserjs/taserjs/blob/main/LICENSE)
+[ISC](https://github.com/trelonjs/trelon/blob/main/LICENSE)

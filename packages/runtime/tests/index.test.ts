@@ -1,9 +1,9 @@
 import { describe, it, expect } from "vitest";
 
-import { createTaserApp } from "../src/index.js";
+import { createTrelonApp } from "../src/index.js";
 
-describe("@taserjs/runtime", () => {
-  it("exports createTaserApp", () => {
-    expect(typeof createTaserApp).toBe("function");
+describe("@trelon/runtime", () => {
+  it("exports createTrelonApp", () => {
+    expect(typeof createTrelonApp).toBe("function");
   });
 });

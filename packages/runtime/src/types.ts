@@ -7,11 +7,11 @@ import type {
   RouteDefinition,
   RouteHandler,
   RouteSchemas,
-  TaserAppOptions,
-  TaserDefinition,
-  TaserHeaders,
-  TaserRequest,
-} from "@taserjs/router";
+  TrelonAppOptions,
+  TrelonDefinition,
+  TrelonHeaders,
+  TrelonRequest,
+} from "@trelon/router";
 import type { Hono } from "hono";
 
 export type {
@@ -23,10 +23,10 @@ export type {
   RouteDefinition,
   RouteHandler,
   RouteSchemas,
-  TaserAppOptions,
-  TaserDefinition,
-  TaserHeaders,
-  TaserRequest,
+  TrelonAppOptions,
+  TrelonDefinition,
+  TrelonHeaders,
+  TrelonRequest,
 };
 
 export interface RouteManifestEntry {
@@ -39,18 +39,18 @@ export interface RouteManifest {
   readonly routes: Record<string, Record<string, RouteManifestEntry>>;
 }
 
-export type TaserApp = Hono;
+export type TrelonApp = Hono;
 
-export interface TaserRuntimePluginContext {
+export interface TrelonRuntimePluginContext {
   readonly basePath: string;
-  readonly taser?: TaserDefinition<any> | undefined;
+  readonly trelon?: TrelonDefinition<any> | undefined;
 }
 
-export interface TaserRuntimePlugin {
+export interface TrelonRuntimePlugin {
   readonly name: string;
-  mount(app: Hono, ctx: TaserRuntimePluginContext): void;
+  mount(app: Hono, ctx: TrelonRuntimePluginContext): void;
 }
 
-export interface CreateTaserAppOptions {
-  readonly plugins?: readonly TaserRuntimePlugin[] | undefined;
+export interface CreateTrelonAppOptions {
+  readonly plugins?: readonly TrelonRuntimePlugin[] | undefined;
 }

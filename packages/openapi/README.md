@@ -1,22 +1,22 @@
-# @taserjs/openapi
+# @trelon/openapi
 
-OpenAPI 3.1 generation and Scalar API reference plugin for Taser.js.
+OpenAPI 3.1 generation and Scalar API reference plugin for Trelon.
 
 ## Installation
 
 ```bash
-npm install @taserjs/openapi
+npm install @trelon/openapi
 # or
-pnpm add @taserjs/openapi
+pnpm add @trelon/openapi
 ```
 
 ## Usage
 
-Enable the plugin in `taserjs.config.ts` to generate `.taserjs/openapi.json` and serve the Scalar UI at `/.openapi`:
+Enable the plugin in `trelon.config.ts` to generate `.trelon/openapi.json` and serve the Scalar UI at `/.openapi`:
 
 ```ts
-import { defineConfig } from "@taserjs/cli";
-import { openapi } from "@taserjs/openapi/plugin";
+import { defineConfig } from "@trelon/cli";
+import { openapi } from "@trelon/openapi/plugin";
 
 export default defineConfig({
   plugins: [
@@ -28,12 +28,12 @@ export default defineConfig({
 });
 ```
 
-Annotate routes, layouts, and middlewares with `openapi()` (or `openapi.hide()`) from `@taserjs/openapi`:
+Annotate routes, layouts, and middlewares with `openapi()` (or `openapi.hide()`) from `@trelon/openapi`:
 
 ```ts
-import { openapi } from "@taserjs/openapi";
-import { t } from "@taserjs/router";
-import { ok } from "@taserjs/router/reply";
+import { openapi } from "@trelon/openapi";
+import { t } from "@trelon/router";
+import { ok } from "@trelon/router/reply";
 
 export default t
   .get("/users")
@@ -43,14 +43,14 @@ export default t
 
 Subpath exports:
 
-- `@taserjs/openapi` — `openapi`, `openapi.hide()`, and metadata types
-- `@taserjs/openapi/plugin` — `openapi(options?)` `TaserPlugin` and `generateOpenApi()`
-- `@taserjs/openapi/runtime` — `serveOpenApi(document, options?)` for manual runtime mounting
+- `@trelon/openapi` — `openapi`, `openapi.hide()`, and metadata types
+- `@trelon/openapi/plugin` — `openapi(options?)` `TrelonPlugin` and `generateOpenApi()`
+- `@trelon/openapi/runtime` — `serveOpenApi(document, options?)` for manual runtime mounting
 
 ## Documentation
 
-Guides and API reference: [taserjs.dev](https://taserjs.dev/docs/reference/openapi)
+Guides and API reference: [trelon.dev](https://trelon.dev/docs/reference/openapi)
 
 ## License
 
-[ISC](https://github.com/taserjs/taserjs/blob/main/LICENSE)
+[ISC](https://github.com/trelonjs/trelon/blob/main/LICENSE)

@@ -1,4 +1,4 @@
-import type { ClientResponse } from "@taserjs/client";
+import type { ClientResponse } from "@trelon/client";
 import { useAsyncState } from "@vueuse/core";
 import type { Ref } from "vue";
 
@@ -27,7 +27,7 @@ export interface UseApiReturn<TData> {
 }
 
 /**
- * Wraps a typed Taser.js client call, such as `() => api.users.$get()`, in reactive state.
+ * Wraps a typed Trelon client call, such as `() => api.users.$get()`, in reactive state.
  * VueUse's `useFetch` takes a URL, so `useAsyncState` is the fit for a client call.
  */
 export function useApi<TData>(

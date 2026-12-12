@@ -1,4 +1,4 @@
-import { UnsupportedMediaTypeError } from "@taserjs/utils";
+import { UnsupportedMediaTypeError } from "@trelon/utils";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 

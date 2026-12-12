@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
 import { dirname } from "pathe";
 
-import type { PluginGenerateResult, ResolvedTaserConfig } from "./config-shared.js";
+import type { PluginGenerateResult, ResolvedTrelonConfig } from "./config-shared.js";
 import { resolvePaths } from "./config-shared.js";
 import { renderManifest } from "./render.js";
 import { APP_STUB } from "./scaffold.js";
@@ -24,7 +24,7 @@ export interface GenerateResult {
 
 export function generateManifest(
   scanResult: ScanResult,
-  config: ResolvedTaserConfig,
+  config: ResolvedTrelonConfig,
   cwd: string = process.cwd(),
   pluginResults?: readonly PluginGenerateResult[],
 ): GenerateResult {
@@ -45,7 +45,7 @@ export function generateManifest(
 
 export interface ExecuteGenerateOptions {
   cwd?: string | undefined;
-  config: ResolvedTaserConfig;
+  config: ResolvedTrelonConfig;
   /** Fill empty route and layout files with starter stubs (dev and watch mode). */
   scaffold?: boolean | undefined;
   /** Previously collected plugin results to preserve in `routes.gen.ts` during fast watch re-scans. */
@@ -73,7 +73,7 @@ export function executeGenerate(options: ExecuteGenerateOptions): ExecuteGenerat
 
   if (!existsSync(routesDir)) {
     console.warn(
-      `[taserjs] Routes directory not found: ${routesDir}. Skipping manifest generation.`,
+      `[trelon] Routes directory not found: ${routesDir}. Skipping manifest generation.`,
     );
     return null;
   }
@@ -135,7 +135,7 @@ async function runPlugins(
 }
 
 /**
- * Runs configured `TaserPlugin.generate()` hooks after `routes.gen.ts` has been written.
+ * Runs configured `TrelonPlugin.generate()` hooks after `routes.gen.ts` has been written.
  * Re-renders `routes.gen.ts` (via `writeIfChanged`) when plugins contribute or remove runtime wiring.
  */
 export async function executeGeneratePlugins(
@@ -155,7 +155,7 @@ export interface ManifestRunnerOptions {
 export interface ManifestRunner {
   /**
    * Writes `routes.gen.ts` immediately (preserving last known plugin wiring in watch mode
-   * to avoid temporary 404s and redundant reloads), then runs `TaserPlugin.generate()` hooks
+   * to avoid temporary 404s and redundant reloads), then runs `TrelonPlugin.generate()` hooks
    * synchronously in build mode or debounced and serialized in watch mode.
    */
   run(
@@ -176,7 +176,7 @@ export function createManifestRunner(runnerOptions: ManifestRunnerOptions = {}):
     runnerOptions.onPluginError ??
     ((error: unknown) => {
       const message = error instanceof Error ? error.message : String(error);
-      console.error(`[taserjs] Plugin generation warning: ${message}`);
+      console.error(`[trelon] Plugin generation warning: ${message}`);
     });
 
   return {

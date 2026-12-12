@@ -2,7 +2,7 @@ import type { StandardSchemaV1 } from "@standard-schema/spec";
 
 import { hono } from "./hono.js";
 import { createMiddlewareDefinition, mergeMeta } from "./meta.js";
-import { defineTaser } from "./taser.js";
+import { defineTrelon } from "./trelon.js";
 import type {
   BodyMode,
   DefaultRouteBody,
@@ -46,7 +46,7 @@ import type {
   RouteSchemas,
   SanitizeRouteParams,
   StatusCode,
-  TaserMetaEntry,
+  TrelonMetaEntry,
   ValidateLayoutMiddlewareUse,
   ValidateRouteMiddlewareUse,
   ValidateMiddlewareFn,
@@ -118,7 +118,7 @@ export class MiddlewareBuilder<
 
   /** Attach plugin metadata entries, merging by plugin key id. */
   meta(
-    ...entries: TaserMetaEntry[]
+    ...entries: TrelonMetaEntry[]
   ): MiddlewareBuilder<TParams, TQuery, TBody, TServices, TState, TLayoutId, TRequires> {
     return new MiddlewareBuilder(
       this.layoutId,
@@ -306,7 +306,7 @@ export class LayoutBuilder<
 
   /** Attach plugin metadata entries, merging by plugin key id. */
   meta(
-    ...entries: TaserMetaEntry[]
+    ...entries: TrelonMetaEntry[]
   ): LayoutBuilder<TPath, TParams, TServices, TState, TQuery, TBody, TResponses> {
     return new LayoutBuilder(this.path, [...this.middlewares], mergeMeta(this.metadata, entries));
   }
@@ -463,7 +463,7 @@ export class RouteValidationBuilder<
 
   /** Attach plugin metadata entries, merging by plugin key id. */
   meta(
-    ...entries: TaserMetaEntry[]
+    ...entries: TrelonMetaEntry[]
   ): RouteValidationBuilder<
     TMethod,
     TPath,
@@ -728,7 +728,7 @@ export class RouteBuilder<
   }
 
   override meta(
-    ...entries: TaserMetaEntry[]
+    ...entries: TrelonMetaEntry[]
   ): RouteBuilder<
     TMethod,
     TPath,
@@ -780,5 +780,5 @@ export const t = {
   layout,
   middleware,
   hono,
-  app: defineTaser,
+  app: defineTrelon,
 };

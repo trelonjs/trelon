@@ -7,7 +7,7 @@ icon: Ruler
 import { Callout } from "fumadocs-ui/components/callout";
 import { Card, Cards } from "fumadocs-ui/components/card";
 
-Route shape is a filesystem decision in Taser.js, so a sloppy URL becomes a sloppy file tree and the
+Route shape is a filesystem decision in Trelon, so a sloppy URL becomes a sloppy file tree and the
 reverse. Run this design pass **before** you create the first file: what the URL names, what each layer
 owns, and when splitting stops helping.
 
@@ -80,8 +80,8 @@ A pre-check is middleware. Keep each one **atomic**: one decision, one short-cir
 forwarded downstream.
 
 ```ts title="src/routes/admin/reports.post.ts"
-import { t } from "@taserjs/router";
-import { created } from "@taserjs/router/reply";
+import { t } from "@trelon/router";
+import { created } from "@trelon/router/reply";
 import { z } from "zod";
 
 import { requirePaidPlan } from "../../middleware/plan.js";
@@ -150,8 +150,8 @@ Three tools, three distinct triggers:
 The breakout underscore goes on the segment whose layout you skip, and the URL keeps its text:
 
 ```ts title="src/routes/admin_/health.get.ts"
-import { t } from "@taserjs/router";
-import { ok } from "@taserjs/router/reply";
+import { t } from "@trelon/router";
+import { ok } from "@trelon/router/reply";
 
 // Runs without the admin.ts guard, still answering at /admin/health
 export default t.get("/admin/health").handler(() => ok({ status: "ok" }));

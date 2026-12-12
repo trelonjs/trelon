@@ -1,5 +1,5 @@
-import type { BodyMode } from "@taserjs/utils";
-import { UnsupportedMediaTypeError } from "@taserjs/utils";
+import type { BodyMode } from "@trelon/utils";
+import { UnsupportedMediaTypeError } from "@trelon/utils";
 import type { Context } from "hono";
 
 interface ParsedMediaType {

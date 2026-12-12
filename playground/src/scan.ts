@@ -7,29 +7,29 @@ import {
   resolveConfig,
   type DiscoveredLayout,
   type DiscoveredRoute,
-  type ResolvedTaserConfig,
+  type ResolvedTrelonConfig,
   type ScanDiagnostic,
   type ScanResult,
-} from "@taserjs/cli/codegen";
+} from "@trelon/cli/codegen";
 
 import { vfs } from "./vfs";
 
 /**
  * Playground-compatible invocation of the shared CLI config: routes live at
- * `/routes`, the manifest is generated to `/.taserjs/routes.gen.ts`, and the
- * app file is `/taser.ts`. Imports are emitted extension-less; the playground
+ * `/routes`, the manifest is generated to `/.trelon/routes.gen.ts`, and the
+ * app file is `/trelon.ts`. Imports are emitted extension-less; the playground
  * bundle resolver maps them to `.ts`.
  */
-export const PLAYGROUND_CONFIG: ResolvedTaserConfig = resolveConfig({
+export const PLAYGROUND_CONFIG: ResolvedTrelonConfig = resolveConfig({
   serverDir: "/",
   routesDir: "routes",
-  outputDir: ".taserjs",
-  app: "taser.ts",
+  outputDir: ".trelon",
+  app: "trelon.ts",
   extension: false,
 });
 
 const ROUTES_PREFIX = "/routes/";
-const MANIFEST_PATH = "/.taserjs/routes.gen.ts";
+const MANIFEST_PATH = "/.trelon/routes.gen.ts";
 
 const HTTP_VERBS = "get post put delete patch options query all any".split(" ");
 const ROOT_CALL_FRAGMENT = `\\bt\\s*\\.\\s*(${HTTP_VERBS.join("|")}|layout)\\s*\\(\\s*(?:"([^"]*)"|'([^']*)'|\`([^\`$]*)\`)`;

@@ -1,6 +1,6 @@
-# Taser.js Documentation Site
+# Trelon Documentation Site
 
-Marketing site and docs for [Taser.js](https://taserjs.dev), built with [Fumadocs](https://fumadocs.dev) and Next.js.
+Marketing site and docs for [Trelon](https://trelon.dev), built with [Fumadocs](https://fumadocs.dev) and Next.js.
 
 Content lives under `content/docs/`. Landing page components live under `src/components/landing/`.
 
@@ -37,9 +37,9 @@ Generated from docs content at:
 
 ## Packages Documented
 
-- `@taserjs/router` — routes, layouts, middleware, reply/stream
-- `@taserjs/cli` — `taser generate`, `taserjs.config.ts`
-- `@taserjs/plugin` — Vite, Next, Nitro, and other bundlers
-- `@taserjs/client` — `createClient<AppManifest>()`
+- `@trelon/router` — routes, layouts, middleware, reply/stream
+- `@trelon/cli` — `trelon generate`, `trelon.config.ts`
+- `@trelon/plugin` — Vite, Next, Nitro, and other bundlers
+- `@trelon/client` — `createClient<AppManifest>()`
 
 See the [repository README](../README.md) for scaffolding and community links.

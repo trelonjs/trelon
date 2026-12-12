@@ -1,7 +1,7 @@
 {
-  "name": "@taserjs/runtime",
+  "name": "@trelon/runtime",
   "version": "0.3.5",
-  "description": "High-performance type-safe runtime engine for Taser.js backed by Hono",
+  "description": "High-performance type-safe runtime engine for Trelon backed by Hono",
   "keywords": [
     "api-server",
     "fetch-api",
@@ -10,14 +10,14 @@
     "nitro",
     "rest-api",
     "serverless",
-    "taserjs",
+    "trelon",
     "type-safe-api",
     "typescript"
   ],
   "license": "ISC",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/taserjs/taserjs.git",
+    "url": "git+https://github.com/trelonjs/trelon.git",
     "directory": "packages/runtime"
   },
   "files": [
@@ -71,7 +71,7 @@
     "build": "tsdown",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p bench/tsconfig.json",
     "test": "vitest run",
-    "bench:build": "pnpm --filter @taserjs/runtime... build",
+    "bench:build": "pnpm --filter @trelon/runtime... build",
     "bench": "pnpm bench:build && vitest bench --run",
     "bench:node": "pnpm bench:build && node --expose-gc bench/harness.ts",
     "bench:check": "pnpm bench:build && node --expose-gc bench/harness.ts --check",
@@ -80,8 +80,8 @@
     "prepublishOnly": "pnpm run build"
   },
   "dependencies": {
-    "@taserjs/router": "workspace:*",
-    "@taserjs/utils": "workspace:*",
+    "@trelon/router": "workspace:*",
+    "@trelon/utils": "workspace:*",
     "hono": "catalog:",
     "srvx": "^1.0.8"
   },

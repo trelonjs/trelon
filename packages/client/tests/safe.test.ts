@@ -1,7 +1,7 @@
 import type { StandardSchemaV1 } from "@standard-schema/spec";
-import { t } from "@taserjs/router";
-import { json, noContent, ok, text } from "@taserjs/router/reply";
-import { blob, buffer, pipe } from "@taserjs/router/stream";
+import { t } from "@trelon/router";
+import { json, noContent, ok, text } from "@trelon/router/reply";
+import { blob, buffer, pipe } from "@trelon/router/stream";
 import { describe, expect, it, vi } from "vitest";
 
 import { createClient } from "../src/index.js";
@@ -64,7 +64,7 @@ const jsonResponse = (body: unknown, status = 200) =>
 
 /**
  * Rebuilds a reply helper's response as a plain `Response`, which drops the `_format` expando a
- * helper attaches. Only the `x-taser-format` header survives, so these fixtures exercise the
+ * helper attaches. Only the `x-trelon-format` header survives, so these fixtures exercise the
  * header-based decoding path rather than the in-process expando a real network call never has.
  */
 const overTheWire = (res: Response): Response =>

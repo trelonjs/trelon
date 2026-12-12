@@ -1,9 +1,9 @@
-import type { StandardSchemaV1 } from "@taserjs/router";
-import { t } from "@taserjs/router";
+import type { StandardSchemaV1 } from "@trelon/router";
+import { t } from "@trelon/router";
 import { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
 
-import { createTaserApp } from "../src/index.js";
+import { createTrelonApp } from "../src/index.js";
 
 // Helper to create a Standard Schema
 function createNumberCoerceSchema(key: string): StandardSchemaV1<unknown, Record<string, any>> {
@@ -67,7 +67,7 @@ describe("Standard Schema Bidirectional Validation Pipeline", () => {
         return Response.json({ id: req.params.id });
       });
 
-    const app = createTaserApp({
+    const app = createTrelonApp({
       routes: {
         "/users/:id": {
           GET: { route },
@@ -93,7 +93,7 @@ describe("Standard Schema Bidirectional Validation Pipeline", () => {
         return Response.json({ page: req.query.page });
       });
 
-    const app = createTaserApp({
+    const app = createTrelonApp({
       routes: {
         "/items": {
           GET: { route },
@@ -119,7 +119,7 @@ describe("Standard Schema Bidirectional Validation Pipeline", () => {
         return Response.json({ count: (req.body as any).count });
       });
 
-    const app = createTaserApp({
+    const app = createTrelonApp({
       routes: {
         "/items": {
           POST: { route },
@@ -143,7 +143,7 @@ describe("Standard Schema Bidirectional Validation Pipeline", () => {
       .params(createNumberCoerceSchema("id"))
       .handler(() => Response.json({ ok: true }));
 
-    const app = createTaserApp({
+    const app = createTrelonApp({
       routes: {
         "/users/:id": {
           GET: { route },
@@ -167,7 +167,7 @@ describe("Standard Schema Bidirectional Validation Pipeline", () => {
       .body(createNumberCoerceSchema("count"), "json")
       .handler(() => Response.json({ ok: true }));
 
-    const app = createTaserApp({
+    const app = createTrelonApp({
       routes: {
         "/upload": {
           POST: { route },
@@ -187,7 +187,7 @@ describe("Standard Schema Bidirectional Validation Pipeline", () => {
     expect(body.message).toContain("Unsupported Media Type");
   });
 
-  it("extracts and validates urlencoded body via createTaserApp", async () => {
+  it("extracts and validates urlencoded body via createTrelonApp", async () => {
     let capturedBody: unknown;
 
     const urlencodedSchema = createNumberCoerceSchema("amount");
@@ -200,7 +200,7 @@ describe("Standard Schema Bidirectional Validation Pipeline", () => {
         return Response.json(req.body);
       });
 
-    const app = createTaserApp({
+    const app = createTrelonApp({
       routes: {
         "/payment": {
           POST: { route },
@@ -235,7 +235,7 @@ describe("Standard Schema Bidirectional Validation Pipeline", () => {
       .use(stepperMw)
       .handler(({ req }) => Response.json({ step: req.query.step }));
 
-    const app = createTaserApp({
+    const app = createTrelonApp({
       routes: {
         "/stepper": {
           GET: { route },
@@ -271,7 +271,7 @@ describe("Standard Schema Bidirectional Validation Pipeline", () => {
       return Response.json({ limit: (req.query as any).limit });
     });
 
-    const app = createTaserApp({
+    const app = createTrelonApp({
       layouts: {
         "/*": layout,
       },
@@ -319,7 +319,7 @@ describe("Standard Schema Bidirectional Validation Pipeline", () => {
         });
       });
 
-    const app = createTaserApp({
+    const app = createTrelonApp({
       layouts: {
         "/*": layout,
       },
@@ -375,7 +375,7 @@ describe("Standard Schema Bidirectional Validation Pipeline", () => {
       .params(createNumberCoerceSchema("id"))
       .handler(() => Response.json({ ok: true }));
 
-    const app = createTaserApp({
+    const app = createTrelonApp({
       routes: {
         "/protected/:id": {
           GET: { route },
@@ -411,7 +411,7 @@ describe("Standard Schema Bidirectional Validation Pipeline", () => {
         return Response.json(req.body);
       });
 
-    const app = createTaserApp({
+    const app = createTrelonApp({
       routes: {
         "/upload": {
           POST: { route },
@@ -452,7 +452,7 @@ describe("Standard Schema Bidirectional Validation Pipeline", () => {
         return Response.json({ text: req.body });
       });
 
-    const app = createTaserApp({
+    const app = createTrelonApp({
       routes: {
         "/raw-text": {
           POST: { route },
@@ -491,7 +491,7 @@ describe("Standard Schema Bidirectional Validation Pipeline", () => {
         return Response.json({ isRequest: req.body instanceof Request });
       });
 
-    const app = createTaserApp({
+    const app = createTrelonApp({
       routes: {
         "/stream": {
           POST: { route },
@@ -517,7 +517,7 @@ describe("Standard Schema Bidirectional Validation Pipeline", () => {
       return Response.json({ bodyParsed: req.body !== undefined });
     });
 
-    const app = createTaserApp({
+    const app = createTrelonApp({
       routes: {
         "/no-schema": {
           POST: { route },
@@ -548,7 +548,7 @@ describe("Standard Schema Bidirectional Validation Pipeline", () => {
           return Response.json({ page: req.query.page });
         });
 
-      const app = createTaserApp({
+      const app = createTrelonApp({
         routes: {
           "/items": {
             GET: { route },
@@ -589,7 +589,7 @@ describe("Standard Schema Bidirectional Validation Pipeline", () => {
           return Response.json({ id: req.params.id });
         });
 
-      const app = createTaserApp({
+      const app = createTrelonApp({
         routes: {
           "/users/:id": {
             GET: { route },
@@ -619,7 +619,7 @@ describe("Standard Schema Bidirectional Validation Pipeline", () => {
           return Response.json({ age: req.body!.age });
         });
 
-      const app = createTaserApp({
+      const app = createTrelonApp({
         routes: {
           "/profile": {
             POST: { route },
@@ -655,7 +655,7 @@ describe("Standard Schema Bidirectional Validation Pipeline", () => {
         return Response.json({ orgId: req.params.orgId });
       });
 
-      const app = createTaserApp({
+      const app = createTrelonApp({
         layouts: {
           "org-layout": layout,
         },
@@ -695,7 +695,7 @@ describe("Standard Schema Bidirectional Validation Pipeline", () => {
           return Response.json({ limit: req.query.limit });
         });
 
-      const app = createTaserApp({
+      const app = createTrelonApp({
         routes: {
           "/products": {
             GET: { route },
@@ -763,7 +763,7 @@ describe("422 rejection without middleware", () => {
           ? base.query(schema).handler(handler)
           : base.body(schema, "json").handler(handler);
 
-    const app = createTaserApp({
+    const app = createTrelonApp({
       routes: { "/f/:n": { [facet === "body" ? "POST" : "GET"]: { route } } },
     });
     const res =
@@ -789,7 +789,7 @@ describe("422 rejection without middleware", () => {
       .params(createNumberCoerceSchema("id"))
       .query(querySchema)
       .handler(() => Response.json({ ok: true }));
-    const app = createTaserApp({ routes: { "/order/:id": { GET: { route } } } });
+    const app = createTrelonApp({ routes: { "/order/:id": { GET: { route } } } });
 
     const res = await app.request("http://localhost/order/x?page=y");
 
@@ -809,7 +809,7 @@ describe("422 rejection without middleware", () => {
       .use(passThrough as any)
       .params(schema)
       .handler(() => Response.json({ ok: true }));
-    const app = createTaserApp({
+    const app = createTrelonApp({
       routes: { "/p/:id": { GET: { route: direct } }, "/m/:id": { GET: { route: viaMiddleware } } },
     });
 
@@ -826,13 +826,13 @@ describe("422 rejection without middleware", () => {
       .get("/h/:id")
       .params(createNumberCoerceSchema("id"))
       .handler(() => Response.json({ ok: true }));
-    const taser = createTaserApp({ routes: { "/h/:id": { GET: { route } } } });
+    const trelon = createTrelonApp({ routes: { "/h/:id": { GET: { route } } } });
     const outer = new Hono();
     outer.use("*", async (c, next) => {
       c.header("x-outer", "kept");
       await next();
     });
-    outer.route("/", taser);
+    outer.route("/", trelon);
 
     const res = await outer.request("http://localhost/h/x");
 
@@ -858,7 +858,7 @@ describe("handler args behind middleware", () => {
           seen = { params: args.params, query: args.query };
           return Response.json({ ok: true });
         });
-      const app = createTaserApp({ routes: { "/v/:id": { GET: { route: handled } } } });
+      const app = createTrelonApp({ routes: { "/v/:id": { GET: { route: handled } } } });
 
       const res = await app.request("http://localhost/v/7?page=3");
 
@@ -893,7 +893,7 @@ describe("layered validation keeps input no earlier stage validated", () => {
     return facet === "body" ? builder.body(schema, "json") : builder[facet](schema);
   }
 
-  function request(app: ReturnType<typeof createTaserApp>, facet: Facet): Promise<Response> {
+  function request(app: ReturnType<typeof createTrelonApp>, facet: Facet): Promise<Response> {
     if (facet === "params") return Promise.resolve(app.request("http://localhost/lv/x/7/z"));
     if (facet === "query") return Promise.resolve(app.request("http://localhost/lv?a=x&b=7&c=z"));
     return Promise.resolve(
@@ -920,7 +920,7 @@ describe("layered validation keeps input no earlier stage validated", () => {
       (facet, wrap, handler) => {
         const layout = t.layout("/*").use(withFacet(t.middleware(), facet, wrap(prunesToA)));
         const route = withFacet(startRoute(facet), facet, wrap(requiresB)).handler(handler);
-        return createTaserApp({
+        return createTrelonApp({
           layouts: { "/*": layout },
           routes: { [routePath(facet)]: { [method(facet)]: { route, layouts: ["/*"] } } },
         } as any);
@@ -931,7 +931,7 @@ describe("layered validation keeps input no earlier stage validated", () => {
       (facet, wrap, handler) => {
         const mw = withFacet(t.middleware(), facet, wrap(prunesToA));
         const route = withFacet(startRoute(facet).use(mw), facet, wrap(requiresB)).handler(handler);
-        return createTaserApp({
+        return createTrelonApp({
           routes: { [routePath(facet)]: { [method(facet)]: { route } } },
         } as any);
       },
@@ -942,7 +942,7 @@ describe("layered validation keeps input no earlier stage validated", () => {
         const first = withFacet(t.middleware(), facet, wrap(prunesToA));
         const second = withFacet(t.middleware(), facet, wrap(requiresB));
         const route = startRoute(facet).use(first).use(second).handler(handler);
-        return createTaserApp({
+        return createTrelonApp({
           routes: { [routePath(facet)]: { [method(facet)]: { route } } },
         } as any);
       },
@@ -952,7 +952,7 @@ describe("layered validation keeps input no earlier stage validated", () => {
       (facet, wrap, handler) => {
         const only = withFacet(t.middleware(), facet, wrap(prunesToA));
         const route = startRoute(facet).use(only).handler(handler);
-        return createTaserApp({
+        return createTrelonApp({
           routes: { [routePath(facet)]: { [method(facet)]: { route } } },
         } as any);
       },
@@ -961,7 +961,7 @@ describe("layered validation keeps input no earlier stage validated", () => {
       "a single route schema and no middleware",
       (facet, wrap, handler) => {
         const route = withFacet(startRoute(facet), facet, wrap(prunesToA)).handler(handler);
-        return createTaserApp({
+        return createTrelonApp({
           routes: { [routePath(facet)]: { [method(facet)]: { route } } },
         } as any);
       },
@@ -1025,7 +1025,7 @@ describe("layered validation keeps input no earlier stage validated", () => {
         seen = req.query;
         return Response.json({ ok: true });
       });
-    const app = createTaserApp({ routes: { "/lv": { GET: { route } } } });
+    const app = createTrelonApp({ routes: { "/lv": { GET: { route } } } });
 
     await app.request("http://localhost/lv?a=x&keep=1");
 
@@ -1038,7 +1038,7 @@ describe("layered validation keeps input no earlier stage validated", () => {
       .use(t.middleware().query(prunesToA))
       .query(requiresB)
       .handler(() => Response.json({ ok: true }));
-    const app = createTaserApp({ routes: { "/lv": { GET: { route } } } });
+    const app = createTrelonApp({ routes: { "/lv": { GET: { route } } } });
 
     const res = await app.request("http://localhost/lv?a=x");
 
@@ -1091,7 +1091,7 @@ describe("layered validation keeps input no earlier stage validated", () => {
         return Response.json({ ok: true });
       });
 
-    const app = createTaserApp({ routes: { "/items/:id": { GET: { route } } } });
+    const app = createTrelonApp({ routes: { "/items/:id": { GET: { route } } } });
     const res = await app.request("http://localhost/items/42?page=2&extra=ignored");
 
     expect(res.status).toBe(200);

@@ -11,7 +11,7 @@
         ".output/**",
         ".next/**",
         "!.next/cache/**",
-        ".taserjs/**",
+        ".trelon/**",
         ".nitro/**",
         "build/**"
       ]

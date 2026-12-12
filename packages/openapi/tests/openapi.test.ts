@@ -1,9 +1,9 @@
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 
-import { createManifestRunner, resolveConfig } from "@taserjs/cli";
-import { t } from "@taserjs/router";
-import { ok } from "@taserjs/router/reply";
+import { createManifestRunner, resolveConfig } from "@trelon/cli";
+import { t } from "@trelon/router";
+import { ok } from "@trelon/router/reply";
 import { createJiti } from "jiti";
 import { join, resolve } from "pathe";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -15,7 +15,7 @@ import { generateOpenApi, openapi } from "../src/plugin-entry.js";
 const tempDirs: string[] = [];
 
 function makeTempApp(basePath = "/api"): string {
-  const dir = mkdtempSync(join(tmpdir(), "taser-openapi-e2e-"));
+  const dir = mkdtempSync(join(tmpdir(), "trelon-openapi-e2e-"));
   tempDirs.push(dir);
   mkdirSync(join(dir, "src/routes"), { recursive: true });
 
@@ -37,17 +37,17 @@ function makeTempApp(basePath = "/api"): string {
           skipLibCheck: true,
           noEmit: true,
           paths: {
-            "@taserjs/router": [`${routerDir}/index.ts`],
-            "@taserjs/router/*": [`${routerDir}/*.ts`],
-            "@taserjs/runtime": [`${runtimeDir}/index.ts`],
-            "@taserjs/runtime/*": [`${runtimeDir}/*.ts`],
-            "@taserjs/utils": [`${utilsDir}/index.ts`],
-            "@taserjs/utils/*": [`${utilsDir}/*.ts`],
-            "@taserjs/openapi": [openapiRoot],
-            "@taserjs/openapi/runtime": [openapiRuntime],
+            "@trelon/router": [`${routerDir}/index.ts`],
+            "@trelon/router/*": [`${routerDir}/*.ts`],
+            "@trelon/runtime": [`${runtimeDir}/index.ts`],
+            "@trelon/runtime/*": [`${runtimeDir}/*.ts`],
+            "@trelon/utils": [`${utilsDir}/index.ts`],
+            "@trelon/utils/*": [`${utilsDir}/*.ts`],
+            "@trelon/openapi": [openapiRoot],
+            "@trelon/openapi/runtime": [openapiRuntime],
           },
         },
-        include: ["src/**/*", "src/.taserjs/**/*"],
+        include: ["src/**/*", "src/.trelon/**/*"],
       },
       null,
       2,
@@ -55,8 +55,8 @@ function makeTempApp(basePath = "/api"): string {
   );
 
   writeFileSync(
-    join(dir, "src/taser.ts"),
-    `import { t } from "@taserjs/router";
+    join(dir, "src/trelon.ts"),
+    `import { t } from "@trelon/router";
 export default t.app({
   basePath: ${JSON.stringify(basePath)},
   onError: () => new Response("err", { status: 500 }),
@@ -66,7 +66,7 @@ export default t.app({
 
   writeFileSync(
     join(dir, "src/routes/$.ts"),
-    `import { t } from "@taserjs/router";
+    `import { t } from "@trelon/router";
 import { openapi } from ${JSON.stringify(openapiRoot)};
 import { z } from "zod";
 
@@ -79,8 +79,8 @@ export default t
 
   writeFileSync(
     join(dir, "src/routes/users.$id.get.ts"),
-    `import { t } from "@taserjs/router";
-import { ok } from "@taserjs/router/reply";
+    `import { t } from "@trelon/router";
+import { ok } from "@trelon/router/reply";
 import { openapi } from ${JSON.stringify(openapiRoot)};
 import { z } from "zod";
 
@@ -104,8 +104,8 @@ export default t
 
   writeFileSync(
     join(dir, "src/routes/health.get.ts"),
-    `import { t } from "@taserjs/router";
-import { badRequest, notFound, ok, unauthorized } from "@taserjs/router/reply";
+    `import { t } from "@trelon/router";
+import { badRequest, notFound, ok, unauthorized } from "@trelon/router/reply";
 
 export default t.get("/health").handler(({ req }) => {
   if (!req.headers.get("authorization")) return unauthorized({ error: "missing token" });
@@ -119,8 +119,8 @@ export default t.get("/health").handler(({ req }) => {
 
   writeFileSync(
     join(dir, "src/routes/formats.get.ts"),
-    `import { t } from "@taserjs/router";
-import { html, noContent, redirect, text } from "@taserjs/router/reply";
+    `import { t } from "@trelon/router";
+import { html, noContent, redirect, text } from "@trelon/router/reply";
 
 export default t.get("/formats").handler(({ req }) => {
   const mode = req.headers.get("x-mode");
@@ -134,8 +134,8 @@ export default t.get("/formats").handler(({ req }) => {
 
   writeFileSync(
     join(dir, "src/routes/posts.{-$category}.get.ts"),
-    `import { t } from "@taserjs/router";
-import { ok } from "@taserjs/router/reply";
+    `import { t } from "@trelon/router";
+import { ok } from "@trelon/router/reply";
 
 export default t.get("/posts/:category?").handler(({ req }) => {
   return ok({ category: req.params.category ?? "all" });
@@ -145,8 +145,8 @@ export default t.get("/posts/:category?").handler(({ req }) => {
 
   writeFileSync(
     join(dir, "src/routes/internal.get.ts"),
-    `import { t } from "@taserjs/router";
-import { ok } from "@taserjs/router/reply";
+    `import { t } from "@trelon/router";
+import { ok } from "@trelon/router/reply";
 import { openapi } from ${JSON.stringify(openapiRoot)};
 
 export default t
@@ -158,8 +158,8 @@ export default t
 
   writeFileSync(
     join(dir, "src/routes/exotic.get.ts"),
-    `import { t } from "@taserjs/router";
-import { ok } from "@taserjs/router/reply";
+    `import { t } from "@trelon/router";
+import { ok } from "@trelon/router/reply";
 
 export default t.get("/exotic").handler(() => ok({ sym: Symbol("x") }));
 `,
@@ -174,7 +174,7 @@ afterEach(() => {
   }
 });
 
-describe("@taserjs/openapi end-to-end", () => {
+describe("@trelon/openapi end-to-end", () => {
   it("generates OpenAPI 3.1.0 spec with hybrid inference, response enrichment, anyOf unions, and Scalar runtime", async () => {
     const cwd = makeTempApp();
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -199,7 +199,7 @@ describe("@taserjs/openapi end-to-end", () => {
     runner.dispose();
     warnSpy.mockRestore();
 
-    const jsonPath = join(cwd, "src/.taserjs/openapi.json");
+    const jsonPath = join(cwd, "src/.trelon/openapi.json");
     expect(existsSync(jsonPath)).toBe(true);
     const rawJson1 = readFileSync(jsonPath, "utf-8");
     const doc = JSON.parse(rawJson1);
@@ -288,7 +288,7 @@ describe("@taserjs/openapi end-to-end", () => {
     const jiti = createJiti(cwd, {
       moduleCache: false,
       alias: {
-        "@taserjs/openapi/runtime": resolve("src/runtime.ts"),
+        "@trelon/openapi/runtime": resolve("src/runtime.ts"),
       },
     });
     const mod = (await jiti.import(result!.generateResult.manifestPath)) as { app: any };
@@ -313,8 +313,8 @@ describe("@taserjs/openapi end-to-end", () => {
     const runner = createManifestRunner();
     await runner.run({ cwd, config, watch: false });
 
-    const jsonPath = join(cwd, "src/.taserjs/openapi.json");
-    const genPath = join(cwd, "src/.taserjs/openapi.gen.ts");
+    const jsonPath = join(cwd, "src/.trelon/openapi.json");
+    const genPath = join(cwd, "src/.trelon/openapi.gen.ts");
     expect(existsSync(jsonPath)).toBe(true);
     expect(existsSync(genPath)).toBe(true);
 
@@ -335,8 +335,8 @@ describe("@taserjs/openapi end-to-end", () => {
       });
       const runner = createManifestRunner();
       const result = await runner.run({ cwd, config, watch: false });
-      expect(existsSync(join(cwd, "src/.taserjs/openapi.json"))).toBe(true);
-      expect(existsSync(join(cwd, "src/.taserjs/openapi.gen.ts"))).toBe(true);
+      expect(existsSync(join(cwd, "src/.trelon/openapi.json"))).toBe(true);
+      expect(existsSync(join(cwd, "src/.trelon/openapi.gen.ts"))).toBe(true);
       expect(result!.generateResult.content).toContain("openApiRuntimePlugin");
       runner.dispose();
     } finally {
@@ -346,7 +346,7 @@ describe("@taserjs/openapi end-to-end", () => {
 
   it("avoids double-prefixing paths when servers already include basePath", async () => {
     const out = await generateOpenApi({
-      taser: t.app({ basePath: "/api" }),
+      trelon: t.app({ basePath: "/api" }),
       servers: [{ url: "https://example.com/api" }],
       manifest: {
         layouts: {},
@@ -641,7 +641,7 @@ describe("@taserjs/openapi end-to-end", () => {
   });
 
   it("infers middleware early-return responses without .meta() and emits 422 only when input schemas exist", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "taser-openapi-mw-infer-"));
+    const dir = mkdtempSync(join(tmpdir(), "trelon-openapi-mw-infer-"));
     tempDirs.push(dir);
     mkdirSync(join(dir, "src/routes/admin"), { recursive: true });
     mkdirSync(join(dir, "src/middleware"), { recursive: true });
@@ -664,17 +664,17 @@ describe("@taserjs/openapi end-to-end", () => {
             skipLibCheck: true,
             noEmit: true,
             paths: {
-              "@taserjs/router": [`${routerDir}/index.ts`],
-              "@taserjs/router/*": [`${routerDir}/*.ts`],
-              "@taserjs/runtime": [`${runtimeDir}/index.ts`],
-              "@taserjs/runtime/*": [`${runtimeDir}/*.ts`],
-              "@taserjs/utils": [`${utilsDir}/index.ts`],
-              "@taserjs/utils/*": [`${utilsDir}/*.ts`],
-              "@taserjs/openapi": [openapiRoot],
-              "@taserjs/openapi/runtime": [openapiRuntime],
+              "@trelon/router": [`${routerDir}/index.ts`],
+              "@trelon/router/*": [`${routerDir}/*.ts`],
+              "@trelon/runtime": [`${runtimeDir}/index.ts`],
+              "@trelon/runtime/*": [`${runtimeDir}/*.ts`],
+              "@trelon/utils": [`${utilsDir}/index.ts`],
+              "@trelon/utils/*": [`${utilsDir}/*.ts`],
+              "@trelon/openapi": [openapiRoot],
+              "@trelon/openapi/runtime": [openapiRuntime],
             },
           },
-          include: ["src/**/*", "src/.taserjs/**/*"],
+          include: ["src/**/*", "src/.trelon/**/*"],
         },
         null,
         2,
@@ -682,16 +682,16 @@ describe("@taserjs/openapi end-to-end", () => {
     );
 
     writeFileSync(
-      join(dir, "src/taser.ts"),
-      `import { t } from "@taserjs/router";
+      join(dir, "src/trelon.ts"),
+      `import { t } from "@trelon/router";
 export default t.app({});
 `,
     );
 
     writeFileSync(
       join(dir, "src/middleware/auth.ts"),
-      `import { middleware } from "@taserjs/router";
-import { forbidden, unauthorized } from "@taserjs/router/reply";
+      `import { middleware } from "@trelon/router";
+import { forbidden, unauthorized } from "@trelon/router/reply";
 
 export const requireAuth = middleware(async ({ req }, next) => {
   if (!req.headers.get("authorization")) {
@@ -714,8 +714,8 @@ export const requirePaidPlan = middleware(async ({ req }, next) => {
 
     writeFileSync(
       join(dir, "src/routes/admin.ts"),
-      `import { t } from "@taserjs/router";
-import { tooManyRequests } from "@taserjs/router/reply";
+      `import { t } from "@trelon/router";
+import { tooManyRequests } from "@trelon/router/reply";
 import { requireAuth } from "../middleware/auth.js";
 
 export default t
@@ -730,8 +730,8 @@ export default t
 
     writeFileSync(
       join(dir, "src/routes/admin/settings.get.ts"),
-      `import { t } from "@taserjs/router";
-import { ok } from "@taserjs/router/reply";
+      `import { t } from "@trelon/router";
+import { ok } from "@trelon/router/reply";
 
 export default t.get("/admin/settings").handler(() => ok({ theme: "dark" }));
 `,
@@ -739,8 +739,8 @@ export default t.get("/admin/settings").handler(() => ok({ theme: "dark" }));
 
     writeFileSync(
       join(dir, "src/routes/admin/reports.post.ts"),
-      `import { t } from "@taserjs/router";
-import { created } from "@taserjs/router/reply";
+      `import { t } from "@trelon/router";
+import { created } from "@trelon/router/reply";
 import { z } from "zod";
 import { requirePaidPlan } from "../../middleware/auth.js";
 
@@ -754,8 +754,8 @@ export default t
 
     writeFileSync(
       join(dir, "src/routes/public.$id.get.ts"),
-      `import { t } from "@taserjs/router";
-import { ok } from "@taserjs/router/reply";
+      `import { t } from "@trelon/router";
+import { ok } from "@trelon/router/reply";
 
 export default t.get("/public/:id").handler(({ req }) => ok({ id: req.params.id }));
 `,
@@ -763,8 +763,8 @@ export default t.get("/public/:id").handler(({ req }) => ok({ id: req.params.id 
 
     writeFileSync(
       join(dir, "src/routes/guarded.post.ts"),
-      `import { t } from "@taserjs/router";
-import { ok, unprocessable } from "@taserjs/router/reply";
+      `import { t } from "@trelon/router";
+import { ok, unprocessable } from "@trelon/router/reply";
 import { z } from "zod";
 
 const blockGuard = t.middleware(async () => unprocessable({ code: "BLOCKED" as const }));
@@ -784,7 +784,7 @@ export default t
     await runner.run({ cwd: dir, config, watch: false });
     runner.dispose();
 
-    const spec = JSON.parse(readFileSync(join(dir, "src/.taserjs/openapi.json"), "utf-8"));
+    const spec = JSON.parse(readFileSync(join(dir, "src/.trelon/openapi.json"), "utf-8"));
 
     // /admin/settings has NO input schemas -> no 422, but inherits 401, empty-body 403, and inline 429 from layout middlewares
     const settingsOp = spec.paths["/admin/settings"].get;

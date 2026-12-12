@@ -1,4 +1,4 @@
-import { createManifestRunner, loadConfig, resolvePaths, watchRoutes } from "@taserjs/cli";
+import { createManifestRunner, loadConfig, resolvePaths, watchRoutes } from "@trelon/cli";
 import { resolve } from "pathe";
 
 import {
@@ -8,23 +8,23 @@ import {
   nitroStandaloneAppSource,
 } from "./codegen.js";
 import { detectHostServer } from "./host.js";
-import type { TaserPluginOptions } from "./plugin.js";
+import type { TrelonPluginOptions } from "./plugin.js";
 
-const NITRO_HANDLER_ID = "#taserjs/virtual/nitro-handler";
-const REGISTERED_FLAG = "_taserHookRegistered";
+const NITRO_HANDLER_ID = "#trelon/virtual/nitro-handler";
+const REGISTERED_FLAG = "_trelonHookRegistered";
 
-/** Registers Taser on a Nitro instance exactly once, even if several integrations ask for it. */
-export function setupTaserNitro(
+/** Registers Trelon on a Nitro instance exactly once, even if several integrations ask for it. */
+export function setupTrelonNitro(
   nitro: any,
-  options: TaserPluginOptions = {},
+  options: TrelonPluginOptions = {},
 ): Promise<void> | void {
   if (nitro.options[REGISTERED_FLAG]) return;
   nitro.options[REGISTERED_FLAG] = true;
 
-  return applyTaserNitro(nitro, options);
+  return applyTrelonNitro(nitro, options);
 }
 
-async function applyTaserNitro(nitro: any, options: TaserPluginOptions): Promise<void> {
+async function applyTrelonNitro(nitro: any, options: TrelonPluginOptions): Promise<void> {
   const cwd = resolve(nitro.options.rootDir || options.cwd || process.cwd());
   const config = await loadConfig(cwd, options.config);
   const paths = resolvePaths(config, cwd);
@@ -64,7 +64,7 @@ async function applyTaserNitro(nitro: any, options: TaserPluginOptions): Promise
       .then(() => syncRouting())
       .catch((error: unknown) => {
         const message = error instanceof Error ? error.message : String(error);
-        console.error(`[taserjs] Route generation warning: ${message}`);
+        console.error(`[trelon] Route generation warning: ${message}`);
       });
   });
   nitro.hooks.hook("close", () => {

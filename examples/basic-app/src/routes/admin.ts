@@ -1,5 +1,5 @@
-import { openapi } from "@taserjs/openapi";
-import { t } from "@taserjs/router";
+import { openapi } from "@trelon/openapi";
+import { t } from "@trelon/router";
 
 import { requireAuth } from "../middleware/auth.js";
 import { withStorage } from "../middleware/storage.js";

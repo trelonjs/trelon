@@ -16,7 +16,7 @@ async function readStream(stream: ReadableStream<Uint8Array>): Promise<string> {
   return result;
 }
 
-describe("@taserjs/utils stream helpers", () => {
+describe("@trelon/utils stream helpers", () => {
   describe("pipe", () => {
     it("wraps a ReadableStream into a streaming Response with custom init", async () => {
       const encoder = new TextEncoder();
@@ -102,10 +102,10 @@ describe("@taserjs/utils stream helpers", () => {
         id: "msg-1",
         event: "delta",
         retry: 2500,
-        data: { token: "Taser" },
+        data: { token: "Trelon" },
       };
       const formatted = formatSSE(msg);
-      expect(formatted).toBe('id: msg-1\nevent: delta\nretry: 2500\ndata: {"token":"Taser"}\n\n');
+      expect(formatted).toBe('id: msg-1\nevent: delta\nretry: 2500\ndata: {"token":"Trelon"}\n\n');
     });
 
     it("handles primitives and null in SSE data", () => {

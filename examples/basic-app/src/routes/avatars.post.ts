@@ -1,12 +1,12 @@
-import { t } from "@taserjs/router";
-import { created } from "@taserjs/router/reply";
+import { t } from "@trelon/router";
+import { created } from "@trelon/router/reply";
 import { z } from "zod";
 
 /**
  * File upload with `"form"`, the BodyMode that accepts multipart/form-data.
  *
  * There is no `"multipart"` mode in the BodyMode union, so this file fails to compile if that
- * documentation error ever returns. Pair with `formBody()` from @taserjs/client on the client.
+ * documentation error ever returns. Pair with `formBody()` from @trelon/client on the client.
  */
 export default t
   .post("/avatars")

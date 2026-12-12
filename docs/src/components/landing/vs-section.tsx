@@ -10,7 +10,7 @@ type Mark = "yes" | "no" | "partial";
 
 interface Row {
   label: string;
-  taser: Mark;
+  trelon: Mark;
   trpc: Mark;
   orpc: Mark;
   hono: Mark;
@@ -20,7 +20,7 @@ interface Row {
 const ROWS: Row[] = [
   {
     label: "Your folders are the router",
-    taser: "yes",
+    trelon: "yes",
     trpc: "no",
     orpc: "partial",
     hono: "no",
@@ -28,7 +28,7 @@ const ROWS: Row[] = [
   },
   {
     label: "Cascading context, state, and services without casts",
-    taser: "yes",
+    trelon: "yes",
     trpc: "partial",
     orpc: "partial",
     hono: "no",
@@ -36,14 +36,14 @@ const ROWS: Row[] = [
   },
   {
     label: "Real REST: verbs, status codes, cookies, file uploads",
-    taser: "yes",
+    trelon: "yes",
     trpc: "no",
     orpc: "partial",
     hono: "yes",
   },
   {
     label: "Typed client, inferred from routes",
-    taser: "yes",
+    trelon: "yes",
     trpc: "yes",
     orpc: "yes",
     hono: "yes",
@@ -51,7 +51,7 @@ const ROWS: Row[] = [
   },
   {
     label: "Drop into an existing Express or Fastify app",
-    taser: "yes",
+    trelon: "yes",
     trpc: "no",
     orpc: "no",
     hono: "partial",
@@ -59,23 +59,23 @@ const ROWS: Row[] = [
   },
   {
     label: "Publish an OpenAPI spec",
-    taser: "yes",
+    trelon: "yes",
     trpc: "partial",
     orpc: "yes",
     hono: "partial",
-    note: "@taserjs/openapi generates OpenAPI 3.1 specs and Scalar docs from your routes.",
+    note: "@trelon/openapi generates OpenAPI 3.1 specs and Scalar docs from your routes.",
   },
   {
     label: "Ships with a TanStack Query adapter",
-    taser: "yes",
+    trelon: "yes",
     trpc: "yes",
     orpc: "yes",
     hono: "no",
-    note: "@taserjs/tanstack-query infers keys, queries, and mutations from AppManifest.",
+    note: "@trelon/tanstack-query infers keys, queries, and mutations from AppManifest.",
   },
   {
     label: "Batches requests out of the box",
-    taser: "no",
+    trelon: "no",
     trpc: "yes",
     orpc: "yes",
     hono: "no",
@@ -134,7 +134,7 @@ export function VsSection() {
                   Capability
                 </th>
                 <th className="whitespace-nowrap px-3 py-3 text-center font-semibold text-fd-foreground">
-                  Taser.js
+                  Trelon
                 </th>
                 <th className="whitespace-nowrap px-3 py-3 text-center font-medium text-fd-muted-foreground">
                   tRPC
@@ -162,7 +162,7 @@ export function VsSection() {
                     ) : null}
                   </th>
                   <td className="border-t border-fd-border/60 bg-fd-card/40 px-3 py-3 text-center">
-                    <MarkCell mark={row.taser} srLabel={`Taser.js: ${MARK_LABEL[row.taser]}`} />
+                    <MarkCell mark={row.trelon} srLabel={`Trelon: ${MARK_LABEL[row.trelon]}`} />
                   </td>
                   <td className="border-t border-fd-border/60 px-3 py-3 text-center">
                     <MarkCell mark={row.trpc} srLabel={`tRPC: ${MARK_LABEL[row.trpc]}`} />
@@ -180,7 +180,7 @@ export function VsSection() {
         </div>
 
         <div className="mt-8 rounded-xl border border-fd-border bg-fd-card/60 p-5 md:p-6">
-          <h3 className="text-sm font-semibold text-fd-foreground">Pick Taser.js if</h3>
+          <h3 className="text-sm font-semibold text-fd-foreground">Pick Trelon if</h3>
           <ul className="mt-3 grid gap-3 md:grid-cols-3">
             {[
               "Other clients (mobile, partners, scripts) will call this API.",

@@ -1,7 +1,7 @@
 {
-  "name": "@taserjs/client",
+  "name": "@trelon/client",
   "version": "0.3.5",
-  "description": "Type-safe client-side RPC and fetch proxy for Taser.js",
+  "description": "Type-safe client-side RPC and fetch proxy for Trelon",
   "keywords": [
     "api-client",
     "end-to-end-types",
@@ -9,7 +9,7 @@
     "rest-api",
     "rpc-client",
     "standard-schema",
-    "taserjs",
+    "trelon",
     "type-safe-api",
     "typed-client",
     "typescript"
@@ -17,7 +17,7 @@
   "license": "ISC",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/taserjs/taserjs.git",
+    "url": "git+https://github.com/trelonjs/trelon.git",
     "directory": "packages/client"
   },
   "files": [
@@ -69,9 +69,9 @@
   },
   "devDependencies": {
     "@hono/node-server": "^2.1.11",
-    "@taserjs/router": "workspace:*",
-    "@taserjs/runtime": "workspace:*",
-    "@taserjs/utils": "workspace:*",
+    "@trelon/router": "workspace:*",
+    "@trelon/runtime": "workspace:*",
+    "@trelon/utils": "workspace:*",
     "publint": "catalog:",
     "rimraf": "^6.1.4",
     "tsdown": "catalog:",

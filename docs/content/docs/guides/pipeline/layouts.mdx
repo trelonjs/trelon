@@ -24,8 +24,8 @@ Any file in `src/routes/` without an HTTP verb suffix (`.get.ts`, `.post.ts`, et
 - **Sibling layout (`src/routes/admin.ts`)** or **nested layout (`src/routes/admin/$.ts`)** wraps both `/admin` and all `/admin/*` child routes (`t.layout("/admin/*")`).
 
 ```ts title="src/routes/admin.ts"
-import { t } from "@taserjs/router";
-import { unauthorized } from "@taserjs/router/reply";
+import { t } from "@trelon/router";
+import { unauthorized } from "@trelon/router/reply";
 
 export default t.layout("/admin/*").use(async ({ ctx, req }, next) => {
   const token = req.headers.get("authorization");
@@ -70,7 +70,7 @@ Execution runs outermost to innermost. Each layout sees the `state` its ancestor
 Layouts can chain `.params()`, `.query()`, or `.body()` just like routes. Validated inputs merge into `req` for all child routes:
 
 ```ts title="src/routes/orgs/$orgId.ts"
-import { t } from "@taserjs/router";
+import { t } from "@trelon/router";
 import { z } from "zod";
 
 export default t
@@ -103,8 +103,8 @@ src/routes/
 Inside `_authenticated.ts`, pass the pathless layout ID:
 
 ```ts title="src/routes/_authenticated.ts"
-import { t } from "@taserjs/router";
-import { unauthorized } from "@taserjs/router/reply";
+import { t } from "@trelon/router";
+import { unauthorized } from "@trelon/router/reply";
 
 export default t.layout("/_authenticated/*").use(async ({ ctx, req }, next) => {
   const session = await ctx.auth.getSession(req.headers);
@@ -133,8 +133,8 @@ Verified chains (read straight from a generated `routes.gen.ts`):
 | `tasks/$id_.complete.patch.ts` | `PATCH /tasks/:id/complete` | `["/*", "/tasks/*"]` | Skips `tasks/$id.ts`, keeps `tasks.ts`    |
 
 ```ts title="src/routes/admin_/status.get.ts"
-import { t } from "@taserjs/router";
-import { ok } from "@taserjs/router/reply";
+import { t } from "@trelon/router";
+import { ok } from "@trelon/router/reply";
 
 // Public probe under /admin/* without an admin token
 export default t.get("/admin/status").handler(() => ok({ status: "ok" }));
@@ -150,7 +150,7 @@ export default t.get("/admin/status").handler(() => ok({ status: "ok" }));
 - For the same reason `tasks/$id_.complete.patch.ts` drops `tasks/$id.ts` but keeps `tasks.ts`: the
   `tasks/` layout above the skipped one is untouched.
 
-After adding a breakout, run `taser generate` and read that route's `layouts` array in
+After adding a breakout, run `trelon generate` and read that route's `layouts` array in
 `routes.gen.ts`; it is the compiler's authoritative answer. Breakouts are route-only — a layout file
 ending in `_` is a generation error, so use a pathless group for parallel chains.
 

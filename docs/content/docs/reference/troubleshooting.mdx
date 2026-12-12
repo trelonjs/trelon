@@ -1,21 +1,21 @@
 ---
 title: Troubleshooting
-description: "Map common Taser.js compiler errors, runtime failures, and 4xx/5xx responses to their cause and fix."
+description: "Map common Trelon compiler errors, runtime failures, and 4xx/5xx responses to their cause and fix."
 icon: Wrench
 ---
 
 import { Callout } from "fumadocs-ui/components/callout";
 
-Every entry below is keyed by the message you will actually see, either from `taser generate`, `tsc`,
+Every entry below is keyed by the message you will actually see, either from `trelon generate`, `tsc`,
 or an HTTP response. Start by searching this page for the exact text.
 
 ---
 
-## 1. `taser generate` Errors
+## 1. `trelon generate` Errors
 
 | Message                                                                               | Cause                                                                      | Fix                                                                                                                            |
 | :------------------------------------------------------------------------------------ | :------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------- |
-| `Route path mismatch: file resolves to "/x" but exports t.get("/y")`                  | The literal path string disagrees with the file's location.                | Make them identical, or delete the string and re-run `taser generate --watch` to regenerate it.                                |
+| `Route path mismatch: file resolves to "/x" but exports t.get("/y")`                  | The literal path string disagrees with the file's location.                | Make them identical, or delete the string and re-run `trelon generate --watch` to regenerate it.                               |
 | `Invalid layout file: Layout files cannot have trailing underscores`                  | You used `segment_` breakout syntax on a layout. Breakouts are route-only. | Move the `_` onto the route's path segment (`admin_/health.get.ts`), or use a pathless group (`_auth.ts`) for parallel chains. |
 | `Bracket syntax "[...]" is exclusively reserved for literal character escaping`       | You came from another router and wrote `[...slug]`.                        | Use `$.get.ts` for a catch-all splat, or `$slug.get.ts` for a single dynamic segment.                                          |
 | `Route collision detected: Method and path "GET /users" is defined in multiple files` | Two files resolve to the same method and URL.                              | Keep one. `users.get.ts` and `users/index.get.ts` both serve `GET /users`; `users/$id.get.ts` is `/users/:id`.                 |
@@ -23,7 +23,7 @@ or an HTTP response. Start by searching this page for the exact text.
 
 <Callout type="info" title="Regenerate before you diagnose anything else">
   `routes.gen.ts` is generated and is not committed. A stale or missing manifest produces confusing
-  type errors that have nothing to do with your code. Run `taser generate` first, then `tsc`.
+  type errors that have nothing to do with your code. Run `trelon generate` first, then `tsc`.
 </Callout>
 
 ---
@@ -44,7 +44,7 @@ const guard = middleware("/admin/*", handler);
 ```
 
 The valid IDs are exactly the strings you pass to `t.layout()`, and they are visible in the generated
-`LayoutTree` type in `src/.taserjs/routes.gen.ts`.
+`LayoutTree` type in `src/.trelon/routes.gen.ts`.
 
 ### `Property 'use' does not exist on type 'RouteValidationBuilder<...>'`
 
@@ -64,14 +64,14 @@ t.post("/x").use(guard).body(schema).handler(fn);
 `state` and services are only typed when the generated manifest can see the ancestor layout. Two
 common causes:
 
-1. **The manifest is stale.** Re-run `taser generate`.
-2. **`.taserjs/` is not in your `tsconfig.json`.** The ambient augmentation is picked up only if the
+1. **The manifest is stale.** Re-run `trelon generate`.
+2. **`.trelon/` is not in your `tsconfig.json`.** The ambient augmentation is picked up only if the
    generated file is part of the program:
 
    ```json title="tsconfig.json"
    {
      "compilerOptions": { "strict": true, "noEmit": true },
-     "include": ["src/**/*", "src/.taserjs/**/*", "taserjs.config.ts"]
+     "include": ["src/**/*", "src/.trelon/**/*", "trelon.config.ts"]
    }
    ```
 
@@ -164,7 +164,7 @@ than a bare `new Response(...)`.
 | :--------------------------------------------------- | :------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------- |
 | `process is not defined` on Workers                  | Boot context touched `process.env` in a non-Node runtime.      | Read configuration through the platform binding, and keep `process.env` use behind a Node-only host. |
 | Express or Fastify host fails on `cloudflare-module` | Node HTTP APIs are unavailable in `workerd`.                   | Use a Fetch-native host (`hono`, `elysia`), or deploy with `node-server`.                            |
-| `routes.gen.ts` missing in CI                        | It is generated and git-ignored.                               | Run `taser generate && tsc --noEmit` as the CI gate, not `tsc` alone.                                |
+| `routes.gen.ts` missing in CI                        | It is generated and git-ignored.                               | Run `trelon generate && tsc --noEmit` as the CI gate, not `tsc` alone.                               |
 | Cookies silently not set                             | No `cookie({ secret })` on an ancestor layout.                 | Mount the cookie middleware on the layout that wraps the route.                                      |
 | Signed cookies invalid after deploy                  | The secret changed between environments, or is under 32 bytes. | Set one stable 32+ byte secret per environment.                                                      |
 

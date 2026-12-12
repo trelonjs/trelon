@@ -4,15 +4,15 @@
   "commit": false,
   "fixed": [
     [
-      "@taserjs/runtime",
-      "@taserjs/router",
-      "@taserjs/cli",
-      "@taserjs/plugin",
-      "@taserjs/utils",
-      "@taserjs/client",
-      "@taserjs/tanstack-query",
-      "@taserjs/openapi",
-      "create-taserjs"
+      "@trelon/runtime",
+      "@trelon/router",
+      "@trelon/cli",
+      "@trelon/plugin",
+      "@trelon/utils",
+      "@trelon/client",
+      "@trelon/tanstack-query",
+      "@trelon/openapi",
+      "create-trelon"
     ]
   ],
   "linked": [],
@@ -20,7 +20,7 @@
   "baseBranch": "main",
   "updateInternalDependencies": "patch",
   "ignore": [
-    "taserjs",
+    "trelon",
     "docs",
     "playground",
     "basic-app",

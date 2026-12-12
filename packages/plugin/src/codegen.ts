@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 
-import { formatRelativeImport } from "@taserjs/cli";
+import { formatRelativeImport } from "@trelon/cli";
 import { dirname } from "pathe";
 
 import type { HostServerInfo, HostType } from "./host.js";
@@ -15,8 +15,8 @@ export interface HostImport {
 const toPosix = (path: string) => path.replaceAll("\\", "/");
 
 const MOUNT_IMPORTS: Record<HostType, { name: string; from: string }> = {
-  node: { name: "mountNodeHost", from: "@taserjs/runtime/serve/node" },
-  fetch: { name: "mountFetchHost", from: "@taserjs/runtime/serve" },
+  node: { name: "mountNodeHost", from: "@trelon/runtime/serve/node" },
+  fetch: { name: "mountFetchHost", from: "@trelon/runtime/serve" },
 };
 
 interface EntryParts {
@@ -34,12 +34,12 @@ function renderEntry({ routesImport, host, imports = [], body }: EntryParts): st
         `import hostEntry from "${toPosix(host.specifier)}";`,
       ]
     : [];
-  const mountLine = host ? [`${MOUNT_IMPORTS[host.type].name}(taserApp, hostEntry);`, ""] : [];
+  const mountLine = host ? [`${MOUNT_IMPORTS[host.type].name}(trelonApp, hostEntry);`, ""] : [];
 
   return [
     "// @ts-nocheck",
     ...imports,
-    `import { app as taserApp } from "${toPosix(routesImport)}";`,
+    `import { app as trelonApp } from "${toPosix(routesImport)}";`,
     ...hostLines,
     "",
     ...mountLine,
@@ -48,14 +48,14 @@ function renderEntry({ routesImport, host, imports = [], body }: EntryParts): st
   ].join("\n");
 }
 
-const FAST_RESPONSE_IMPORT = 'import { FastResponse } from "@taserjs/runtime/serve";';
+const FAST_RESPONSE_IMPORT = 'import { FastResponse } from "@trelon/runtime/serve";';
 
 export function serveShimSource(routesImport: string, host?: HostImport): string {
   return renderEntry({
     routesImport,
     host,
-    imports: ['import { FastResponse, serve } from "@taserjs/runtime/serve";'],
-    body: "globalThis.Response = FastResponse;\n\nexport { taserApp as app };\nserve(taserApp);",
+    imports: ['import { FastResponse, serve } from "@trelon/runtime/serve";'],
+    body: "globalThis.Response = FastResponse;\n\nexport { trelonApp as app };\nserve(trelonApp);",
   });
 }
 
@@ -66,7 +66,7 @@ export function nitroStandaloneAppSource(routesImport: string, host?: HostImport
     imports: [FAST_RESPONSE_IMPORT],
     body: `globalThis.Response = FastResponse;
 
-export const handler = (req, ...args) => taserApp.fetch(req, ...args);
+export const handler = (req, ...args) => trelonApp.fetch(req, ...args);
 
 export function createNitroApp() {
   return {
@@ -80,7 +80,7 @@ export function initNitroPlugins(app) {
   return app;
 }
 
-export const app = taserApp;
+export const app = trelonApp;
 export default app;`,
   });
 }
@@ -89,7 +89,7 @@ export function nitroHandlerSource(routesImport: string, host?: HostImport): str
   return renderEntry({
     routesImport,
     host,
-    body: "export default (event) => taserApp.fetch(event.req);",
+    body: "export default (event) => trelonApp.fetch(event.req);",
   });
 }
 

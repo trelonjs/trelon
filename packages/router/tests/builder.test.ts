@@ -844,7 +844,7 @@ describe("Route builder (t.get, t.post, t.put, t.delete, t.patch)", () => {
       t.get("/users/:id").use(adminMw);
 
       // Postfix .meta() preserves layoutId branch safety
-      const annotatedAdminMw = adminMw.meta({ "@taserjs/openapi": [{ tags: ["Admin"] }] });
+      const annotatedAdminMw = adminMw.meta({ "@trelon/openapi": [{ tags: ["Admin"] }] });
       expect(annotatedAdminMw.layoutId).toBe("/admin/*");
       expect(t.layout("/admin/*").use(annotatedAdminMw).middlewares).toHaveLength(1);
       // @ts-expect-error Postfix .meta() must still block unrelated route "/public"

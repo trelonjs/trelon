@@ -35,7 +35,7 @@ export type FormatOf<T> = unknown extends T
           : "json";
 
 /** Carries `_format` across the HTTP wire so clients decode accurately without guessing MIME. */
-export const RESPONSE_FORMAT_HEADER = "x-taser-format";
+export const RESPONSE_FORMAT_HEADER = "x-trelon-format";
 
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8" };
 const TEXT_HEADERS = { "content-type": "text/plain; charset=utf-8" };

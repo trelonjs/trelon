@@ -1,6 +1,6 @@
-import { createClient } from "@taserjs/client";
+import { createClient } from "@trelon/client";
 
-import type { AppManifest } from "./server/.taserjs/routes.gen";
+import type { AppManifest } from "./server/.trelon/routes.gen";
 
 export const api = createClient<AppManifest>({
   baseUrl: "/api",

@@ -1,9 +1,9 @@
-import { defineTaser, t } from "@taserjs/router";
-import { json } from "@taserjs/utils";
+import { defineTrelon, t } from "@trelon/router";
+import { json } from "@trelon/utils";
 import { describe, it, expect } from "vitest";
 
 import { createContext } from "../src/context.js";
-import { createTaserApp } from "../src/index.js";
+import { createTrelonApp } from "../src/index.js";
 
 describe("createContext & context resolution", () => {
   it("evaluates boot singleton once and resolves request context per request", async () => {
@@ -32,7 +32,7 @@ describe("createContext & context resolution", () => {
       });
     });
 
-    const app = createTaserApp(
+    const app = createTrelonApp(
       {
         routes: {
           "/test": {
@@ -42,7 +42,7 @@ describe("createContext & context resolution", () => {
           },
         },
       },
-      defineTaser().context(context),
+      defineTrelon().context(context),
     );
 
     const res1 = await app.request("/test", {
@@ -77,7 +77,7 @@ describe("createContext & context resolution", () => {
       return json({ ok: true });
     });
 
-    const app = createTaserApp({
+    const app = createTrelonApp({
       routes: {
         "/escape": {
           GET: {

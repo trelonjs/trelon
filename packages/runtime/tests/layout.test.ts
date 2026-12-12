@@ -1,4 +1,4 @@
-import { middleware } from "@taserjs/router";
+import { middleware } from "@trelon/router";
 import { describe, it, expect } from "vitest";
 
 import { resolveMiddlewares, resolveMiddleware } from "../src/layout.js";

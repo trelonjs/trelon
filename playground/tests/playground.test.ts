@@ -1,4 +1,4 @@
-import { compareBySegments, deriveCanonicalUrl, parseFilePath } from "@taserjs/cli/codegen";
+import { compareBySegments, deriveCanonicalUrl, parseFilePath } from "@trelon/cli/codegen";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { computeVisibleRouteCount } from "../src/components/RoutePickerBar";
@@ -64,10 +64,10 @@ describe("playground pins", () => {
     expect(PIN_NAMES).toContain("hono");
     expect(PIN_NAMES).toContain("@standard-schema/spec");
     expect(PIN_NAMES).toContain("zod");
-    expect(PIN_NAMES).toContain("@taserjs/runtime");
-    expect(PIN_NAMES).toContain("@taserjs/router");
-    expect(PIN_NAMES).toContain("@taserjs/client");
-    expect(PIN_NAMES).toContain("@taserjs/utils");
+    expect(PIN_NAMES).toContain("@trelon/runtime");
+    expect(PIN_NAMES).toContain("@trelon/router");
+    expect(PIN_NAMES).toContain("@trelon/client");
+    expect(PIN_NAMES).toContain("@trelon/utils");
   });
 
   it("resolves pins to correct esm.sh URLs", () => {
@@ -75,7 +75,7 @@ describe("playground pins", () => {
     expect(resolvePin("hono/quick")).toBe("https://esm.sh/hono@4.13.7/quick");
     expect(resolvePin("@standard-schema/spec")).toBe("https://esm.sh/@standard-schema/spec@1.1.0");
     expect(resolvePin("zod")).toBe("https://esm.sh/zod@4.6.7");
-    expect(resolvePin("@taserjs/router/reply")).toBe("https://esm.sh/@taserjs/router@0.3.0/reply");
+    expect(resolvePin("@trelon/router/reply")).toBe("https://esm.sh/@trelon/router@0.3.0/reply");
   });
 
   it("returns null for unknown bare imports and Object.prototype keys", () => {
@@ -88,26 +88,26 @@ describe("playground pins", () => {
 });
 
 describe("playground VFS & hidden generated files", () => {
-  it("treats /.taserjs/* and .gitkeep as hidden paths", () => {
-    expect(isGeneratedPath("/.taserjs/routes.gen.ts")).toBe(true);
-    expect(isGeneratedPath("/.taserjs")).toBe(true);
+  it("treats /.trelon/* and .gitkeep as hidden paths", () => {
+    expect(isGeneratedPath("/.trelon/routes.gen.ts")).toBe(true);
+    expect(isGeneratedPath("/.trelon")).toBe(true);
     expect(isGeneratedPath("/routes/index.get.ts")).toBe(false);
 
-    expect(isHiddenPath("/.taserjs/routes.gen.ts")).toBe(true);
+    expect(isHiddenPath("/.trelon/routes.gen.ts")).toBe(true);
     expect(isHiddenPath("/routes/empty/.gitkeep")).toBe(true);
     expect(isHiddenPath("/routes/index.get.ts")).toBe(false);
   });
 
   it("excludes generated files from listVisible() and userSnapshot()", () => {
     const store = new Vfs();
-    store.write("/taser.ts", "export default {};", "ui");
+    store.write("/trelon.ts", "export default {};", "ui");
     store.write("/routes/index.get.ts", "export default {};", "ui");
-    store.write("/.taserjs/routes.gen.ts", "// generated", "codegen");
+    store.write("/.trelon/routes.gen.ts", "// generated", "codegen");
 
-    expect(store.list()).toContain("/.taserjs/routes.gen.ts");
-    expect(store.listVisible()).toEqual(["/routes/index.get.ts", "/taser.ts"]);
+    expect(store.list()).toContain("/.trelon/routes.gen.ts");
+    expect(store.listVisible()).toEqual(["/routes/index.get.ts", "/trelon.ts"]);
     expect(store.userSnapshot()).toEqual({
-      "/taser.ts": "export default {};",
+      "/trelon.ts": "export default {};",
       "/routes/index.get.ts": "export default {};",
     });
   });
@@ -115,10 +115,10 @@ describe("playground VFS & hidden generated files", () => {
   it("strips hidden generated files when decoding persisted hashes", () => {
     const encoded = encodeState(
       {
-        "/.taserjs/routes.gen.ts": "// stale generated",
+        "/.trelon/routes.gen.ts": "// stale generated",
         "/routes/index.get.ts": "export default {};",
       },
-      "/.taserjs/routes.gen.ts",
+      "/.trelon/routes.gen.ts",
     );
     const decoded = decode(encoded);
     expect(decoded).toEqual({
@@ -201,7 +201,7 @@ describe("playground scaffolding, sanitization, and tree model", () => {
   });
 
   it("derives file metadata for routes, layouts, and app config", () => {
-    expect(getFileMeta("/taser.ts")).toEqual({ kind: "config" });
+    expect(getFileMeta("/trelon.ts")).toEqual({ kind: "config" });
     expect(getFileMeta("/routes/users/$id.get.ts")).toEqual({
       kind: "route",
       method: "GET",
@@ -211,11 +211,11 @@ describe("playground scaffolding, sanitization, and tree model", () => {
   });
 
   it("builds a folder-first tree including empty folders without .gitkeep files", () => {
-    const tree = buildFileTree(["/taser.ts", "/routes/index.get.ts"], ["/middlewares"]);
+    const tree = buildFileTree(["/trelon.ts", "/routes/index.get.ts"], ["/middlewares"]);
     expect(tree.children.map((node) => `${node.isFolder ? "d" : "f"}:${node.name}`)).toEqual([
       "d:middlewares",
       "d:routes",
-      "f:taser.ts",
+      "f:trelon.ts",
     ]);
   });
 });
@@ -244,7 +244,7 @@ describe("playground URL shortener (spoo.me + da.gd fallback)", () => {
   });
 
   it("identifies public vs localhost/private URLs", () => {
-    expect(isPublicShareUrl("https://play.taserjs.dev/#abc")).toBe(true);
+    expect(isPublicShareUrl("https://play.trelon.dev/#abc")).toBe(true);
     expect(isPublicShareUrl("http://localhost:5173/#abc")).toBe(false);
     expect(isPublicShareUrl("http://127.0.0.1:4173/#abc")).toBe(false);
     expect(isPublicShareUrl("http://app.local/#abc")).toBe(false);
@@ -267,15 +267,15 @@ describe("playground URL shortener (spoo.me + da.gd fallback)", () => {
   it("shortens via spoo.me first and caches subsequent calls for the same URL", async () => {
     const mockFetch = vi.fn().mockResolvedValue({
       ok: true,
-      json: async () => ({ short_url: "https://spoo.me/taser1" }),
+      json: async () => ({ short_url: "https://spoo.me/trelon1" }),
     });
 
-    const target = "https://play.taserjs.dev/#N4Igtest";
+    const target = "https://play.trelon.dev/#N4Igtest";
     const first = await shortenUrl(target, mockFetch as unknown as typeof fetch);
     const second = await shortenUrl(target, mockFetch as unknown as typeof fetch);
 
     expect(first).toEqual({
-      url: "https://spoo.me/taser1",
+      url: "https://spoo.me/trelon1",
       shortened: true,
       provider: "spoo.me",
     });
@@ -289,15 +289,15 @@ describe("playground URL shortener (spoo.me + da.gd fallback)", () => {
       .mockResolvedValueOnce({ ok: false, status: 429 })
       .mockResolvedValueOnce({
         ok: true,
-        text: async () => "https://da.gd/taser2\n",
+        text: async () => "https://da.gd/trelon2\n",
       });
 
     const res = await shortenUrl(
-      "https://play.taserjs.dev/#N4Igfallback",
+      "https://play.trelon.dev/#N4Igfallback",
       mockFetch as unknown as typeof fetch,
     );
     expect(res).toEqual({
-      url: "https://da.gd/taser2",
+      url: "https://da.gd/trelon2",
       shortened: true,
       provider: "da.gd",
     });
@@ -307,16 +307,16 @@ describe("playground URL shortener (spoo.me + da.gd fallback)", () => {
   it("returns original URL when both providers fail or URL exceeds 8,192 chars", async () => {
     const mockFetch = vi.fn().mockRejectedValue(new Error("network down"));
     const failed = await shortenUrl(
-      "https://play.taserjs.dev/#offline",
+      "https://play.trelon.dev/#offline",
       mockFetch as unknown as typeof fetch,
     );
     expect(failed).toEqual({
-      url: "https://play.taserjs.dev/#offline",
+      url: "https://play.trelon.dev/#offline",
       shortened: false,
       reason: "unavailable",
     });
 
-    const hugeUrl = `https://play.taserjs.dev/#${"a".repeat(8200)}`;
+    const hugeUrl = `https://play.trelon.dev/#${"a".repeat(8200)}`;
     const mockUnused = vi.fn();
     const oversized = await shortenUrl(hugeUrl, mockUnused as unknown as typeof fetch);
     expect(oversized).toEqual({
@@ -331,7 +331,7 @@ describe("playground URL shortener (spoo.me + da.gd fallback)", () => {
 describe("playground route scanner & HTTP method support", () => {
   it("preserves t.layout('/*') when followed by a block comment", () => {
     const source = `
-import { t } from "@taserjs/router";
+import { t } from "@trelon/router";
 export default t.layout("/*").use(async (_args, next) => {
   /* measure request timing */
   return await next();
@@ -342,14 +342,14 @@ export default t.layout("/*").use(async (_args, next) => {
 
   it("prefers the default-exported route call over earlier local builders", () => {
     const direct = `
-import { t } from "@taserjs/router";
+import { t } from "@trelon/router";
 const health = t.get("/health");
 export default t.get("/users").handler(async () => new Response("ok"));
 `;
     expect(extractRootCall(direct)).toEqual({ verb: "get", path: "/users" });
 
     const bound = `
-import { t } from "@taserjs/router";
+import { t } from "@trelon/router";
 const health = t.get("/health");
 const usersRoute = t.post("/users").handler(async () => new Response("ok"));
 export default usersRoute;
@@ -378,7 +378,7 @@ describe("playground project templates", () => {
       expect(Object.keys(template.files)).toContain(template.active);
       for (const [path, content] of Object.entries(template.files)) {
         expect(path.startsWith("/")).toBe(true);
-        expect(path.startsWith("/.taserjs")).toBe(false);
+        expect(path.startsWith("/.trelon")).toBe(false);
         expect(typeof content).toBe("string");
         expect(content.length).toBeGreaterThan(0);
       }

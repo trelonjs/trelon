@@ -7,12 +7,12 @@ import { loadConfig, resolvePaths } from "./config.js";
 import { createManifestRunner } from "./generator.js";
 import { watchRoutes } from "./watch.js";
 
-const HELP = `Usage: taser generate [options]
+const HELP = `Usage: trelon generate [options]
 
 Scan routes and generate the static route manifest.
 
 Options:
-  -c, --config <path>  Path to taserjs.config.ts
+  -c, --config <path>  Path to trelon.config.ts
   -w, --watch          Watch routes and regenerate on change
   -h, --help           Show help
   -v, --version        Show version`;

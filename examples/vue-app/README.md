@@ -1,14 +1,14 @@
-# Vue + Taser.js
+# Vue + Trelon
 
-A Vue 3 single-page app (Vue Router) with a Taser.js API under `/api`. Nitro serves the built UI and the API together.
+A Vue 3 single-page app (Vue Router) with a Trelon API under `/api`. Nitro serves the built UI and the API together.
 
-Created with `create-taserjs --framework vue --preset node-server`.
+Created with `create-trelon --framework vue --preset node-server`.
 
 ## Structure
 
-- `src/server/`: Taser.js app (`taser.ts`, `context.ts`, `routes/`). `serverDir` in `taserjs.config.ts` points here.
-- `src/api.ts`: typed `@taserjs/client` bound to the generated route manifest.
-- `vite.config.ts`: `taser({ standalone: false })` registers the API as a Nitro handler next to the UI.
+- `src/server/`: Trelon app (`trelon.ts`, `context.ts`, `routes/`). `serverDir` in `trelon.config.ts` points here.
+- `src/api.ts`: typed `@trelon/client` bound to the generated route manifest.
+- `vite.config.ts`: `trelon({ standalone: false })` registers the API as a Nitro handler next to the UI.
 
 ## Scripts
 

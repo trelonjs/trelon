@@ -10,10 +10,10 @@ export interface VfsEvent {
 
 type Listener = (event: VfsEvent) => void;
 
-export const GENERATED_PREFIX = "/.taserjs/";
+export const GENERATED_PREFIX = "/.trelon/";
 
 export function isGeneratedPath(path: string): boolean {
-  return path === "/.taserjs" || path.startsWith(GENERATED_PREFIX);
+  return path === "/.trelon" || path.startsWith(GENERATED_PREFIX);
 }
 
 /** Paths hidden from the explorer, editor tabs, and shared snapshots. */
@@ -69,7 +69,7 @@ export class Vfs {
     return [...this.files.keys()].sort();
   }
 
-  /** User-facing files only (excludes generated `/.taserjs/` files and placeholders). */
+  /** User-facing files only (excludes generated `/.trelon/` files and placeholders). */
   listVisible(): string[] {
     return this.list().filter((path) => !isHiddenPath(path));
   }
@@ -109,7 +109,7 @@ export class Vfs {
     return out;
   }
 
-  /** Snapshot of user-authored files only (excludes `/.taserjs/` generated output). */
+  /** Snapshot of user-authored files only (excludes `/.trelon/` generated output). */
   userSnapshot(): Record<string, string> {
     const out: Record<string, string> = {};
     for (const [path, content] of this.files) {

@@ -1,9 +1,9 @@
 import { serve } from "@hono/node-server";
 import type { ServerType } from "@hono/node-server";
 import type { StandardSchemaV1 } from "@standard-schema/spec";
-import { t } from "@taserjs/router";
-import { createTaserApp } from "@taserjs/runtime";
-import { json } from "@taserjs/utils";
+import { t } from "@trelon/router";
+import { createTrelonApp } from "@trelon/runtime";
+import { json } from "@trelon/utils";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createClient } from "../src/index.js";
@@ -25,7 +25,7 @@ function createSchema<T>(
   };
 }
 
-describe("@taserjs/client integration with running Hono server", () => {
+describe("@trelon/client integration with running Hono server", () => {
   let server: ServerType;
   let port: number;
   let baseUrl: string;
@@ -161,7 +161,7 @@ describe("@taserjs/client integration with running Hono server", () => {
   } as const;
 
   beforeAll(async () => {
-    const app = createTaserApp(routeManifest);
+    const app = createTrelonApp(routeManifest);
 
     await new Promise<void>((resolve) => {
       server = serve(

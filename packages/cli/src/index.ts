@@ -5,11 +5,11 @@ export {
   resolvePaths,
   type PluginGenerateContext,
   type PluginGenerateResult,
-  type ResolvedTaserConfig,
-  type TaserConfig,
-  type TaserConfigExport,
-  type TaserPaths,
-  type TaserPlugin,
+  type ResolvedTrelonConfig,
+  type TrelonConfig,
+  type TrelonConfigExport,
+  type TrelonPaths,
+  type TrelonPlugin,
 } from "./config.js";
 export {
   createManifestRunner,

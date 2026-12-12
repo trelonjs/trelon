@@ -22,6 +22,6 @@ export type {
   TanStackQueryUtils,
 } from "./utils.js";
 
-export { TaserQueryError, buildQueryKey } from "./runtime.js";
+export { TrelonQueryError, buildQueryKey } from "./runtime.js";
 
-export type { QueryValue, TaserMutationOptions, TaserQueryOptions } from "./runtime.js";
+export type { QueryValue, TrelonMutationOptions, TrelonQueryOptions } from "./runtime.js";

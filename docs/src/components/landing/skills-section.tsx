@@ -21,9 +21,9 @@ import { WindowFrame } from "./window-frame";
 type ToolType = "npx" | "pnpm" | "bun";
 
 const skillCommands: Record<ToolType, string> = {
-  npx: "npx skills add taserjs/taserjs",
-  pnpm: "pnpm dlx skills add taserjs/taserjs",
-  bun: "bunx skills add taserjs/taserjs",
+  npx: "npx skills add trelonjs/trelon",
+  pnpm: "pnpm dlx skills add trelonjs/trelon",
+  bun: "bunx skills add trelonjs/trelon",
 };
 
 const supportedAgents = ["Cursor", "Claude Code", "Windsurf", "GitHub Copilot", "Cline", "Codex"];
@@ -33,19 +33,19 @@ const promptPresets = [
     id: "nextjs",
     label: "Next.js Setup",
     prompt:
-      "Set up Taser.js API routes in my Next.js project with Zod validation, a protected layout, and a typed client",
+      "Set up Trelon API routes in my Next.js project with Zod validation, a protected layout, and a typed client",
   },
   {
     id: "endpoint",
     label: "New Route",
     prompt:
-      "Create a type-safe POST /api/users endpoint in Taser.js with body validation and compile-time return contracts",
+      "Create a type-safe POST /api/users endpoint in Trelon with body validation and compile-time return contracts",
   },
   {
     id: "migrate",
     label: "Express Migration",
     prompt:
-      "Migrate my existing Express routes to Taser.js using host pass-through without breaking current APIs",
+      "Migrate my existing Express routes to Trelon using host pass-through without breaking current APIs",
   },
   {
     id: "layout",
@@ -161,7 +161,7 @@ export function SkillsSection() {
                   </div>
 
                   <p className="text-xs leading-relaxed text-fd-muted-foreground">
-                    Run this command in your repository root to register Taser.js rules and decision
+                    Run this command in your repository root to register Trelon rules and decision
                     workflows directly with your local coding assistant.
                   </p>
                 </div>

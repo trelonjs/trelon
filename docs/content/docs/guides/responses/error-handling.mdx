@@ -1,13 +1,13 @@
 ---
 title: Error Handling
-description: "Customize 422 ValidationError envelopes in middleware try/catch, and handle unhandled crashes and 404s with defineTaser().onError() and .notFound()."
+description: "Customize 422 ValidationError envelopes in middleware try/catch, and handle unhandled crashes and 404s with defineTrelon().onError() and .notFound()."
 icon: Bug
 ---
 
 import { Callout } from "fumadocs-ui/components/callout";
 import { Card, Cards } from "fumadocs-ui/components/card";
 
-Taser.js separates **protocol/validation errors** (handled automatically or in middleware) from **unhandled runtime errors** (caught by `defineTaser().onError()`).
+Trelon separates **protocol/validation errors** (handled automatically or in middleware) from **unhandled runtime errors** (caught by `defineTrelon().onError()`).
 
 Three of the options on this page — `.onError()`, `.notFound()`, and the `response.validate` flag — live on the application definition from [Application](/docs/guides/getting-started/application). This page covers how they behave.
 
@@ -32,8 +32,8 @@ issue list. Because `ValidationError` bypasses `.onError()`, catch it in a layou
 `try/catch` around `await next()` to reshape it:
 
 ```ts title="src/routes/$.ts"
-import { t, ValidationError } from "@taserjs/router";
-import { json } from "@taserjs/router/reply";
+import { t, ValidationError } from "@trelon/router";
+import { json } from "@trelon/router/reply";
 
 export default t.layout("/*").use(async ({ ctx }, next) => {
   try {
@@ -55,7 +55,7 @@ export default t.layout("/*").use(async ({ ctx }, next) => {
 ```
 
 <Callout type="info" title="The code field is yours to define">
-  Taser.js does not emit a `code` field. The object above is the *custom* envelope this example
+  Trelon does not emit a `code` field. The object above is the *custom* envelope this example
   introduces; the default response body is `{ "errors": [...] }`. If you add this middleware, that
   becomes your API's documented shape — update client types and tests to match.
 </Callout>
@@ -64,16 +64,16 @@ export default t.layout("/*").use(async ({ ctx }, next) => {
 
 ## 3. Global `.onError()` and `.notFound()`
 
-Configure `.onError((error, req) => Response)` and `.notFound(({ req }) => Response)` on `defineTaser()` in `src/taser.ts`:
+Configure `.onError((error, req) => Response)` and `.notFound(({ req }) => Response)` on `defineTrelon()` in `src/trelon.ts`:
 
-```ts title="src/taser.ts"
-import { defineTaser } from "@taserjs/router";
-import { internalServerError, notFound } from "@taserjs/router/reply";
+```ts title="src/trelon.ts"
+import { defineTrelon } from "@trelon/router";
+import { internalServerError, notFound } from "@trelon/router/reply";
 import { context } from "./context.js";
 
 export class DomainNotFoundError extends Error {}
 
-export default defineTaser()
+export default defineTrelon()
   .context(context)
   .onError((error, req) => {
     if (error instanceof DomainNotFoundError) {
@@ -96,7 +96,7 @@ export default defineTaser()
 ```
 
 <Callout type="info" title="Handler Signature">
-  `.onError((error, req) => Response)` receives `TaserRequest` (`method`, `path`, `params`,
+  `.onError((error, req) => Response)` receives `TrelonRequest` (`method`, `path`, `params`,
   `query`, `headers`, `url`, `raw`), not the full `ctx` facet.
 
 `error` is typed `unknown`, because anything can be thrown. Narrow it with `instanceof` before
@@ -117,5 +117,5 @@ reading `.message`; under `strict`, bare `error.message` is a type error.
 <Card
   title="Application"
   href="/docs/guides/getting-started/application"
-  description="Where .onError() and .notFound() are attached to defineTaser()."
+  description="Where .onError() and .notFound() are attached to defineTrelon()."
 />

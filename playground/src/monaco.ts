@@ -9,7 +9,7 @@ import htmlWorkerSource from "monaco-editor/esm/vs/language/html/html.worker.js?
 import jsonWorkerSource from "monaco-editor/esm/vs/language/json/json.worker.js?worker";
 // eslint-disable-next-line import/default -- side-effect language registration
 import tsWorkerSource from "monaco-editor/esm/vs/language/typescript/ts.worker.js?worker";
-import taserDts from "virtual:taser-dts";
+import trelonDts from "virtual:trelon-dts";
 
 import type { Theme } from "./theme";
 import { isGeneratedPath, isHiddenPath, vfs, type VfsEvent } from "./vfs";
@@ -55,18 +55,18 @@ ts.typescriptDefaults.setInlayHintsOptions({
   includeInlayEnumMemberValueHints: true,
 });
 
-// Declaration files of taserjs packages + hono + @standard-schema/spec + zod,
+// Declaration files of trelon packages + hono + @standard-schema/spec + zod,
 // collected from the workspace at build time (see vite.config.ts).
-for (const [relativePath, content] of Object.entries(taserDts)) {
+for (const [relativePath, content] of Object.entries(trelonDts)) {
   ts.typescriptDefaults.addExtraLib(content, `file:///${relativePath}`);
 }
 
 export const MONACO_THEMES: Record<Theme, string> = {
-  dark: "taser-dark",
-  light: "taser-light",
+  dark: "trelon-dark",
+  light: "trelon-light",
 };
 
-editor.defineTheme("taser-dark", {
+editor.defineTheme("trelon-dark", {
   base: "vs-dark",
   inherit: true,
   rules: [
@@ -110,7 +110,7 @@ editor.defineTheme("taser-dark", {
   },
 });
 
-editor.defineTheme("taser-light", {
+editor.defineTheme("trelon-light", {
   base: "vs",
   inherit: true,
   rules: [
@@ -209,7 +209,7 @@ export function pumpDiagnostics(): void {
 }
 
 /**
- * VFS -> Monaco model sync. Internal `/.taserjs/routes.gen.ts` is kept synced
+ * VFS -> Monaco model sync. Internal `/.trelon/routes.gen.ts` is kept synced
  * as a hidden model so TS cross-file inference works without exposing it in UI.
  */
 export function startModelSync(onUnlink?: (path: string) => void): () => void {

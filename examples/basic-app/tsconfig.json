@@ -9,9 +9,9 @@
   },
   "include": [
     "src/**/*",
-    "src/.taserjs/**/*",
+    "src/.trelon/**/*",
     "tests/**/*",
-    "taserjs.config.ts",
+    "trelon.config.ts",
     "vite.config.ts",
     "vitest.config.ts"
   ]

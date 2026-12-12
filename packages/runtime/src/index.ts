@@ -1,11 +1,11 @@
-export { createTaserApp } from "./app.js";
+export { createTrelonApp } from "./app.js";
 export type {
-  CreateTaserAppOptions,
+  CreateTrelonAppOptions,
   RouteManifest,
   RouteManifestEntry,
-  TaserApp,
-  TaserAppOptions,
-  TaserDefinition,
-  TaserRuntimePlugin,
-  TaserRuntimePluginContext,
+  TrelonApp,
+  TrelonAppOptions,
+  TrelonDefinition,
+  TrelonRuntimePlugin,
+  TrelonRuntimePluginContext,
 } from "./types.js";

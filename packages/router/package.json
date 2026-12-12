@@ -1,7 +1,7 @@
 {
-  "name": "@taserjs/router",
+  "name": "@trelon/router",
   "version": "0.3.5",
-  "description": "Type-safe route builder and middleware composition for Taser.js",
+  "description": "Type-safe route builder and middleware composition for Trelon",
   "keywords": [
     "express",
     "fastify",
@@ -10,14 +10,14 @@
     "middleware",
     "rest-api",
     "standard-schema",
-    "taserjs",
+    "trelon",
     "type-safe-api",
     "typescript"
   ],
   "license": "ISC",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/taserjs/taserjs.git",
+    "url": "git+https://github.com/trelonjs/trelon.git",
     "directory": "packages/router"
   },
   "files": [
@@ -96,7 +96,7 @@
   },
   "dependencies": {
     "@standard-schema/spec": "catalog:",
-    "@taserjs/utils": "workspace:*",
+    "@trelon/utils": "workspace:*",
     "hono": "catalog:"
   },
   "devDependencies": {

@@ -1,6 +1,6 @@
 import { Scalar, type ApiReferenceConfiguration } from "@scalar/hono-api-reference";
-import type { TaserRuntimePlugin } from "@taserjs/runtime";
-import { joinRoutePath } from "@taserjs/utils";
+import type { TrelonRuntimePlugin } from "@trelon/runtime";
+import { joinRoutePath } from "@trelon/utils";
 
 import { DEFAULT_DOCS_PATH, DEFAULT_DOCS_TITLE, DEFAULT_SPEC_PATH } from "./constants.js";
 
@@ -13,18 +13,18 @@ export interface ServeOpenApiOptions {
 }
 
 /**
- * Creates a `TaserRuntimePlugin` that serves the OpenAPI JSON spec and Scalar API docs
+ * Creates a `TrelonRuntimePlugin` that serves the OpenAPI JSON spec and Scalar API docs
  * under the application's configured `basePath`.
  */
 export function serveOpenApi(
   document: unknown,
   options: ServeOpenApiOptions = {},
-): TaserRuntimePlugin {
+): TrelonRuntimePlugin {
   const specPath = options.specPath ?? DEFAULT_SPEC_PATH;
   const docsPath = options.docsPath ?? DEFAULT_DOCS_PATH;
 
   return {
-    name: "@taserjs/openapi",
+    name: "@trelon/openapi",
     mount(app, ctx) {
       const fullSpecPath = joinRoutePath(ctx.basePath, specPath);
       const fullDocsPath = joinRoutePath(ctx.basePath, docsPath);

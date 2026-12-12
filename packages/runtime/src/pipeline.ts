@@ -1,4 +1,4 @@
-import { isProduction, ValidationError, validateResponseSchema } from "@taserjs/utils";
+import { isProduction, ValidationError, validateResponseSchema } from "@trelon/utils";
 import type { Context } from "hono";
 
 import type {
@@ -7,7 +7,7 @@ import type {
   ResponseOptions,
   RouteHandler,
   RouteSchemas,
-  TaserRequest,
+  TrelonRequest,
 } from "./types.js";
 import {
   hasSchemas,
@@ -137,7 +137,7 @@ export function createPipeline(
   routeSchemas?: RouteSchemas | undefined,
   responseOptions?: ResponseOptions | undefined,
   onReject?: ((err: unknown) => Response) | undefined,
-): (req: TaserRequest, ctx: Record<string, unknown>) => Response | Promise<Response> {
+): (req: TrelonRequest, ctx: Record<string, unknown>) => Response | Promise<Response> {
   const hasRouteSchemas = hasSchemas(routeSchemas);
   const responseValidationEnabled = shouldValidateResponse(responseOptions, routeSchemas);
   const executeTerminal = compileTerminalExecutor(
@@ -150,7 +150,7 @@ export function createPipeline(
   if (middlewares.length === 0) {
     if (!hasRouteSchemas) {
       return function executeDirect(
-        req: TaserRequest,
+        req: TrelonRequest,
         ctx: Record<string, unknown>,
       ): Response | Promise<Response> {
         syncCtxState(ctx, EMPTY_STATE);
@@ -166,7 +166,7 @@ export function createPipeline(
     }
 
     return function executeDirectWithSchemas(
-      req: TaserRequest,
+      req: TrelonRequest,
       ctx: Record<string, unknown>,
     ): Response | Promise<Response> {
       const honoContext = ctx.context as Context | undefined;
@@ -218,7 +218,7 @@ export function createPipeline(
     const middleware = middlewares[0]!;
     const checkResponse = checkMiddlewareResponses[0]!;
     return function executeSingleMiddleware(
-      req: TaserRequest,
+      req: TrelonRequest,
       ctx: Record<string, unknown>,
     ): Promise<Response> {
       let called = false;
@@ -283,7 +283,7 @@ export function createPipeline(
 
   // Composed Onion Pipeline for multi-middleware routes
   return function executePipeline(
-    req: TaserRequest,
+    req: TrelonRequest,
     ctx: Record<string, unknown>,
   ): Promise<Response> {
     let currentState: Record<string, unknown> = EMPTY_STATE;

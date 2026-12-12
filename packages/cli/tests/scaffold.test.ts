@@ -24,8 +24,8 @@ describe("route & layout scaffolding", () => {
     it("generates a route stub", () => {
       const code = routeStub("get", "/users/:id");
 
-      expect(code).toContain('import { t } from "@taserjs/router";');
-      expect(code).toContain('import { json } from "@taserjs/router/reply";');
+      expect(code).toContain('import { t } from "@trelon/router";');
+      expect(code).toContain('import { json } from "@trelon/router/reply";');
       expect(code).toContain('export default t.get("/users/:id").handler(async () => {');
       expect(code).toContain('  return json({ message: "Hello from /users/:id" });');
     });
@@ -64,7 +64,7 @@ describe("route & layout scaffolding", () => {
 
       const writtenContent = readFileSync(routeFile, "utf-8");
       expect(writtenContent).toContain('export default t.get("/users/:id").handler(async () => {');
-      expect(writtenContent).toContain('import { json } from "@taserjs/router/reply";');
+      expect(writtenContent).toContain('import { json } from "@trelon/router/reply";');
     });
 
     it("populates empty layout file on disk when scaffold: true", () => {

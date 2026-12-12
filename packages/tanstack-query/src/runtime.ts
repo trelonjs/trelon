@@ -1,13 +1,13 @@
-import { safe, type ClientRequestOptions } from "@taserjs/client";
-import { buildQueryEntries, decodeClientSegment, isDynamicSegment } from "@taserjs/client/internal";
+import { safe, type ClientRequestOptions } from "@trelon/client";
+import { buildQueryEntries, decodeClientSegment, isDynamicSegment } from "@trelon/client/internal";
 
 // Structural shapes so `@tanstack/query-core` is never imported at runtime.
-export type TaserQueryOptions<TData> = {
+export type TrelonQueryOptions<TData> = {
   queryKey: readonly unknown[];
   queryFn: (context: QueryFunctionContext) => Promise<TData>;
 };
 
-export type TaserMutationOptions<TData, TVariables> = {
+export type TrelonMutationOptions<TData, TVariables> = {
   mutationKey: readonly unknown[];
   mutationFn: (variables: TVariables, context?: MutationFunctionContext) => Promise<TData>;
 };
@@ -122,14 +122,14 @@ export function buildQueryKey(
   return key;
 }
 
-export class TaserQueryError<TBody = unknown> extends Error {
+export class TrelonQueryError<TBody = unknown> extends Error {
   readonly response: Response;
   readonly status: number;
   readonly body: TBody | undefined;
 
   constructor(response: Response, body: TBody | undefined) {
     super(`Request failed with status ${response.status}`);
-    this.name = "TaserQueryError";
+    this.name = "TrelonQueryError";
     this.response = response;
     this.status = response.status;
     this.body = body;
@@ -142,7 +142,7 @@ const withSignal = (base: ClientRequestOptions | undefined, signal: AbortSignal 
 
 async function unwrap(response: Response): Promise<unknown> {
   const result = await safe(Promise.resolve(response));
-  if (!result.isSuccess) throw new TaserQueryError(response, result.error);
+  if (!result.isSuccess) throw new TrelonQueryError(response, result.error);
   return result.data;
 }
 

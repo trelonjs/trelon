@@ -5,7 +5,5 @@ type LogoProps = {
 };
 
 export function Logo({ className }: LogoProps) {
-  return (
-    <span role="img" aria-label="Taser.js" className={cn("landing-logo", className ?? "h-7")} />
-  );
+  return <span role="img" aria-label="Trelon" className={cn("landing-logo", className ?? "h-7")} />;
 }

@@ -1,49 +1,49 @@
 ---
 title: Nuxt
-description: "Mount a file-based Taser.js REST API under /api in a Nuxt 4 app with a typed client for pages and composables."
+description: "Mount a file-based Trelon REST API under /api in a Nuxt 4 app with a typed client for pages and composables."
 icon: Layers
 ---
 
-Mount Taser.js under `/api` in **Nuxt 4** while keeping Nuxt pages, layouts, and Nitro deployment intact.
+Mount Trelon under `/api` in **Nuxt 4** while keeping Nuxt pages, layouts, and Nitro deployment intact.
 
 ---
 
 ## 1. Scaffold
 
 ```bash
-pnpm create taserjs@latest my-app --framework nuxt -y
+pnpm create trelon@latest my-app --framework nuxt -y
 ```
 
 ---
 
 ## 2. Manual Wiring
 
-1. **Add `taser({ cwd: process.cwd() })` to `nuxt.config.ts`:**
+1. **Add `trelon({ cwd: process.cwd() })` to `nuxt.config.ts`:**
 
 ```ts title="nuxt.config.ts"
-import { taser } from "@taserjs/plugin/vite";
+import { trelon } from "@trelon/plugin/vite";
 
 export default defineNuxtConfig({
   vite: {
-    plugins: [taser({ cwd: process.cwd() })],
+    plugins: [trelon({ cwd: process.cwd() })],
   },
 });
 ```
 
-2. **Set `basePath("/api")` in `api/taser.ts`:**
+2. **Set `basePath("/api")` in `api/trelon.ts`:**
 
-```ts title="api/taser.ts"
-import { defineTaser } from "@taserjs/router";
+```ts title="api/trelon.ts"
+import { defineTrelon } from "@trelon/router";
 import { context } from "./context.js";
 
-export default defineTaser().basePath("/api").context(context);
+export default defineTrelon().basePath("/api").context(context);
 ```
 
 3. **Mount the Nitro catch-all handlers:**
 
 ```ts title="server/api/[...slug].ts"
 import { fromWebHandler } from "h3";
-import { app } from "../../api/.taserjs/routes.gen";
+import { app } from "../../api/.trelon/routes.gen";
 
 export default fromWebHandler((request) => app.fetch(request));
 ```
@@ -57,8 +57,8 @@ export { default } from "./[...slug]";
 ## 3. Calling the Typed Client
 
 ```ts title="app/api.ts"
-import { createClient } from "@taserjs/client";
-import type { AppManifest } from "../api/.taserjs/routes.gen";
+import { createClient } from "@trelon/client";
+import type { AppManifest } from "../api/.trelon/routes.gen";
 
 export const api = createClient<AppManifest>({ baseUrl: "/api" });
 ```

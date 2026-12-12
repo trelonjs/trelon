@@ -21,9 +21,9 @@ export const CLIENT_TO_HTTP: Record<ClientMethodKey, string> = Object.fromEntrie
 
 /**
  * Header the reply helpers stamp so their `_format` survives serialization. Mirrors
- * `RESPONSE_FORMAT_HEADER` in `@taserjs/utils`; the two packages version independently.
+ * `RESPONSE_FORMAT_HEADER` in `@trelon/utils`; the two packages version independently.
  */
-export const RESPONSE_FORMAT_HEADER = "x-taser-format";
+export const RESPONSE_FORMAT_HEADER = "x-trelon-format";
 
 const RESPONSE_FORMATS: ReadonlySet<string> = new Set([
   "json",

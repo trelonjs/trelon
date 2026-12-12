@@ -1,6 +1,6 @@
 ---
-title: "@taserjs/client"
-description: "Complete API reference for @taserjs/client: createClient options, fetch interop, formBody utilities, and end-to-end TypeScript types."
+title: "@trelon/client"
+description: "Complete API reference for @trelon/client: createClient options, fetch interop, formBody utilities, and end-to-end TypeScript types."
 icon: WandSparkles
 ---
 
@@ -8,7 +8,7 @@ import { Callout } from "fumadocs-ui/components/callout";
 import { Card, Cards } from "fumadocs-ui/components/card";
 import { TypeTable } from "@/components/type-table";
 
-The `@taserjs/client` package provides a lightweight, manifest-inferred typed proxy client that infers routes, parameter inputs, and response return shapes directly from your backend router definitions.
+The `@trelon/client` package provides a lightweight, manifest-inferred typed proxy client that infers routes, parameter inputs, and response return shapes directly from your backend router definitions.
 
 ---
 
@@ -16,15 +16,15 @@ The `@taserjs/client` package provides a lightweight, manifest-inferred typed pr
 
 ### `createClient<TApp>(options)`
 
-Creates an auto-completing typed proxy client. Pass `AppManifest` from `src/.taserjs/routes.gen.ts` as `TApp` to infer endpoints, parameters, query schemas, and return contracts:
+Creates an auto-completing typed proxy client. Pass `AppManifest` from `src/.trelon/routes.gen.ts` as `TApp` to infer endpoints, parameters, query schemas, and return contracts:
 
 ```ts
 function createClient<TApp = never>(options?: CreateClientOptions): Client<TApp>;
 ```
 
 ```ts
-import { createClient } from "@taserjs/client";
-import type { AppManifest } from "./.taserjs/routes.gen.js";
+import { createClient } from "@trelon/client";
+import type { AppManifest } from "./.trelon/routes.gen.js";
 
 const api = createClient<AppManifest>({
   baseUrl: "https://api.example.com/api",
@@ -217,7 +217,7 @@ A `never` accessor is a compile error if you call it, so `await res.json()` on a
 The client never throws on `4xx`/`5xx`; it resolves a `Response` for every status. `safe()` turns the resulting `if (!res.ok)` ladder into one discriminated value:
 
 ```ts
-import { safe } from "@taserjs/client";
+import { safe } from "@trelon/client";
 
 const result = await safe(api.users._id.$get({ param: { id } }));
 
@@ -240,7 +240,7 @@ if (result.isSuccess) {
 
 So `undefined` is the empty-data signal for **JSON** routes only — a `204`, `noContent()`, or an empty JSON body. An empty `text()` reply is `""` and an empty `blob()` reply is an empty `Blob`, so do not treat `undefined` as the empty case for those formats.
 
-Note the difference from oRPC's `safe()`: there is no `isDefined` discriminant, because Taser.js describes errors as **status codes** on `.returns()` rather than separate error definitions. `status` carries that distinction. A transport failure (offline, abort, DNS) still rejects, so keep `try/catch` for network errors.
+Note the difference from oRPC's `safe()`: there is no `isDefined` discriminant, because Trelon describes errors as **status codes** on `.returns()` rather than separate error definitions. `status` carries that distinction. A transport failure (offline, abort, DNS) still rejects, so keep `try/catch` for network errors.
 
 ---
 
@@ -273,7 +273,7 @@ import type {
   SafeResult,
   SafeSuccess,
   SuccessStatusCode,
-} from "@taserjs/client";
+} from "@trelon/client";
 
-import { createClient, formBody, safe } from "@taserjs/client";
+import { createClient, formBody, safe } from "@trelon/client";
 ```

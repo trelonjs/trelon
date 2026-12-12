@@ -1,12 +1,12 @@
 import type { Context } from "hono";
 
 import { parseQueryString, type ParsedQuery } from "./query.js";
-import type { TaserHeaders, TaserRequest } from "./types.js";
+import type { TrelonHeaders, TrelonRequest } from "./types.js";
 
 const EMPTY_PARAMS: Record<string, string> = Object.freeze({});
 const EMPTY_SPLAT_PARAMS: Record<string, string> = Object.freeze({ _splat: "" });
 const EMPTY_QUERY: ParsedQuery = Object.freeze({});
-const RAW_FACETS: unique symbol = Symbol("taser.rawFacets");
+const RAW_FACETS: unique symbol = Symbol("trelon.rawFacets");
 
 export interface CompiledMount {
   readonly prefix: string;
@@ -28,9 +28,9 @@ export interface RawRequestFacets {
 }
 
 class RawFacetsView implements RawRequestFacets {
-  readonly _req: TaserRequestImpl;
+  readonly _req: TrelonRequestImpl;
 
-  constructor(req: TaserRequestImpl) {
+  constructor(req: TrelonRequestImpl) {
     this._req = req;
   }
 
@@ -51,7 +51,7 @@ class RawFacetsView implements RawRequestFacets {
   }
 }
 
-class TaserRequestImpl implements TaserRequest {
+class TrelonRequestImpl implements TrelonRequest {
   readonly _c: Context;
   readonly _rawParams: Record<string, string>;
   _rawQuery: ParsedQuery | undefined = undefined;
@@ -60,7 +60,7 @@ class TaserRequestImpl implements TaserRequest {
   _params: Record<string, string>;
   _query: ParsedQuery = EMPTY_QUERY;
   _body: unknown = undefined;
-  _headers: TaserHeaders | undefined = undefined;
+  _headers: TrelonHeaders | undefined = undefined;
   readonly _splat: string | undefined;
   _paramsViewSource: Record<string, string> | undefined = undefined;
   _paramsView: Record<string, string> | undefined = undefined;
@@ -92,8 +92,8 @@ class TaserRequestImpl implements TaserRequest {
     return this._c.req.path;
   }
 
-  get headers(): TaserHeaders {
-    return (this._headers ??= this._c.req.raw.headers as unknown as TaserHeaders);
+  get headers(): TrelonHeaders {
+    return (this._headers ??= this._c.req.raw.headers as unknown as TrelonHeaders);
   }
 
   get query(): ParsedQuery {
@@ -127,13 +127,13 @@ class TaserRequestImpl implements TaserRequest {
   }
 }
 
-class MiddlewareRequestView implements TaserRequest {
-  readonly _base: TaserRequest;
+class MiddlewareRequestView implements TrelonRequest {
+  readonly _base: TrelonRequest;
   readonly _splat: string;
   _paramsViewSource: Record<string, string> | undefined = undefined;
   _paramsView: Record<string, string> | undefined = undefined;
 
-  constructor(base: TaserRequest, splat: string) {
+  constructor(base: TrelonRequest, splat: string) {
     this._base = base;
     this._splat = splat;
   }
@@ -158,7 +158,7 @@ class MiddlewareRequestView implements TaserRequest {
     return this._base.path;
   }
 
-  get headers(): TaserHeaders {
+  get headers(): TrelonHeaders {
     return this._base.headers;
   }
 
@@ -193,7 +193,7 @@ class MiddlewareRequestView implements TaserRequest {
   }
 }
 
-export function getRawRequestFacets(req: TaserRequest): RawRequestFacets {
+export function getRawRequestFacets(req: TrelonRequest): RawRequestFacets {
   const facets = (req as { [RAW_FACETS]?: RawRequestFacets })[RAW_FACETS];
   if (facets) return facets;
   // Fallback for hand-rolled mock requests in unit tests.
@@ -263,20 +263,20 @@ function resolveInitialParams(c: Context, targetPath: string | undefined): Recor
   }
   try {
     const raw = c.req.param();
-    // Hono owns the wire-level params. `_splat` is always a Taser view overlay.
+    // Hono owns the wire-level params. `_splat` is always a Trelon view overlay.
     return "_splat" in raw ? stripSplat(raw) : raw;
   } catch {
     return {};
   }
 }
 
-export function createTaserRequest(
+export function createTrelonRequest(
   c: Context,
   targetPath?: string,
   isStatic?: boolean,
-): TaserRequest {
+): TrelonRequest {
   if (isStatic) {
-    return new TaserRequestImpl(c, EMPTY_PARAMS, undefined);
+    return new TrelonRequestImpl(c, EMPTY_PARAMS, undefined);
   }
   const rawParams = resolveInitialParams(c, targetPath);
   let splat: string | undefined;
@@ -286,7 +286,7 @@ export function createTaserRequest(
       splat = resolveSplat(c.req.path, routePath, rawParams);
     }
   }
-  return new TaserRequestImpl(c, rawParams, splat);
+  return new TrelonRequestImpl(c, rawParams, splat);
 }
 
 /**
@@ -296,9 +296,9 @@ export function createTaserRequest(
  * contract, without leaking `_splat` into the terminal route handler.
  */
 export function createMiddlewareRequest(
-  req: TaserRequest,
+  req: TrelonRequest,
   mount: CompiledMount | string | null,
-): TaserRequest {
+): TrelonRequest {
   if (mount === null) return new MiddlewareRequestView(req, "");
   if (typeof mount === "string") {
     const splat = resolveSplat(req.path, mount, req.params) ?? "";

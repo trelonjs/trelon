@@ -13,16 +13,16 @@ import { join, resolve } from "node:path";
 import { build, createServer, type ViteDevServer } from "vite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { taser } from "../src/vite.js";
+import { trelon } from "../src/vite.js";
 
 const WATCHER_SETTLE_MS = 500;
 
-describe("vite dev server integration with @taserjs/plugin/vite", () => {
+describe("vite dev server integration with @trelon/plugin/vite", () => {
   let tempDir: string;
   let server: ViteDevServer | null = null;
 
   beforeEach(() => {
-    tempDir = mkdtempSync(join(tmpdir(), "taser-vite-int-"));
+    tempDir = mkdtempSync(join(tmpdir(), "trelon-vite-int-"));
     const routesDir = join(tempDir, "src", "routes");
     mkdirSync(routesDir, { recursive: true });
   });
@@ -37,20 +37,20 @@ describe("vite dev server integration with @taserjs/plugin/vite", () => {
     } catch {}
   });
 
-  it("loads config from taserjs.config.ts and generates manifest on vite dev server startup", async () => {
-    // Write custom taserjs.config.ts
+  it("loads config from trelon.config.ts and generates manifest on vite dev server startup", async () => {
+    // Write custom trelon.config.ts
     const configContent = `
 export default {
   serverDir: "src",
   routesDir: "routes",
-  outputDir: ".taserjs",
+  outputDir: ".trelon",
 };
 `;
-    writeFileSync(join(tempDir, "taserjs.config.ts"), configContent, "utf-8");
+    writeFileSync(join(tempDir, "trelon.config.ts"), configContent, "utf-8");
 
     // Write initial route
     const routeContent = `
-import { t } from "@taserjs/router";
+import { t } from "@trelon/router";
 export default t.get("/health").handler(() => Response.json({ status: "ok" }));
 `;
     writeFileSync(join(tempDir, "src", "routes", "health.get.ts"), routeContent, "utf-8");
@@ -61,13 +61,13 @@ export default t.get("/health").handler(() => Response.json({ status: "ok" }));
       server: {
         port: 0,
       },
-      plugins: [taser({ cwd: tempDir })],
+      plugins: [trelon({ cwd: tempDir })],
       logLevel: "silent",
     });
 
     await server.listen();
 
-    const manifestPath = join(tempDir, "src", ".taserjs", "routes.gen.ts");
+    const manifestPath = join(tempDir, "src", ".trelon", "routes.gen.ts");
 
     expect(existsSync(manifestPath)).toBe(true);
 
@@ -80,14 +80,14 @@ export default t.get("/health").handler(() => Response.json({ status: "ok" }));
     mkdirSync(appRoot, { recursive: true });
     writeFileSync(
       join(tempDir, "src", "routes", "one.get.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.get("/one").handler(() => Response.json(1));',
+      'import { t } from "@trelon/router";\nexport default t.get("/one").handler(() => Response.json(1));',
       "utf-8",
     );
 
     server = await createServer({
       root: appRoot,
       server: { port: 0 },
-      plugins: [taser({ cwd: tempDir })],
+      plugins: [trelon({ cwd: tempDir })],
       logLevel: "silent",
     });
     await server.listen();
@@ -96,11 +96,11 @@ export default t.get("/health").handler(() => Response.json({ status: "ok" }));
 
     writeFileSync(
       join(tempDir, "src", "routes", "two.get.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.get("/two").handler(() => Response.json(2));',
+      'import { t } from "@trelon/router";\nexport default t.get("/two").handler(() => Response.json(2));',
       "utf-8",
     );
 
-    const manifestPath = join(tempDir, "src", ".taserjs", "routes.gen.ts");
+    const manifestPath = join(tempDir, "src", ".trelon", "routes.gen.ts");
     await vi.waitFor(() => expect(readFileSync(manifestPath, "utf-8")).toContain('"/two"'), {
       timeout: 5000,
     });
@@ -110,7 +110,7 @@ export default t.get("/health").handler(() => Response.json({ status: "ok" }));
     const route1 = join(tempDir, "src", "routes", "one.get.ts");
     writeFileSync(
       route1,
-      'import { t } from "@taserjs/router";\nexport default t.get("/one").handler(() => Response.json(1));',
+      'import { t } from "@trelon/router";\nexport default t.get("/one").handler(() => Response.json(1));',
       "utf-8",
     );
 
@@ -119,13 +119,13 @@ export default t.get("/health").handler(() => Response.json({ status: "ok" }));
       server: {
         port: 0,
       },
-      plugins: [taser({ cwd: tempDir })],
+      plugins: [trelon({ cwd: tempDir })],
       logLevel: "silent",
     });
 
     await server.listen();
 
-    const manifestPath = join(tempDir, "src", ".taserjs", "routes.gen.ts");
+    const manifestPath = join(tempDir, "src", ".trelon", "routes.gen.ts");
     expect(existsSync(manifestPath)).toBe(true);
     let manifestCode = readFileSync(manifestPath, "utf-8");
     expect(manifestCode).toContain('"/one"');
@@ -135,7 +135,7 @@ export default t.get("/health").handler(() => Response.json({ status: "ok" }));
     const route2 = join(tempDir, "src", "routes", "two.get.ts");
     writeFileSync(
       route2,
-      'import { t } from "@taserjs/router";\nexport default t.get("/two").handler(() => Response.json(2));',
+      'import { t } from "@trelon/router";\nexport default t.get("/two").handler(() => Response.json(2));',
       "utf-8",
     );
 
@@ -165,7 +165,7 @@ export default t.get("/health").handler(() => Response.json({ status: "ok" }));
 
     writeFileSync(
       oldPath,
-      'import { t } from "@taserjs/router";\nexport default t.get("/initial").handler(() => Response.json("init"));',
+      'import { t } from "@trelon/router";\nexport default t.get("/initial").handler(() => Response.json("init"));',
       "utf-8",
     );
 
@@ -174,13 +174,13 @@ export default t.get("/health").handler(() => Response.json({ status: "ok" }));
       server: {
         port: 0,
       },
-      plugins: [taser({ cwd: tempDir })],
+      plugins: [trelon({ cwd: tempDir })],
       logLevel: "silent",
     });
 
     await server.listen();
 
-    const manifestPath = join(tempDir, "src", ".taserjs", "routes.gen.ts");
+    const manifestPath = join(tempDir, "src", ".trelon", "routes.gen.ts");
     expect(existsSync(manifestPath)).toBe(true);
     let manifestCode = readFileSync(manifestPath, "utf-8");
     expect(manifestCode).toContain('"/initial"');
@@ -190,7 +190,7 @@ export default t.get("/health").handler(() => Response.json({ status: "ok" }));
     unlinkSync(oldPath);
     writeFileSync(
       newPath,
-      'import { t } from "@taserjs/router";\nexport default t.get("/renamed").handler(() => Response.json("renamed"));',
+      'import { t } from "@trelon/router";\nexport default t.get("/renamed").handler(() => Response.json("renamed"));',
       "utf-8",
     );
     server.watcher.emit("unlink", oldPath);
@@ -203,11 +203,11 @@ export default t.get("/health").handler(() => Response.json({ status: "ok" }));
     expect(manifestCode).toContain('"/renamed"');
   });
 
-  it("ignores file events inside .taserjs directory to prevent endless rebuild loops", async () => {
+  it("ignores file events inside .trelon directory to prevent endless rebuild loops", async () => {
     const route = join(tempDir, "src", "routes", "test.get.ts");
     writeFileSync(
       route,
-      'import { t } from "@taserjs/router";\nexport default t.get("/test").handler(() => Response.json("ok"));',
+      'import { t } from "@trelon/router";\nexport default t.get("/test").handler(() => Response.json("ok"));',
       "utf-8",
     );
 
@@ -216,16 +216,16 @@ export default t.get("/health").handler(() => Response.json({ status: "ok" }));
       server: {
         port: 0,
       },
-      plugins: [taser({ cwd: tempDir })],
+      plugins: [trelon({ cwd: tempDir })],
       logLevel: "silent",
     });
 
     await server.listen();
 
-    const manifestPath = join(tempDir, "src", ".taserjs", "routes.gen.ts");
+    const manifestPath = join(tempDir, "src", ".trelon", "routes.gen.ts");
     expect(existsSync(manifestPath)).toBe(true);
 
-    // Emitting change event on .taserjs/routes.gen.ts should not throw or alter contents
+    // Emitting change event on .trelon/routes.gen.ts should not throw or alter contents
     expect(() => {
       server!.watcher.emit("change", manifestPath);
     }).not.toThrow();
@@ -235,8 +235,8 @@ export default t.get("/health").handler(() => Response.json({ status: "ok" }));
     root: tempDir,
     resolve: {
       alias: {
-        "@taserjs/runtime": resolve(process.cwd(), "../runtime/src/index.ts"),
-        "@taserjs/router": resolve(process.cwd(), "../router/src/index.ts"),
+        "@trelon/runtime": resolve(process.cwd(), "../runtime/src/index.ts"),
+        "@trelon/router": resolve(process.cwd(), "../router/src/index.ts"),
       },
     },
     server: {
@@ -248,14 +248,14 @@ export default t.get("/health").handler(() => Response.json({ status: "ok" }));
 
   it("serves requests in standalone mode by default (server: true)", async () => {
     const routeContent = `
-import { t } from "@taserjs/router";
+import { t } from "@trelon/router";
 export default t.get("/ping").handler(() => Response.json({ pong: true }));
 `;
     writeFileSync(join(tempDir, "src", "routes", "ping.get.ts"), routeContent, "utf-8");
 
     server = await createServer(
       getViteConfig({
-        plugins: [taser({ cwd: tempDir })],
+        plugins: [trelon({ cwd: tempDir })],
       }),
     );
 
@@ -270,14 +270,14 @@ export default t.get("/ping").handler(() => Response.json({ pong: true }));
 
   it("dynamically serves newly added routes in standalone dev server without restart", async () => {
     const route1 = `
-import { t } from "@taserjs/router";
+import { t } from "@trelon/router";
 export default t.get("/one").handler(() => Response.json({ one: true }));
 `;
     writeFileSync(join(tempDir, "src", "routes", "one.get.ts"), route1, "utf-8");
 
     server = await createServer(
       getViteConfig({
-        plugins: [taser({ cwd: tempDir })],
+        plugins: [trelon({ cwd: tempDir })],
       }),
     );
 
@@ -293,7 +293,7 @@ export default t.get("/one").handler(() => Response.json({ one: true }));
     const route2Path = join(tempDir, "src", "routes", "two.get.ts");
     writeFileSync(
       route2Path,
-      'import { t } from "@taserjs/router";\nexport default t.get("/two").handler(() => Response.json({ two: true }));',
+      'import { t } from "@trelon/router";\nexport default t.get("/two").handler(() => Response.json({ two: true }));',
       "utf-8",
     );
     server.watcher.emit("add", route2Path);
@@ -309,14 +309,14 @@ export default t.get("/one").handler(() => Response.json({ one: true }));
 
   it("passing server: false disables dev connect middleware interception but preserves generation and watch", async () => {
     const routeContent = `
-import { t } from "@taserjs/router";
+import { t } from "@trelon/router";
 export default t.get("/ping").handler(() => Response.json({ pong: true }));
 `;
     writeFileSync(join(tempDir, "src", "routes", "ping.get.ts"), routeContent, "utf-8");
 
     server = await createServer(
       getViteConfig({
-        plugins: [taser({ cwd: tempDir, server: false })],
+        plugins: [trelon({ cwd: tempDir, server: false })],
       }),
     );
 
@@ -324,10 +324,10 @@ export default t.get("/ping").handler(() => Response.json({ pong: true }));
     const port = (server.httpServer!.address() as any).port;
 
     // Route manifest is generated
-    const manifestPath = join(tempDir, "src", ".taserjs", "routes.gen.ts");
+    const manifestPath = join(tempDir, "src", ".trelon", "routes.gen.ts");
     expect(existsSync(manifestPath)).toBe(true);
 
-    // Request is NOT intercepted by Taser dev middleware (falls through to Vite 404)
+    // Request is NOT intercepted by Trelon dev middleware (falls through to Vite 404)
     const res = await fetch(`http://localhost:${port}/ping`);
     expect(res.status).toBe(404);
 
@@ -335,7 +335,7 @@ export default t.get("/ping").handler(() => Response.json({ pong: true }));
     const route2 = join(tempDir, "src", "routes", "hello.get.ts");
     writeFileSync(
       route2,
-      'import { t } from "@taserjs/router";\nexport default t.get("/hello").handler(() => Response.json("hi"));',
+      'import { t } from "@trelon/router";\nexport default t.get("/hello").handler(() => Response.json("hi"));',
       "utf-8",
     );
     server.watcher.emit("add", route2);
@@ -347,7 +347,7 @@ export default t.get("/ping").handler(() => Response.json({ pong: true }));
 
   it("auto-detects fullstack plugins and deactivates dev connect middleware", async () => {
     const routeContent = `
-import { t } from "@taserjs/router";
+import { t } from "@trelon/router";
 export default t.get("/ping").handler(() => Response.json({ pong: true }));
 `;
     writeFileSync(join(tempDir, "src", "routes", "ping.get.ts"), routeContent, "utf-8");
@@ -355,7 +355,7 @@ export default t.get("/ping").handler(() => Response.json({ pong: true }));
     server = await createServer(
       getViteConfig({
         plugins: [
-          taser({ cwd: tempDir }),
+          trelon({ cwd: tempDir }),
           {
             name: "tanstack-start-core:dev-server",
           },
@@ -367,17 +367,17 @@ export default t.get("/ping").handler(() => Response.json({ pong: true }));
     const port = (server.httpServer!.address() as any).port;
 
     // Manifest is still generated
-    const manifestPath = join(tempDir, "src", ".taserjs", "routes.gen.ts");
+    const manifestPath = join(tempDir, "src", ".trelon", "routes.gen.ts");
     expect(existsSync(manifestPath)).toBe(true);
 
-    // Request is NOT intercepted by Taser dev middleware
+    // Request is NOT intercepted by Trelon dev middleware
     const res = await fetch(`http://localhost:${port}/ping`);
     expect(res.status).toBe(404);
   });
 
   it("guards against non-runnable ssr environment without throwing 500 error", async () => {
     const routeContent = `
-import { t } from "@taserjs/router";
+import { t } from "@trelon/router";
 export default t.get("/ping").handler(() => Response.json({ pong: true }));
 `;
     writeFileSync(join(tempDir, "src", "routes", "ping.get.ts"), routeContent, "utf-8");
@@ -411,7 +411,7 @@ export default t.get("/ping").handler(() => Response.json({ pong: true }));
       server = await createServer(
         getViteConfig({
           // Explicit server: true to force registration of middleware
-          plugins: [taser({ cwd: tempDir, server: true }), mockFullstackEnvPlugin],
+          plugins: [trelon({ cwd: tempDir, server: true }), mockFullstackEnvPlugin],
         }),
       );
 
@@ -433,12 +433,12 @@ export default t.get("/ping").handler(() => Response.json({ pong: true }));
   });
 
   it("dev server falls through unmatched requests to legacy Express/Fastify host in server.node.ts across verbs", async () => {
-    // 1. Taser route
-    const taserRoute = `
-import { t } from "@taserjs/router";
-export default t.get("/health").handler(() => Response.json({ from: "taser" }));
+    // 1. Trelon route
+    const trelonRoute = `
+import { t } from "@trelon/router";
+export default t.get("/health").handler(() => Response.json({ from: "trelon" }));
 `;
-    writeFileSync(join(tempDir, "src", "routes", "health.get.ts"), taserRoute, "utf-8");
+    writeFileSync(join(tempDir, "src", "routes", "health.get.ts"), trelonRoute, "utf-8");
 
     // 2. Legacy Node server handler in src/server.node.ts
     const legacyNodeServer = `
@@ -469,18 +469,18 @@ export default function legacyHost(req, res) {
 
     server = await createServer(
       getViteConfig({
-        plugins: [taser({ cwd: tempDir })],
+        plugins: [trelon({ cwd: tempDir })],
       }),
     );
 
     await server.listen();
     const port = (server.httpServer!.address() as any).port;
 
-    // A. Taser route takes precedence over host server
+    // A. Trelon route takes precedence over host server
     const healthRes = await fetch(`http://localhost:${port}/health`);
     expect(healthRes.status).toBe(200);
     const healthBody = await healthRes.json();
-    expect(healthBody).toEqual({ from: "taser" });
+    expect(healthBody).toEqual({ from: "trelon" });
 
     // B. Unmatched GET falls through to host
     const getRes = await fetch(`http://localhost:${port}/legacy-api`);
@@ -524,13 +524,17 @@ export default function legacyHost(req, res) {
   });
 
   it("dev server falls through unmatched requests to Fetch-native host in server.ts", async () => {
-    // 1. Taser route
-    const taserRoute = `
-import { t } from "@taserjs/router";
+    // 1. Trelon route
+    const trelonRoute = `
+import { t } from "@trelon/router";
 export default t.get("/api/v1/users").handler(() => Response.json({ users: ["Alice"] }));
 `;
     mkdirSync(join(tempDir, "src", "routes", "api", "v1"), { recursive: true });
-    writeFileSync(join(tempDir, "src", "routes", "api", "v1", "users.get.ts"), taserRoute, "utf-8");
+    writeFileSync(
+      join(tempDir, "src", "routes", "api", "v1", "users.get.ts"),
+      trelonRoute,
+      "utf-8",
+    );
 
     // 2. Fetch-native host server in src/server.ts
     const fetchHostServer = `
@@ -555,14 +559,14 @@ export default {
 
     server = await createServer(
       getViteConfig({
-        plugins: [taser({ cwd: tempDir })],
+        plugins: [trelon({ cwd: tempDir })],
       }),
     );
 
     await server.listen();
     const port = (server.httpServer!.address() as any).port;
 
-    // A. Taser route takes precedence
+    // A. Trelon route takes precedence
     const userRes = await fetch(`http://localhost:${port}/api/v1/users`);
     expect(userRes.status).toBe(200);
     const userBody = await userRes.json();
@@ -606,13 +610,13 @@ export default {
   });
 
   it("production standalone SSR build generates serve.mjs binding host server fallback", async () => {
-    // 1. Taser route
-    const taserRoute = `
-import { t } from "@taserjs/router";
+    // 1. Trelon route
+    const trelonRoute = `
+import { t } from "@trelon/router";
 export default t.get("/api/ping").handler(() => Response.json({ pong: true }));
 `;
     mkdirSync(join(tempDir, "src", "routes", "api"), { recursive: true });
-    writeFileSync(join(tempDir, "src", "routes", "api", "ping.get.ts"), taserRoute, "utf-8");
+    writeFileSync(join(tempDir, "src", "routes", "api", "ping.get.ts"), trelonRoute, "utf-8");
 
     // 2. Legacy server.node.ts
     const legacyNodeServer = `
@@ -626,12 +630,12 @@ export default function legacyHost(req, res) {
     // Run build
     await build({
       root: tempDir,
-      plugins: [taser({ cwd: tempDir })],
+      plugins: [trelon({ cwd: tempDir })],
       logLevel: "silent",
       resolve: {
         alias: {
-          "@taserjs/runtime": resolve(process.cwd(), "../runtime/src/index.ts"),
-          "@taserjs/router": resolve(process.cwd(), "../router/src/index.ts"),
+          "@trelon/runtime": resolve(process.cwd(), "../runtime/src/index.ts"),
+          "@trelon/router": resolve(process.cwd(), "../router/src/index.ts"),
         },
       },
       build: {
@@ -639,11 +643,11 @@ export default function legacyHost(req, res) {
       },
     });
 
-    const serveShimPath = join(tempDir, "src", ".taserjs", "serve.ts");
+    const serveShimPath = join(tempDir, "src", ".trelon", "serve.ts");
     expect(existsSync(serveShimPath)).toBe(true);
 
     const shimContent = readFileSync(serveShimPath, "utf-8");
-    expect(shimContent).toContain("mountNodeHost(taserApp, hostEntry);");
+    expect(shimContent).toContain("mountNodeHost(trelonApp, hostEntry);");
 
     const distServePath = join(tempDir, "dist", "serve.mjs");
     expect(existsSync(distServePath)).toBe(true);
@@ -651,21 +655,21 @@ export default function legacyHost(req, res) {
     expect(distContent).toContain("mountNodeHost");
   });
 
-  it("serves both basePath-scoped Taser routes and host server pass-through in Vite dev server", async () => {
+  it("serves both basePath-scoped Trelon routes and host server pass-through in Vite dev server", async () => {
     // 1. App file with basePath("/api")
     const appContent = `
-import { defineTaser } from "@taserjs/router";
-export default defineTaser().basePath("/api");
+import { defineTrelon } from "@trelon/router";
+export default defineTrelon().basePath("/api");
 `;
-    writeFileSync(join(tempDir, "src", "taser.ts"), appContent, "utf-8");
+    writeFileSync(join(tempDir, "src", "trelon.ts"), appContent, "utf-8");
 
-    // 2. Taser route
-    const taserRoute = `
-import { t } from "@taserjs/router";
-export default t.get("/hello").handler(() => Response.json({ from: "taser" }));
+    // 2. Trelon route
+    const trelonRoute = `
+import { t } from "@trelon/router";
+export default t.get("/hello").handler(() => Response.json({ from: "trelon" }));
 `;
     mkdirSync(join(tempDir, "src", "routes"), { recursive: true });
-    writeFileSync(join(tempDir, "src", "routes", "hello.get.ts"), taserRoute, "utf-8");
+    writeFileSync(join(tempDir, "src", "routes", "hello.get.ts"), trelonRoute, "utf-8");
 
     // 3. Host server in server.ts
     const hostServer = `
@@ -685,12 +689,12 @@ export default {
     server = await createServer({
       root: tempDir,
       server: { port: 0 },
-      plugins: [taser({ cwd: tempDir })],
+      plugins: [trelon({ cwd: tempDir })],
       logLevel: "silent",
       resolve: {
         alias: {
-          "@taserjs/runtime": resolve(process.cwd(), "../runtime/src/index.ts"),
-          "@taserjs/router": resolve(process.cwd(), "../router/src/index.ts"),
+          "@trelon/runtime": resolve(process.cwd(), "../runtime/src/index.ts"),
+          "@trelon/router": resolve(process.cwd(), "../router/src/index.ts"),
         },
       },
     });
@@ -700,10 +704,10 @@ export default {
     const port = typeof address === "object" && address ? address.port : 0;
     expect(port).toBeGreaterThan(0);
 
-    // Fetch Taser route under /api
-    const taserRes = await fetch(`http://localhost:${port}/api/hello`);
-    expect(taserRes.status).toBe(200);
-    expect(await taserRes.json()).toEqual({ from: "taser" });
+    // Fetch Trelon route under /api
+    const trelonRes = await fetch(`http://localhost:${port}/api/hello`);
+    expect(trelonRes.status).toBe(200);
+    expect(await trelonRes.json()).toEqual({ from: "trelon" });
 
     // Fetch Host route outside /api
     const hostRes = await fetch(`http://localhost:${port}/host`);
@@ -715,8 +719,8 @@ export default {
     expect(apiUnmatchedRes.status).toBe(404);
   });
 
-  it("exposes nitro hook property on taser plugin object for Nitro Vite plugin integration", async () => {
-    const pluginInstance = taser({ standalone: true }) as any;
+  it("exposes nitro hook property on trelon plugin object for Nitro Vite plugin integration", async () => {
+    const pluginInstance = trelon({ standalone: true }) as any;
     expect(pluginInstance.nitro).toBeDefined();
     expect(typeof pluginInstance.nitro.setup).toBe("function");
 
@@ -736,11 +740,11 @@ export default {
     await pluginInstance.nitro.setup(mockNitro);
 
     expect(typeof mockNitro.options.virtual["#nitro/virtual/app"]).toBe("function");
-    expect(mockNitro.options.routes["/**"]).toBe("#taserjs/virtual/nitro-handler");
+    expect(mockNitro.options.routes["/**"]).toBe("#trelon/virtual/nitro-handler");
   });
 
   it("automatically infers standalone: false when framework detected in nitro environment", async () => {
-    const pluginInstance = taser() as any;
+    const pluginInstance = trelon() as any;
     // Simulate Vite config hook running with TanStack Start plugin present
     await pluginInstance.config?.({
       plugins: [{ name: "tanstack-react-start:config" }],

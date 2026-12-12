@@ -1,21 +1,21 @@
-# @taserjs/plugin
+# @trelon/plugin
 
-Universal bundler integration for Taser.js (Vite, Next.js, Nitro, Webpack, Rspack, Rollup, Rolldown, and esbuild).
+Universal bundler integration for Trelon (Vite, Next.js, Nitro, Webpack, Rspack, Rollup, Rolldown, and esbuild).
 
 ## Installation
 
 ```bash
-npm install -D @taserjs/plugin
+npm install -D @trelon/plugin
 # or
-pnpm add -D @taserjs/plugin
+pnpm add -D @trelon/plugin
 ```
 
-Subpath exports are available for each bundler (for example `@taserjs/plugin/vite`).
+Subpath exports are available for each bundler (for example `@trelon/plugin/vite`).
 
 ## Documentation
 
-Guides and API reference: [taserjs.dev](https://taserjs.dev)
+Guides and API reference: [trelon.dev](https://trelon.dev)
 
 ## License
 
-[ISC](https://github.com/taserjs/taserjs/blob/main/LICENSE)
+[ISC](https://github.com/trelonjs/trelon/blob/main/LICENSE)

@@ -5,7 +5,7 @@ import { isHiddenPath, pathError, vfs } from "./vfs";
 const STATE_VERSION = 1;
 const SOFT_LIMIT = 8_000;
 const HARD_LIMIT = 32_000;
-const MIRROR_KEY = "taser-playground-mirror";
+const MIRROR_KEY = "trelon-playground-mirror";
 
 export interface PersistedState {
   files: Record<string, string>;

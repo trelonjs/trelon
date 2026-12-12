@@ -1,7 +1,7 @@
-import { createClient } from "@taserjs/client";
+import { createClient } from "@trelon/client";
 import { describe, expect, it, vi } from "vitest";
 
-import { TaserQueryError, buildQueryKey, createQueryUtils } from "../src/index.js";
+import { TrelonQueryError, buildQueryKey, createQueryUtils } from "../src/index.js";
 
 type Captured = { url: string; init: RequestInit | undefined };
 
@@ -266,7 +266,7 @@ describe("createQueryUtils", () => {
     expect(captured[0]?.url).toBe("http://api.test/users?page=2");
   });
 
-  it("throws TaserQueryError on a non-2xx status", async () => {
+  it("throws TrelonQueryError on a non-2xx status", async () => {
     const { client } = makeClient(
       () =>
         new Response(JSON.stringify({ errors: [{ path: ["id"] }] }), {
@@ -277,12 +277,12 @@ describe("createQueryUtils", () => {
     const $ = createQueryUtils({ client });
 
     const options = $.users._id.$get.queryOptions({ param: { id: "nope" } });
-    await expect(options.queryFn({})).rejects.toBeInstanceOf(TaserQueryError);
+    await expect(options.queryFn({})).rejects.toBeInstanceOf(TrelonQueryError);
 
     try {
       await options.queryFn({});
     } catch (error) {
-      const err = error as TaserQueryError;
+      const err = error as TrelonQueryError;
       expect(err.status).toBe(422);
       expect(err.body).toEqual({ errors: [{ path: ["id"] }] });
       expect(err.response).toBeInstanceOf(Response);
@@ -313,10 +313,10 @@ describe("createQueryUtils", () => {
 
   it("applies keyPrefix and per-call scope", () => {
     const { client } = makeClient(() => jsonOk({}));
-    const $ = createQueryUtils({ client, keyPrefix: ["taser"] });
+    const $ = createQueryUtils({ client, keyPrefix: ["trelon"] });
 
     expect($.users.$get.queryKey({}, { scope: ["tenant-1"] })).toEqual([
-      "taser",
+      "trelon",
       "users",
       "$get",
       "tenant-1",
@@ -395,8 +395,8 @@ describe("createQueryUtils", () => {
     const error = (await $.users.$get
       .queryOptions()
       .queryFn({})
-      .catch((e: unknown) => e)) as TaserQueryError;
-    expect(error).toBeInstanceOf(TaserQueryError);
+      .catch((e: unknown) => e)) as TrelonQueryError;
+    expect(error).toBeInstanceOf(TrelonQueryError);
     expect(error.status).toBe(500);
     expect(error.body).toBeUndefined();
   });
@@ -436,11 +436,11 @@ describe("client factory form", () => {
   it("applies keyPrefix without leaking it into the client options", () => {
     const $ = createQueryUtils<typeof manifest>({
       baseUrl: "http://api.test",
-      keyPrefix: ["taser"],
+      keyPrefix: ["trelon"],
     });
 
-    expect($.users.$get.queryKey()).toEqual(["taser", "users", "$get"]);
-    expect($.users.key()).toEqual(["taser", "users"]);
+    expect($.users.$get.queryKey()).toEqual(["trelon", "users", "$get"]);
+    expect($.users.key()).toEqual(["trelon", "users"]);
   });
 
   it("reuses the supplied client instead of building another", async () => {

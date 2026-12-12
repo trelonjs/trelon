@@ -1,45 +1,45 @@
 ---
-title: "@taserjs/plugin"
-description: "API reference for @taserjs/plugin across Vite, Next.js, Nitro, Webpack, Rspack, Rollup, Rolldown, and Esbuild."
+title: "@trelon/plugin"
+description: "API reference for @trelon/plugin across Vite, Next.js, Nitro, Webpack, Rspack, Rollup, Rolldown, and Esbuild."
 icon: Plug
 ---
 
 import { TypeTable } from "@/components/type-table";
 import { Callout } from "fumadocs-ui/components/callout";
 
-`@taserjs/plugin` scans `routesDir`, generates `routes.gen.ts` with HMR in development, and compiles server/host entries during production builds.
+`@trelon/plugin` scans `routesDir`, generates `routes.gen.ts` with HMR in development, and compiles server/host entries during production builds.
 
-Path layout (`serverDir`, `routesDir`, `outputDir`, `app`) lives in [taserjs.config.ts](/docs/reference/config). URL prefixes use `defineTaser().basePath(...)`.
+Path layout (`serverDir`, `routesDir`, `outputDir`, `app`) lives in [trelon.config.ts](/docs/reference/config). URL prefixes use `defineTrelon().basePath(...)`.
 
 ---
 
 ## 1. Subpath Exports
 
-| Subpath Export             | Adapter                 | Target                                              |
-| :------------------------- | :---------------------- | :-------------------------------------------------- |
-| `@taserjs/plugin/vite`     | `taser(options?)`       | Vite, TanStack Start, Nuxt, SvelteKit, React Router |
-| `@taserjs/plugin/next`     | `createTaser(options?)` | Next.js App Router (`next.config.ts`)               |
-| `@taserjs/plugin/nitro`    | `taser(options?)`       | Standalone Nitro module                             |
-| `@taserjs/plugin/webpack`  | `taser(options?)`       | Webpack                                             |
-| `@taserjs/plugin/rspack`   | `taser(options?)`       | Rspack                                              |
-| `@taserjs/plugin/rollup`   | `taser(options?)`       | Rollup                                              |
-| `@taserjs/plugin/rolldown` | `taser(options?)`       | Rolldown                                            |
-| `@taserjs/plugin/esbuild`  | `taser(options?)`       | Esbuild                                             |
+| Subpath Export            | Adapter                  | Target                                              |
+| :------------------------ | :----------------------- | :-------------------------------------------------- |
+| `@trelon/plugin/vite`     | `trelon(options?)`       | Vite, TanStack Start, Nuxt, SvelteKit, React Router |
+| `@trelon/plugin/next`     | `createTrelon(options?)` | Next.js App Router (`next.config.ts`)               |
+| `@trelon/plugin/nitro`    | `trelon(options?)`       | Standalone Nitro module                             |
+| `@trelon/plugin/webpack`  | `trelon(options?)`       | Webpack                                             |
+| `@trelon/plugin/rspack`   | `trelon(options?)`       | Rspack                                              |
+| `@trelon/plugin/rollup`   | `trelon(options?)`       | Rollup                                              |
+| `@trelon/plugin/rolldown` | `trelon(options?)`       | Rolldown                                            |
+| `@trelon/plugin/esbuild`  | `trelon(options?)`       | Esbuild                                             |
 
 <Callout type="info">
-  Always import a subpath export. The `@taserjs/plugin` root is not part of the public API.
+  Always import a subpath export. The `@trelon/plugin` root is not part of the public API.
 </Callout>
 
 ---
 
-## 2. `TaserPluginOptions` (Vite, Nitro & Bundlers)
+## 2. `TrelonPluginOptions` (Vite, Nitro & Bundlers)
 
 ```ts title="vite.config.ts"
 import { defineConfig } from "vite";
-import { taser } from "@taserjs/plugin/vite";
+import { trelon } from "@trelon/plugin/vite";
 
 export default defineConfig({
-  plugins: [taser({ server: true })],
+  plugins: [trelon({ server: true })],
 });
 ```
 
@@ -57,7 +57,7 @@ export default defineConfig({
       default: "undefined",
     },
     config: {
-      description: "Path to taserjs.config.ts (or .js/.mjs/.cjs).",
+      description: "Path to trelon.config.ts (or .js/.mjs/.cjs).",
       type: "string",
       default: "undefined",
     },
@@ -68,7 +68,7 @@ export default defineConfig({
     },
     standalone: {
       description:
-        "With Nitro: whether Taser owns the app pipeline (true) or registers as a handler (false).",
+        "With Nitro: whether Trelon owns the app pipeline (true) or registers as a handler (false).",
       type: "boolean",
       default: "true",
     },
@@ -77,13 +77,13 @@ export default defineConfig({
 
 ---
 
-## 3. `NextTaserOptions` (`@taserjs/plugin/next`)
+## 3. `NextTrelonOptions` (`@trelon/plugin/next`)
 
 ```ts title="next.config.ts"
-import { createTaser } from "@taserjs/plugin/next";
+import { createTrelon } from "@trelon/plugin/next";
 
-const withTaser = createTaser({ config: "./taserjs.config.ts" });
-export default withTaser({});
+const withTrelon = createTrelon({ config: "./trelon.config.ts" });
+export default withTrelon({});
 ```
 
 Accepts `{ cwd?: string; config?: string }`.

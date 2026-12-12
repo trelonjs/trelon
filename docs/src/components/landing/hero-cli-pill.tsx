@@ -3,7 +3,7 @@
 import { Check, Copy, Terminal } from "lucide-react";
 import { useState } from "react";
 
-const SCAFFOLD_CMD = "npx create-taserjs@latest";
+const SCAFFOLD_CMD = "npx create-trelon@latest";
 
 export function HeroCliPill() {
   const [copied, setCopied] = useState(false);

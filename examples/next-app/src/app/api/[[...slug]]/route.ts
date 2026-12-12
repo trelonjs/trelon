@@ -1,4 +1,4 @@
-import { app } from "@/server/.taserjs/routes.gen";
+import { app } from "@/server/.trelon/routes.gen";
 
 const handle = (request: Request) => {
   return app.fetch(request);

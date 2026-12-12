@@ -1,10 +1,10 @@
-import { createTaser } from "@taserjs/plugin/next";
+import { createTrelon } from "@trelon/plugin/next";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   reactCompiler: true,
 };
 
-const withTaser = createTaser();
+const withTrelon = createTrelon();
 
-export default withTaser(nextConfig);
+export default withTrelon(nextConfig);

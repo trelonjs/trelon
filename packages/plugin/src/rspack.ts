@@ -1,5 +1,5 @@
-import { taserPlugin, type TaserPluginOptions } from "./plugin.js";
+import { trelonPlugin, type TrelonPluginOptions } from "./plugin.js";
 
-export const taser = taserPlugin.rspack;
-export default taser;
-export type { TaserPluginOptions };
+export const trelon = trelonPlugin.rspack;
+export default trelon;
+export type { TrelonPluginOptions };

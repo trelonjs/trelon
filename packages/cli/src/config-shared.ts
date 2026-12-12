@@ -4,26 +4,26 @@ import type { ScanResult } from "./scan-types.js";
 
 export interface PluginGenerateContext {
   readonly scanResult: ScanResult;
-  readonly config: ResolvedTaserConfig;
-  readonly paths: TaserPaths;
+  readonly config: ResolvedTrelonConfig;
+  readonly paths: TrelonPaths;
   readonly cwd: string;
 }
 
 export interface PluginGenerateResult {
   /** Extra import statements emitted into `routes.gen.ts`. */
   readonly imports?: readonly string[] | undefined;
-  /** Runtime plugin expressions passed into `createTaserApp(routeManifest, taser, { plugins })`. */
+  /** Runtime plugin expressions passed into `createTrelonApp(routeManifest, trelon, { plugins })`. */
   readonly runtimePlugins?: readonly string[] | undefined;
 }
 
-export interface TaserPlugin {
+export interface TrelonPlugin {
   readonly name: string;
   generate?(
     ctx: PluginGenerateContext,
   ): Promise<PluginGenerateResult | void> | PluginGenerateResult | void;
 }
 
-export interface TaserConfig {
+export interface TrelonConfig {
   server?: boolean | undefined;
   serverDir?: string | undefined;
   routesDir?: string | undefined;
@@ -31,23 +31,23 @@ export interface TaserConfig {
   app?: string | undefined;
   /** Import suffix in generated code: `true` -> `.js`, `false` -> none, string -> custom. */
   extension?: boolean | string | undefined;
-  plugins?: readonly TaserPlugin[] | undefined;
+  plugins?: readonly TrelonPlugin[] | undefined;
 }
 
-export type TaserConfigExport = TaserConfig | (() => TaserConfig | Promise<TaserConfig>);
+export type TrelonConfigExport = TrelonConfig | (() => TrelonConfig | Promise<TrelonConfig>);
 
-export interface ResolvedTaserConfig {
+export interface ResolvedTrelonConfig {
   server?: boolean | undefined;
   serverDir: string;
   routesDir: string;
   outputDir: string;
   app: string;
   importExt: string;
-  plugins: readonly TaserPlugin[];
+  plugins: readonly TrelonPlugin[];
   configFile?: string | undefined;
 }
 
-export interface TaserPaths {
+export interface TrelonPaths {
   serverDir: string;
   routesDir: string;
   outputDir: string;
@@ -55,7 +55,7 @@ export interface TaserPaths {
   manifestFile: string;
 }
 
-export function defineConfig<T extends TaserConfigExport>(config: T): T {
+export function defineConfig<T extends TrelonConfigExport>(config: T): T {
   return config;
 }
 
@@ -65,13 +65,13 @@ function toImportExt(extension: boolean | string = true): string {
   return bare && `.${bare}`;
 }
 
-export function resolveConfig(raw: TaserConfig = {}, configFile?: string): ResolvedTaserConfig {
+export function resolveConfig(raw: TrelonConfig = {}, configFile?: string): ResolvedTrelonConfig {
   return {
     server: raw.server,
     serverDir: raw.serverDir ?? "src",
     routesDir: raw.routesDir ?? "routes",
-    outputDir: raw.outputDir ?? ".taserjs",
-    app: raw.app ?? "taser.ts",
+    outputDir: raw.outputDir ?? ".trelon",
+    app: raw.app ?? "trelon.ts",
     importExt: toImportExt(raw.extension),
     plugins: raw.plugins ?? [],
     configFile,
@@ -79,7 +79,10 @@ export function resolveConfig(raw: TaserConfig = {}, configFile?: string): Resol
 }
 
 /** `routesDir`, `outputDir` and `app` are relative to `serverDir` (absolute paths are kept). */
-export function resolvePaths(config: ResolvedTaserConfig, cwd: string = process.cwd()): TaserPaths {
+export function resolvePaths(
+  config: ResolvedTrelonConfig,
+  cwd: string = process.cwd(),
+): TrelonPaths {
   const inServerDir = (sub: string) => resolve(cwd, config.serverDir, sub);
   const outputDir = inServerDir(config.outputDir);
   return {

@@ -10,12 +10,12 @@ import {
 } from "node:fs";
 import { join, resolve } from "node:path";
 
-import { runCreateCommand, scaffoldProject } from "create-taserjs";
+import { runCreateCommand, scaffoldProject } from "create-trelon";
 import { build } from "vite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { setupTaserNitro } from "../src/nitro-setup.js";
-import { taser } from "../src/vite.js";
+import { setupTrelonNitro } from "../src/nitro-setup.js";
+import { trelon } from "../src/vite.js";
 
 describe(
   "E2E Scaffolding Engine, Nitro Plugin, Build, and Request Serving",
@@ -39,13 +39,13 @@ describe(
     });
 
     function setupLocalWorkspaceLinks(projectDir: string): void {
-      const taserDir = join(projectDir, "node_modules", "@taserjs");
-      mkdirSync(taserDir, { recursive: true });
+      const trelonDir = join(projectDir, "node_modules", "@trelon");
+      mkdirSync(trelonDir, { recursive: true });
 
       const pkgs = ["cli", "plugin", "router", "runtime", "utils"];
       for (const pkg of pkgs) {
         const target = resolve(monorepoRoot, "packages", pkg);
-        const linkPath = join(taserDir, pkg);
+        const linkPath = join(trelonDir, pkg);
         if (!existsSync(linkPath)) {
           symlinkSync(target, linkPath, "dir");
         }
@@ -75,9 +75,9 @@ describe(
         join(projectDir, "vite.config.ts"),
         [
           'import { defineConfig } from "vite";',
-          'import { taser } from "@taserjs/plugin/vite";',
+          'import { trelon } from "@trelon/plugin/vite";',
           "",
-          "export default defineConfig({ plugins: [taser()] });",
+          "export default defineConfig({ plugins: [trelon()] });",
           "",
         ].join("\n"),
       );
@@ -97,34 +97,34 @@ describe(
       setupLocalWorkspaceLinks(projectDir);
 
       // 2. Verify all expected files were generated
-      expect(existsSync(join(projectDir, "taserjs.config.ts"))).toBe(true);
+      expect(existsSync(join(projectDir, "trelon.config.ts"))).toBe(true);
       expect(existsSync(join(projectDir, "vite.config.ts"))).toBe(true);
       expect(existsSync(join(projectDir, "src", "server.ts"))).toBe(false);
       expect(existsSync(join(projectDir, "src", "routes", "index.get.ts"))).toBe(true);
       expect(existsSync(join(projectDir, "src", "routes", "$.ts"))).toBe(true);
-      expect(existsSync(join(projectDir, "src", "taser.ts"))).toBe(true);
+      expect(existsSync(join(projectDir, "src", "trelon.ts"))).toBe(true);
       expect(existsSync(join(projectDir, "src", "context.ts"))).toBe(true);
       expect(existsSync(join(projectDir, ".gitignore"))).toBe(true);
 
       const viteConfig = readFileSync(join(projectDir, "vite.config.ts"), "utf-8");
-      expect(viteConfig).toContain("@taserjs/plugin/vite");
+      expect(viteConfig).toContain("@trelon/plugin/vite");
 
       // 3. Run Vite build on the scaffolded project (pure plugin-driven SSR build)
       await build({
         root: projectDir,
         configFile: false,
-        plugins: [taser({ cwd: projectDir })],
+        plugins: [trelon({ cwd: projectDir })],
         logLevel: "silent",
       });
 
-      // 4. Verify generated manifest, serve shim in .taserjs/, and compiled output in dist/
-      const manifestPath = join(projectDir, "src", ".taserjs", "routes.gen.ts");
+      // 4. Verify generated manifest, serve shim in .trelon/, and compiled output in dist/
+      const manifestPath = join(projectDir, "src", ".trelon", "routes.gen.ts");
       expect(existsSync(manifestPath)).toBe(true);
-      expect(existsSync(join(projectDir, "src", ".taserjs", "serve.ts"))).toBe(true);
+      expect(existsSync(join(projectDir, "src", ".trelon", "serve.ts"))).toBe(true);
       expect(existsSync(join(projectDir, "dist", "serve.mjs"))).toBe(true);
 
       // 5. Import compiled serve bundle or routes manifest and verify request dispatch
-      const routesModule = await import(join(projectDir, "src", ".taserjs", "routes.gen.ts"));
+      const routesModule = await import(join(projectDir, "src", ".trelon", "routes.gen.ts"));
       const app = routesModule.app ?? routesModule.default;
       expect(app).toBeDefined();
 
@@ -132,7 +132,7 @@ describe(
       expect(response.status).toBe(200);
 
       const body = await response.json();
-      expect(body).toEqual({ message: "Welcome to Taser.js!" });
+      expect(body).toEqual({ message: "Welcome to Trelon!" });
     });
 
     it("scaffolded project can run pnpm build and serve requests", async () => {
@@ -151,12 +151,12 @@ describe(
       const pkgJsonPath = join(projectDir, "package.json");
       const pkg = JSON.parse(readFileSync(pkgJsonPath, "utf-8"));
       pkg.dependencies = {
-        "@taserjs/router": "workspace:*",
-        "@taserjs/runtime": "workspace:*",
+        "@trelon/router": "workspace:*",
+        "@trelon/runtime": "workspace:*",
       };
       pkg.devDependencies = {
-        "@taserjs/cli": "workspace:*",
-        "@taserjs/plugin": "workspace:*",
+        "@trelon/cli": "workspace:*",
+        "@trelon/plugin": "workspace:*",
         typescript: "^5.9.3",
         vite: "^8.2.2",
       };
@@ -172,14 +172,14 @@ describe(
       const serveContent = readFileSync(join(projectDir, "dist", "serve.mjs"), "utf-8");
       expect(serveContent).not.toMatch(/from\s+["']hono["']/);
 
-      const routesModule = await import(join(projectDir, "src", ".taserjs", "routes.gen.ts"));
+      const routesModule = await import(join(projectDir, "src", ".trelon", "routes.gen.ts"));
       const app = routesModule.app ?? routesModule.default;
       expect(app).toBeDefined();
 
       const response = await app.request("http://localhost/");
       expect(response.status).toBe(200);
       const body = await response.json();
-      expect(body).toEqual({ message: "Welcome to Taser.js!" });
+      expect(body).toEqual({ message: "Welcome to Trelon!" });
     });
 
     it("scaffolded project can run pnpm install and pnpm build cleanly", async () => {
@@ -189,10 +189,10 @@ describe(
         targetDir: projectDir,
         projectName: "pnpm-install-app",
         packageVersions: {
-          "@taserjs/cli": `link:${resolve(monorepoRoot, "packages/cli")}`,
-          "@taserjs/plugin": `link:${resolve(monorepoRoot, "packages/plugin")}`,
-          "@taserjs/router": `link:${resolve(monorepoRoot, "packages/router")}`,
-          "@taserjs/runtime": `link:${resolve(monorepoRoot, "packages/runtime")}`,
+          "@trelon/cli": `link:${resolve(monorepoRoot, "packages/cli")}`,
+          "@trelon/plugin": `link:${resolve(monorepoRoot, "packages/plugin")}`,
+          "@trelon/router": `link:${resolve(monorepoRoot, "packages/router")}`,
+          "@trelon/runtime": `link:${resolve(monorepoRoot, "packages/runtime")}`,
         },
         skipInstall: true,
       });
@@ -203,12 +203,12 @@ describe(
       const pkgJsonPath = join(projectDir, "package.json");
       const pkg = JSON.parse(readFileSync(pkgJsonPath, "utf-8"));
       pkg.dependencies = {
-        "@taserjs/router": `link:${resolve(monorepoRoot, "packages/router")}`,
-        "@taserjs/runtime": `link:${resolve(monorepoRoot, "packages/runtime")}`,
+        "@trelon/router": `link:${resolve(monorepoRoot, "packages/router")}`,
+        "@trelon/runtime": `link:${resolve(monorepoRoot, "packages/runtime")}`,
       };
       pkg.devDependencies = {
-        "@taserjs/cli": `link:${resolve(monorepoRoot, "packages/cli")}`,
-        "@taserjs/plugin": `link:${resolve(monorepoRoot, "packages/plugin")}`,
+        "@trelon/cli": `link:${resolve(monorepoRoot, "packages/cli")}`,
+        "@trelon/plugin": `link:${resolve(monorepoRoot, "packages/plugin")}`,
         typescript: "^5.9.3",
         vite: "^8.2.2",
       };
@@ -226,17 +226,17 @@ describe(
         stdio: "pipe",
       });
 
-      expect(existsSync(join(projectDir, "src", ".taserjs", "serve.ts"))).toBe(true);
+      expect(existsSync(join(projectDir, "src", ".trelon", "serve.ts"))).toBe(true);
       expect(existsSync(join(projectDir, "dist", "serve.mjs"))).toBe(true);
 
-      const routesModule = await import(join(projectDir, "src", ".taserjs", "routes.gen.ts"));
+      const routesModule = await import(join(projectDir, "src", ".trelon", "routes.gen.ts"));
       const app = routesModule.app ?? routesModule.default;
       expect(app).toBeDefined();
 
       const response = await app.request("http://localhost/");
       expect(response.status).toBe(200);
       const body = await response.json();
-      expect(body).toEqual({ message: "Welcome to Taser.js!" });
+      expect(body).toEqual({ message: "Welcome to Trelon!" });
     });
 
     it("tests Nitro module hooks in both standalone and middleware modes", async () => {
@@ -262,16 +262,16 @@ describe(
         },
       };
 
-      await setupTaserNitro(standaloneNitro, { standalone: true, cwd: projectDir });
+      await setupTrelonNitro(standaloneNitro, { standalone: true, cwd: projectDir });
 
       expect(typeof standaloneNitro.options.virtual["#nitro/virtual/app"]).toBe("function");
       expect(typeof standaloneNitro.options.virtual["#nitro/virtual/routing"]).toBe("function");
-      expect(standaloneNitro.options.routes["/**"]).toBe("#taserjs/virtual/nitro-handler");
+      expect(standaloneNitro.options.routes["/**"]).toBe("#trelon/virtual/nitro-handler");
 
       const standaloneAppCode = standaloneNitro.options.virtual["#nitro/virtual/app"]();
       expect(standaloneAppCode).toContain("createNitroApp");
       expect(standaloneAppCode).toContain("FastResponse");
-      expect(standaloneAppCode).toContain("@taserjs/runtime/serve");
+      expect(standaloneAppCode).toContain("@trelon/runtime/serve");
 
       const routingCode = standaloneNitro.options.virtual["#nitro/virtual/routing"]();
       expect(routingCode).toContain("findRoute");
@@ -289,13 +289,12 @@ describe(
         },
       };
 
-      await setupTaserNitro(middlewareNitro, { standalone: false, cwd: projectDir });
+      await setupTrelonNitro(middlewareNitro, { standalone: false, cwd: projectDir });
 
       expect(middlewareNitro.options.handlers.length).toBeGreaterThan(0);
       expect(middlewareNitro.options.handlers[0].route).toBe("/**");
-      const virtualHandlerCode =
-        middlewareNitro.options.virtual["#taserjs/virtual/nitro-handler"]();
-      expect(virtualHandlerCode).toContain("taserApp.fetch(event.req)");
+      const virtualHandlerCode = middlewareNitro.options.virtual["#trelon/virtual/nitro-handler"]();
+      expect(virtualHandlerCode).toContain("trelonApp.fetch(event.req)");
       expect(virtualHandlerCode).not.toContain("defineEventHandler");
       expect(virtualHandlerCode).not.toContain("toWebRequest");
       expect(virtualHandlerCode).not.toContain('from "h3"');
@@ -313,7 +312,7 @@ describe(
         },
       };
 
-      await setupTaserNitro(defaultNitro, { cwd: projectDir });
+      await setupTrelonNitro(defaultNitro, { cwd: projectDir });
       expect(typeof defaultNitro.options.virtual["#nitro/virtual/app"]).toBe("function");
       expect(typeof defaultNitro.options.virtual["#nitro/virtual/routing"]).toBe("function");
     });

@@ -1,12 +1,12 @@
 ---
 title: Application
-description: "Define your Taser.js application with defineTaser() (also exported as t.app), mount a basePath, and attach boot and per-request context with createContext()."
+description: "Define your Trelon application with defineTrelon() (also exported as t.app), mount a basePath, and attach boot and per-request context with createContext()."
 icon: Box
 ---
 
 import { Callout } from "fumadocs-ui/components/callout";
 
-Every Taser.js project has exactly one application definition. It is the file your bundler and CLI look for — `src/taser.ts` by default — and it default-exports `defineTaser()`.
+Every Trelon project has exactly one application definition. It is the file your bundler and CLI look for — `src/trelon.ts` by default — and it default-exports `defineTrelon()`.
 
 This page covers what goes in that file. For how the definition is compiled into a runnable app, see [Architecture](/docs/how-it-works/architecture).
 
@@ -14,18 +14,18 @@ This page covers what goes in that file. For how the definition is compiled into
 
 ## 1. Create the Definition
 
-```ts title="src/taser.ts"
-import { defineTaser } from "@taserjs/router";
+```ts title="src/trelon.ts"
+import { defineTrelon } from "@trelon/router";
 
 import { context } from "./context.js";
 
-export default defineTaser().context(context);
+export default defineTrelon().context(context);
 ```
 
-`defineTaser()` returns an uninstantiated `TaserDefinition`: it describes configuration and imports no routes. Your route files are discovered separately and composed in at build time.
+`defineTrelon()` returns an uninstantiated `TrelonDefinition`: it describes configuration and imports no routes. Your route files are discovered separately and composed in at build time.
 
 <Callout type="info" title="`t.app` is an alias">
-  `t.app` and `defineTaser` are the same function. Both are exported from `@taserjs/router`, so
+  `t.app` and `defineTrelon` are the same function. Both are exported from `@trelon/router`, so
   `export default t.app().context(context)` is equivalent.
 </Callout>
 
@@ -35,8 +35,8 @@ export default defineTaser().context(context);
 
 When the API is mounted under a prefix (the common case for fullstack frameworks), declare it here — **not** on the plugin options:
 
-```ts title="src/taser.ts"
-export default defineTaser().basePath("/api").context(context);
+```ts title="src/trelon.ts"
+export default defineTrelon().basePath("/api").context(context);
 ```
 
 With `basePath("/api")`, a `src/routes/users.get.ts` route serves `GET /api/users`. Every layout guard, validation error, and 404 applies under that prefix.
@@ -53,7 +53,7 @@ Context is split into two layers that both merge onto `ctx` in every layout, mid
 | `request` | Once per incoming request                  | Request IDs, timestamps, tenancy resolved from headers |
 
 ```ts title="src/context.ts"
-import { createContext } from "@taserjs/router";
+import { createContext } from "@trelon/router";
 import { dbPool } from "./db.js";
 import { logger } from "./logger.js";
 
@@ -91,18 +91,18 @@ At runtime the underlying Hono `Context` is attached as `ctx.context`. It is del
 
 ## 4. Redirect Everything Else
 
-`onError` and `notFound` are also `defineTaser()` options, but they are covered with the rest of failure handling — see [Error Handling](/docs/guides/responses/error-handling).
+`onError` and `notFound` are also `defineTrelon()` options, but they are covered with the rest of failure handling — see [Error Handling](/docs/guides/responses/error-handling).
 
 ---
 
 ## Complete Example
 
-```ts title="src/taser.ts"
-import { defineTaser } from "@taserjs/router";
+```ts title="src/trelon.ts"
+import { defineTrelon } from "@trelon/router";
 
 import { context } from "./context.js";
 
-export default defineTaser()
+export default defineTrelon()
   .basePath("/api")
   .context(context)
   .onError((error) => {

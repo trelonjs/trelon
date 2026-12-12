@@ -4,7 +4,7 @@
  * Why not vitest bench: it runs variants one after another, so GC state and JIT warmth leak from
  * one variant into the next, and it constructs requests inside the timed loop. This harness
  *   - imports `dist` (the shipped code),
- *   - alternates the Taser/Hono order every round,
+ *   - alternates the Trelon/Hono order every round,
  *   - reports the median of paired per-round ratios,
  *   - verifies both variants return the expected status before timing.
  *
@@ -17,7 +17,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 
-import { loadBuiltCreateTaserApp } from "./load-runtime.ts";
+import { loadBuiltCreateTrelonApp } from "./load-runtime.ts";
 import { createBenchCases, type BenchCase } from "./scenarios.ts";
 
 const DEFAULT_ROUNDS = 7;
@@ -27,7 +27,7 @@ const CLOCK_CHECK_INTERVAL = 16;
 const MICROS_PER_SECOND = 1_000_000;
 const NOISY_SPREAD_THRESHOLD = 0.1;
 /**
- * The guard compares the Taser/Hono ratio, not absolute time, so it tolerates a faster or slower
+ * The guard compares the Trelon/Hono ratio, not absolute time, so it tolerates a faster or slower
  * machine. Back-to-back runs on a busy developer laptop moved individual ratios by up to ~20%, so
  * 25% is the tightest value that does not flake. Tighten it on a quiet dedicated runner.
  */
@@ -37,7 +37,7 @@ const BASELINE_URL = new URL("./baseline.json", import.meta.url);
 
 interface CaseResult {
   id: string;
-  taserMicros: number;
+  trelonMicros: number;
   honoMicros: number;
   ratio: number;
   ratioSpread: number;
@@ -45,9 +45,9 @@ interface CaseResult {
 
 interface BaselineCase {
   ratio: number;
-  taserMicros: number;
+  trelonMicros: number;
   honoMicros: number;
-  taserRequestsPerSecond: number;
+  trelonRequestsPerSecond: number;
   honoRequestsPerSecond: number;
 }
 
@@ -93,7 +93,7 @@ function collectGarbage(): void {
   (globalThis as { gc?: () => void }).gc?.();
 }
 
-async function measureMicrosPerOp(run: BenchCase["taser"], durationMs: number): Promise<number> {
+async function measureMicrosPerOp(run: BenchCase["trelon"], durationMs: number): Promise<number> {
   collectGarbage();
   const startedAt = performance.now();
   const deadline = startedAt + durationMs;
@@ -110,7 +110,7 @@ async function measureMicrosPerOp(run: BenchCase["taser"], durationMs: number): 
 }
 
 async function assertExpectedStatus(benchCase: BenchCase): Promise<void> {
-  for (const variant of ["taser", "hono"] as const) {
+  for (const variant of ["trelon", "hono"] as const) {
     const response = await benchCase[variant]();
     if (response.status !== benchCase.expectedStatus) {
       throw new Error(
@@ -122,26 +122,26 @@ async function assertExpectedStatus(benchCase: BenchCase): Promise<void> {
 
 async function measureCase(benchCase: BenchCase, roundCount: number): Promise<CaseResult> {
   await assertExpectedStatus(benchCase);
-  await measureMicrosPerOp(benchCase.taser, WARMUP_MS);
+  await measureMicrosPerOp(benchCase.trelon, WARMUP_MS);
   await measureMicrosPerOp(benchCase.hono, WARMUP_MS);
 
-  const taserSamples: number[] = [];
+  const trelonSamples: number[] = [];
   const honoSamples: number[] = [];
   for (let round = 0; round < roundCount; round++) {
-    const taserFirst = round % 2 === 0;
-    const first = taserFirst ? benchCase.taser : benchCase.hono;
-    const second = taserFirst ? benchCase.hono : benchCase.taser;
+    const trelonFirst = round % 2 === 0;
+    const first = trelonFirst ? benchCase.trelon : benchCase.hono;
+    const second = trelonFirst ? benchCase.hono : benchCase.trelon;
     const firstMicros = await measureMicrosPerOp(first, ROUND_MS);
     const secondMicros = await measureMicrosPerOp(second, ROUND_MS);
-    taserSamples.push(taserFirst ? firstMicros : secondMicros);
-    honoSamples.push(taserFirst ? secondMicros : firstMicros);
+    trelonSamples.push(trelonFirst ? firstMicros : secondMicros);
+    honoSamples.push(trelonFirst ? secondMicros : firstMicros);
   }
 
-  const ratios = taserSamples.map((micros, index) => micros / honoSamples[index]!);
+  const ratios = trelonSamples.map((micros, index) => micros / honoSamples[index]!);
   const ratio = median(ratios);
   return {
     id: caseId(benchCase),
-    taserMicros: median(taserSamples),
+    trelonMicros: median(trelonSamples),
     honoMicros: median(honoSamples),
     ratio,
     ratioSpread: median(ratios.map((value) => Math.abs(value - ratio))) / ratio,
@@ -156,7 +156,7 @@ function formatResult(result: CaseResult): string {
   const noisy = result.ratioSpread > NOISY_SPREAD_THRESHOLD ? "  noisy" : "";
   return [
     result.id.padEnd(95),
-    `taser ${result.taserMicros.toFixed(2).padStart(7)} us ${formatRps(result.taserMicros)}`,
+    `trelon ${result.trelonMicros.toFixed(2).padStart(7)} us ${formatRps(result.trelonMicros)}`,
     `hono ${result.honoMicros.toFixed(2).padStart(7)} us ${formatRps(result.honoMicros)}`,
     `ratio ${result.ratio.toFixed(2)}x`,
     `+-${(result.ratioSpread * 100).toFixed(0)}%${noisy}`,
@@ -178,13 +178,13 @@ function toBaseline(results: CaseResult[]): Baseline {
     nodeVersion: process.version,
     rounds,
     cases: Object.fromEntries(
-      results.map(({ id, ratio, taserMicros, honoMicros }) => [
+      results.map(({ id, ratio, trelonMicros, honoMicros }) => [
         id,
         {
           ratio: Number(ratio.toFixed(3)),
-          taserMicros: Number(taserMicros.toFixed(2)),
+          trelonMicros: Number(trelonMicros.toFixed(2)),
           honoMicros: Number(honoMicros.toFixed(2)),
-          taserRequestsPerSecond: Math.round(requestsPerSecond(taserMicros)),
+          trelonRequestsPerSecond: Math.round(requestsPerSecond(trelonMicros)),
           honoRequestsPerSecond: Math.round(requestsPerSecond(honoMicros)),
         } satisfies BaselineCase,
       ]),
@@ -224,7 +224,7 @@ async function findRegressions(
 }
 
 async function main(): Promise<void> {
-  const allCases = createBenchCases(await loadBuiltCreateTaserApp());
+  const allCases = createBenchCases(await loadBuiltCreateTrelonApp());
   const filter = options.filter?.toLowerCase();
   const cases = filter
     ? allCases.filter((benchCase) => caseId(benchCase).toLowerCase().includes(filter))

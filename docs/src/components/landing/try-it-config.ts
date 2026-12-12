@@ -127,10 +127,10 @@ export const LOGGERS: Option<Logger>[] = [
 ];
 
 export const PACKAGE_MANAGERS: { id: PackageManager; prefix: string }[] = [
-  { id: "pnpm", prefix: "pnpm create taserjs@latest" },
-  { id: "npm", prefix: "npm create taserjs@latest" },
-  { id: "bun", prefix: "bun create taserjs@latest" },
-  { id: "yarn", prefix: "yarn create taserjs" },
+  { id: "pnpm", prefix: "pnpm create trelon@latest" },
+  { id: "npm", prefix: "npm create trelon@latest" },
+  { id: "bun", prefix: "bun create trelon@latest" },
+  { id: "yarn", prefix: "yarn create trelon" },
 ];
 
 const PROJECT_NAME = "my-app";

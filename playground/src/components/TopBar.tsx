@@ -21,7 +21,7 @@ import { shortenUrl } from "../shorten";
 import type { TemplateSummary } from "../templates";
 import type { Theme } from "../theme";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { TaserLogo } from "./TaserLogo";
+import { TrelonLogo } from "./TrelonLogo";
 
 interface TopBarProps {
   inlayHints: boolean;
@@ -194,12 +194,12 @@ export function TopBar({
       {/* Left: Brand & Status */}
       <div className="flex min-w-0 items-center gap-3">
         <a
-          href="https://taserjs.dev"
+          href="https://trelon.dev"
           target="_blank"
           rel="noreferrer"
           className="flex items-center gap-2 transition-opacity hover:opacity-90"
         >
-          <TaserLogo className="h-5 w-auto shrink-0" />
+          <TrelonLogo className="h-5 w-auto shrink-0" />
         </a>
         <span className="rounded-full border border-orange-500/30 bg-pg-accent-soft px-2 py-0.5 font-mono text-[10px] font-semibold tracking-wide text-pg-primary uppercase">
           Playground
@@ -284,9 +284,9 @@ export function TopBar({
           </button>
         </ActionTooltip>
 
-        <ActionTooltip label="Taser.js Documentation">
+        <ActionTooltip label="Trelon Documentation">
           <a
-            href="https://taserjs.dev/docs"
+            href="https://trelon.dev/docs"
             target="_blank"
             rel="noreferrer"
             aria-label="Documentation"
@@ -298,7 +298,7 @@ export function TopBar({
 
         <ActionTooltip label="GitHub Repository">
           <a
-            href="https://github.com/taserjs/taserjs"
+            href="https://github.com/trelonjs/trelon"
             target="_blank"
             rel="noreferrer"
             aria-label="GitHub"
@@ -321,7 +321,7 @@ export function TopBar({
         open={confirmReset}
         onOpenChange={setConfirmReset}
         title="Reset playground project?"
-        description="This will restore the default starter routes, layout, and taser.ts configuration. Your current edits will be replaced."
+        description="This will restore the default starter routes, layout, and trelon.ts configuration. Your current edits will be replaced."
         confirmLabel="Reset project"
         destructive
         onConfirm={onReset}

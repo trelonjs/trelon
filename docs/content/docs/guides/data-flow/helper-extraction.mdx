@@ -16,8 +16,8 @@ As endpoints grow, keep route files readable by extracting business logic into h
 Assign the builder chain (`.params()`, `.query()`, `.body()`, `.use()`) to a constant first, extract `Parameters<typeof VERB.handler>[0]`, then pass helpers into `.handler()`:
 
 ```ts title="src/routes/users/$id.get.ts"
-import { t } from "@taserjs/router";
-import { notFound, ok } from "@taserjs/router/reply";
+import { t } from "@trelon/router";
+import { notFound, ok } from "@trelon/router/reply";
 import { z } from "zod";
 
 const GET = t

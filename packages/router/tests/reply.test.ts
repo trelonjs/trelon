@@ -21,8 +21,8 @@ import {
   unprocessable,
 } from "../src/reply.js";
 
-describe("@taserjs/router/reply re-exports", () => {
-  it("re-exports all reply helpers from @taserjs/utils", () => {
+describe("@trelon/router/reply re-exports", () => {
+  it("re-exports all reply helpers from @trelon/utils", () => {
     expect(typeof json).toBe("function");
     expect(typeof ok).toBe("function");
     expect(typeof created).toBe("function");
@@ -43,7 +43,7 @@ describe("@taserjs/router/reply re-exports", () => {
     expect(typeof internalServerError).toBe("function");
   });
 
-  it("produces correct responses via @taserjs/router/reply", async () => {
+  it("produces correct responses via @trelon/router/reply", async () => {
     const okEmpty = ok();
     expect(okEmpty.status).toBe(200);
     expect(okEmpty.body).toBeNull();

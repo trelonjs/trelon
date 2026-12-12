@@ -1,4 +1,4 @@
-import type { CreateTaserApp } from "./scenarios.ts";
+import type { CreateTrelonApp } from "./scenarios.ts";
 
 const BUILT_RUNTIME_URL = new URL("../dist/index.js", import.meta.url).href;
 
@@ -8,13 +8,13 @@ const BUILT_RUNTIME_URL = new URL("../dist/index.js", import.meta.url).href;
  * misleading. The URL is held in a variable so TypeScript does not require `dist` to exist at
  * typecheck time.
  */
-export async function loadBuiltCreateTaserApp(): Promise<CreateTaserApp> {
+export async function loadBuiltCreateTrelonApp(): Promise<CreateTrelonApp> {
   try {
-    const runtime = (await import(BUILT_RUNTIME_URL)) as { createTaserApp: CreateTaserApp };
-    return runtime.createTaserApp;
+    const runtime = (await import(BUILT_RUNTIME_URL)) as { createTrelonApp: CreateTrelonApp };
+    return runtime.createTrelonApp;
   } catch (error) {
     throw new Error(
-      "Could not load packages/runtime/dist. Run `pnpm --filter @taserjs/runtime... build` first.",
+      "Could not load packages/runtime/dist. Run `pnpm --filter @trelon/runtime... build` first.",
       { cause: error },
     );
   }

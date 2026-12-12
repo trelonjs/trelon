@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { createJiti } from "jiti";
 import { resolve } from "pathe";
 
-import type { ResolvedTaserConfig, TaserConfig } from "./config-shared.js";
+import type { ResolvedTrelonConfig, TrelonConfig } from "./config-shared.js";
 import { resolveConfig } from "./config-shared.js";
 
 export {
@@ -12,24 +12,24 @@ export {
   resolvePaths,
   type PluginGenerateContext,
   type PluginGenerateResult,
-  type ResolvedTaserConfig,
-  type TaserConfig,
-  type TaserConfigExport,
-  type TaserPaths,
-  type TaserPlugin,
+  type ResolvedTrelonConfig,
+  type TrelonConfig,
+  type TrelonConfigExport,
+  type TrelonPaths,
+  type TrelonPlugin,
 } from "./config-shared.js";
 
 const CONFIG_FILE_NAMES = [
-  "taserjs.config.ts",
-  "taserjs.config.js",
-  "taserjs.config.mjs",
-  "taserjs.config.cjs",
+  "trelon.config.ts",
+  "trelon.config.js",
+  "trelon.config.mjs",
+  "trelon.config.cjs",
 ];
 
 export async function loadConfig(
   cwd: string = process.cwd(),
   customConfigPath?: string,
-): Promise<ResolvedTaserConfig> {
+): Promise<ResolvedTrelonConfig> {
   const configFile = customConfigPath
     ? resolve(cwd, customConfigPath)
     : CONFIG_FILE_NAMES.map((name) => resolve(cwd, name)).find(existsSync);
@@ -44,7 +44,7 @@ export async function loadConfig(
     let loaded = await jiti.import<unknown>(configFile, { default: true });
     if (typeof loaded === "function") loaded = await loaded();
     return resolveConfig(
-      loaded && typeof loaded === "object" ? (loaded as TaserConfig) : {},
+      loaded && typeof loaded === "object" ? (loaded as TrelonConfig) : {},
       configFile,
     );
   } catch (err) {
