@@ -386,7 +386,7 @@ inferred content:
    is emitted when nothing else is known.
 
 The automatic 422 references `#/components/schemas/ValidationError`, matching
-`@trelon/runtime`'s validation error envelope. If a user-defined schema already occupies that
+`@trelon/router/server`'s validation error envelope. If a user-defined schema already occupies that
 name, the envelope is registered under the first free `TrelonValidationError`, `TrelonValidationError2`,
 … name instead, so the user schema is never overwritten. When TypeScript also infers a 422 payload
 from the handler or middleware returns, both reachable shapes are advertised as an `anyOf`. The

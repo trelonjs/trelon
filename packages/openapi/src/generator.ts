@@ -2,7 +2,8 @@ import { STATUS_CODES } from "node:http";
 
 import { toOpenAPISchema } from "@standard-community/standard-openapi";
 import type { StandardSchemaV1 } from "@standard-schema/spec";
-import type { RouteManifest, RouteManifestEntry, TrelonDefinition } from "@trelon/runtime";
+import type { TrelonDefinition } from "@trelon/router";
+import type { RouteManifest, RouteManifestEntry } from "@trelon/router/server";
 import { DEFAULT_HTTP_METHODS, joinRoutePath, normalizeBasePath } from "@trelon/utils";
 import type { OpenAPIV3_1 } from "openapi-types";
 import type ts from "typescript";

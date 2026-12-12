@@ -7,4 +7,4 @@ export {
   type SSEController,
   type SSEInit,
   type SSEMessage,
-} from "@trelon/utils";
+} from "./shared/stream.js";

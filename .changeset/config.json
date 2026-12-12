@@ -4,11 +4,9 @@
   "commit": false,
   "fixed": [
     [
-      "@trelon/runtime",
       "@trelon/router",
       "@trelon/cli",
       "@trelon/plugin",
-      "@trelon/utils",
       "@trelon/client",
       "@trelon/tanstack-query",
       "@trelon/openapi",
@@ -20,6 +18,7 @@
   "baseBranch": "main",
   "updateInternalDependencies": "patch",
   "ignore": [
+    "@trelon/utils",
     "trelon",
     "docs",
     "playground",

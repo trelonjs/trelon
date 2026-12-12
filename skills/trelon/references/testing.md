@@ -131,7 +131,7 @@ are the production ones.
 
 ```ts title="tests/orders.test.ts"
 import { createContext, defineTrelon } from "@trelon/router";
-import { createTrelonApp } from "@trelon/runtime";
+import { createTrelonApp } from "@trelon/router/server";
 import { expect, it, vi } from "vitest";
 
 import { routeManifest } from "../src/.trelon/routes.gen.js";

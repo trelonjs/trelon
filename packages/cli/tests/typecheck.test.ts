@@ -45,7 +45,6 @@ describe.concurrent(
   { timeout: TSC_TEST_TIMEOUT_MS },
   () => {
     const routerDir = resolve(__dirname, "../../router/src");
-    const runtimeDir = resolve(__dirname, "../../runtime/src");
     const utilsDir = resolve(__dirname, "../../utils/src");
 
     function setupTsConfig(dir: string): void {
@@ -66,10 +65,9 @@ describe.concurrent(
               "@trelon/router": [routerDir + "/index.ts"],
               "@trelon/router/middleware/*": [routerDir + "/middleware/*.ts"],
               "@trelon/router/*": [routerDir + "/*.ts"],
-              "@trelon/runtime": [runtimeDir + "/index.ts"],
-              "@trelon/runtime/serve": [runtimeDir + "/serve.ts"],
-              "@trelon/runtime/serve/node": [runtimeDir + "/serve-node.ts"],
-              "@trelon/runtime/*": [runtimeDir + "/*.ts"],
+              "@trelon/router/server": [routerDir + "/server/index.ts"],
+              "@trelon/router/server/serve": [routerDir + "/server/serve.ts"],
+              "@trelon/router/server/serve/node": [routerDir + "/server/serve-node.ts"],
               "@trelon/utils": [utilsDir + "/index.ts"],
               "@trelon/utils/*": [utilsDir + "/*.ts"],
             },

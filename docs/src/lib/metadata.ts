@@ -149,8 +149,6 @@ export const docsOpenGraphDescriptions: Record<string, string> = {
   "reference/openapi": "OpenAPI 3.1 generation and Scalar API reference for @trelon/openapi.",
   "reference/config":
     "Reference for trelon generate, trelon.config.ts, and CI typecheck workflows.",
-  "reference/utils":
-    "Shared primitives behind @trelon/router: the standard error classes, reply helpers, stream helpers, and schema execution.",
   "reference/troubleshooting":
     "Map common Trelon compiler errors, runtime failures, and 4xx/5xx responses to their cause and fix.",
 };
@@ -193,7 +191,6 @@ export const docsImageAlts: Record<string, string> = {
   "reference/plugin": "Trelon Docs: @trelon/plugin and Bundlers Reference",
   "reference/openapi": "Trelon Docs: @trelon/openapi OpenAPI 3.1 and Scalar Reference",
   "reference/config": "Trelon Docs: Config and trelon generate Reference",
-  "reference/utils": "Trelon Docs: @trelon/utils Error Classes and Primitives",
   "reference/troubleshooting": "Trelon Docs: Troubleshooting Errors and Responses",
 };
 

@@ -12,7 +12,7 @@ export const NO_CONTENT_STATUSES = new Set(["204", "304"]);
 
 export const VALIDATION_ERROR_SCHEMA_NAME = "ValidationError" as const;
 
-/** Schema matching `@trelon/runtime`'s 422 envelope: `{ errors: StandardSchemaV1.Issue[] }`. */
+/** Schema matching `@trelon/router/server`'s 422 envelope: `{ errors: StandardSchemaV1.Issue[] }`. */
 export const VALIDATION_ERROR_SCHEMA: OpenAPIV3_1.SchemaObject = {
   type: "object",
   properties: {

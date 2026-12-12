@@ -93,7 +93,7 @@ The compiler, not the definition. It takes a generated route manifest and an opt
 substituted definition in tests.
 
 ```ts
-import { createTrelonApp } from "@trelon/runtime";
+import { createTrelonApp } from "@trelon/router/server";
 
 function createTrelonApp(manifest: RouteManifest, trelon?: TrelonDefinition): TrelonApp;
 // TrelonApp is a Hono instance
@@ -106,7 +106,7 @@ function createTrelonApp(manifest: RouteManifest, trelon?: TrelonDefinition): Tr
 
 ```ts title="tests/orders.test.ts"
 import { createContext, defineTrelon } from "@trelon/router";
-import { createTrelonApp } from "@trelon/runtime";
+import { createTrelonApp } from "@trelon/router/server";
 
 import { routeManifest } from "../src/.trelon/routes.gen.js";
 
@@ -116,10 +116,11 @@ const app = createTrelonApp(
 );
 ```
 
-> **`createTrelonApp` lives in `@trelon/runtime`, not `@trelon/router`**
+> **`createTrelonApp` lives in `@trelon/router/server`**
 >
-> It has nothing to do with `defineTrelon()`. The two are a pair: `defineTrelon` declares, and
-> `createTrelonApp` compiles. See [Architecture](/docs/how-it-works/architecture) for the split.
+> Import it from the `/server` subpath: route files import builders and reply helpers from the
+> `@trelon/router` root, while the generated entry imports the server bundle. The two are a pair:
+> `defineTrelon` declares, and `createTrelonApp` compiles. See [Architecture](/docs/how-it-works/architecture) for the split.
 
 ---
 

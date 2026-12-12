@@ -1,7 +1,7 @@
 {
   "name": "@trelon/router",
   "version": "0.3.5",
-  "description": "Type-safe route builder and middleware composition for Trelon",
+  "description": "Type-safe route builder, middleware composition, and Hono server runtime for Trelon",
   "keywords": [
     "express",
     "fastify",
@@ -60,6 +60,36 @@
         "default": "./dist/middleware/*.cjs"
       }
     },
+    "./server": {
+      "import": {
+        "types": "./dist/server/index.d.ts",
+        "default": "./dist/server/index.js"
+      },
+      "require": {
+        "types": "./dist/server/index.d.cts",
+        "default": "./dist/server/index.cjs"
+      }
+    },
+    "./server/serve": {
+      "import": {
+        "types": "./dist/server/serve.d.ts",
+        "default": "./dist/server/serve.js"
+      },
+      "require": {
+        "types": "./dist/server/serve.d.cts",
+        "default": "./dist/server/serve.cjs"
+      }
+    },
+    "./server/serve/node": {
+      "import": {
+        "types": "./dist/server/serve-node.d.ts",
+        "default": "./dist/server/serve-node.js"
+      },
+      "require": {
+        "types": "./dist/server/serve-node.d.cts",
+        "default": "./dist/server/serve-node.cjs"
+      }
+    },
     "./reply": {
       "import": {
         "types": "./dist/reply.d.ts",
@@ -89,17 +119,24 @@
   "scripts": {
     "clean": "rimraf dist",
     "build": "tsdown",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "bench:build": "pnpm --filter @trelon/router... build",
+    "bench": "pnpm bench:build && vitest bench --run",
+    "bench:node": "pnpm bench:build && node --expose-gc bench/harness.ts",
+    "bench:check": "pnpm bench:build && node --expose-gc bench/harness.ts --check",
+    "bench:update": "pnpm bench:build && node --expose-gc bench/harness.ts --update-baseline --rounds 15",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p bench/tsconfig.json && tsc --noEmit -p tests/server/tsconfig.json && attw --pack . --profile node16",
     "test": "vitest run",
     "lint": "oxlint .",
     "prepublishOnly": "pnpm run build"
   },
   "dependencies": {
     "@standard-schema/spec": "catalog:",
-    "@trelon/utils": "workspace:*",
-    "hono": "catalog:"
+    "hono": "catalog:",
+    "srvx": "^1.0.8"
   },
   "devDependencies": {
+    "@arethetypeswrong/cli": "catalog:",
+    "@trelon/utils": "workspace:*",
     "publint": "catalog:",
     "rimraf": "^6.1.4",
     "tsdown": "catalog:",

@@ -1,0 +1,15 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "declaration": false,
+    "declarationMap": false,
+    "types": ["node", "vitest/globals"],
+    "paths": {
+      "@trelon/router": ["../src/index.ts"],
+      "@trelon/router/*": ["../src/*.ts"]
+    }
+  },
+  "include": ["."]
+}

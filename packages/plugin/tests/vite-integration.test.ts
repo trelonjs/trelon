@@ -235,7 +235,12 @@ export default t.get("/health").handler(() => Response.json({ status: "ok" }));
     root: tempDir,
     resolve: {
       alias: {
-        "@trelon/runtime": resolve(process.cwd(), "../runtime/src/index.ts"),
+        "@trelon/router/server/serve/node": resolve(
+          process.cwd(),
+          "../router/src/server/serve-node.ts",
+        ),
+        "@trelon/router/server/serve": resolve(process.cwd(), "../router/src/server/serve.ts"),
+        "@trelon/router/server": resolve(process.cwd(), "../router/src/server/index.ts"),
         "@trelon/router": resolve(process.cwd(), "../router/src/index.ts"),
       },
     },
@@ -634,7 +639,12 @@ export default function legacyHost(req, res) {
       logLevel: "silent",
       resolve: {
         alias: {
-          "@trelon/runtime": resolve(process.cwd(), "../runtime/src/index.ts"),
+          "@trelon/router/server/serve/node": resolve(
+            process.cwd(),
+            "../router/src/server/serve-node.ts",
+          ),
+          "@trelon/router/server/serve": resolve(process.cwd(), "../router/src/server/serve.ts"),
+          "@trelon/router/server": resolve(process.cwd(), "../router/src/server/index.ts"),
           "@trelon/router": resolve(process.cwd(), "../router/src/index.ts"),
         },
       },
@@ -693,7 +703,12 @@ export default {
       logLevel: "silent",
       resolve: {
         alias: {
-          "@trelon/runtime": resolve(process.cwd(), "../runtime/src/index.ts"),
+          "@trelon/router/server/serve/node": resolve(
+            process.cwd(),
+            "../router/src/server/serve-node.ts",
+          ),
+          "@trelon/router/server/serve": resolve(process.cwd(), "../router/src/server/serve.ts"),
+          "@trelon/router/server": resolve(process.cwd(), "../router/src/server/index.ts"),
           "@trelon/router": resolve(process.cwd(), "../router/src/index.ts"),
         },
       },

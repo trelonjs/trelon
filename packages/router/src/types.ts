@@ -1,6 +1,9 @@
 import type { StandardSchemaV1 } from "@standard-schema/spec";
-import type { BodyMode, ResponseFormat, TypedResponse, ValidationFacet } from "@trelon/utils";
 import type { RequestHeader } from "hono/utils/headers";
+
+import type { BodyMode } from "./shared/media.js";
+import type { ResponseFormat, TypedResponse } from "./shared/reply.js";
+import type { ValidationFacet } from "./shared/schema.js";
 
 export type { BodyMode, ValidationFacet, RequestHeader };
 export type { StandardSchemaV1 };

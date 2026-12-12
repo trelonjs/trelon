@@ -157,12 +157,12 @@ entry point comes from Nitro, so `start` becomes `node .output/server/index.mjs`
 ## 5. Manual Installation
 
 ```bash
-pnpm add @trelon/router @trelon/runtime zod
+pnpm add @trelon/router zod
 pnpm add -D @trelon/cli @trelon/plugin vite typescript
 ```
 
 Add `@trelon/client` when a frontend in the same repo calls the API, and `nitro` (dev) when you need a
-platform build. `hono` and `srvx` arrive as dependencies of `@trelon/runtime`; do not install them
+platform build. `hono` and `srvx` arrive as dependencies of `@trelon/router`; do not install them
 directly.
 
 Then create, in order: `trelon.config.ts`, `vite.config.ts`, `tsconfig.json` (with `.trelon` included),

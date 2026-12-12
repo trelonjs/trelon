@@ -15,7 +15,6 @@
   "dependencies": {
     "@trelon/client": "workspace:*",
     "@trelon/router": "workspace:*",
-    "@trelon/runtime": "workspace:*",
     "@vueuse/core": "^15.1.0",
     "vue": "^3.5.47",
     "vue-router": "^5.6.1"

@@ -42,7 +42,7 @@ describe(
       const trelonDir = join(projectDir, "node_modules", "@trelon");
       mkdirSync(trelonDir, { recursive: true });
 
-      const pkgs = ["cli", "plugin", "router", "runtime", "utils"];
+      const pkgs = ["cli", "plugin", "router", "utils"];
       for (const pkg of pkgs) {
         const target = resolve(monorepoRoot, "packages", pkg);
         const linkPath = join(trelonDir, pkg);
@@ -152,7 +152,6 @@ describe(
       const pkg = JSON.parse(readFileSync(pkgJsonPath, "utf-8"));
       pkg.dependencies = {
         "@trelon/router": "workspace:*",
-        "@trelon/runtime": "workspace:*",
       };
       pkg.devDependencies = {
         "@trelon/cli": "workspace:*",
@@ -192,7 +191,6 @@ describe(
           "@trelon/cli": `link:${resolve(monorepoRoot, "packages/cli")}`,
           "@trelon/plugin": `link:${resolve(monorepoRoot, "packages/plugin")}`,
           "@trelon/router": `link:${resolve(monorepoRoot, "packages/router")}`,
-          "@trelon/runtime": `link:${resolve(monorepoRoot, "packages/runtime")}`,
         },
         skipInstall: true,
       });
@@ -204,7 +202,6 @@ describe(
       const pkg = JSON.parse(readFileSync(pkgJsonPath, "utf-8"));
       pkg.dependencies = {
         "@trelon/router": `link:${resolve(monorepoRoot, "packages/router")}`,
-        "@trelon/runtime": `link:${resolve(monorepoRoot, "packages/runtime")}`,
       };
       pkg.devDependencies = {
         "@trelon/cli": `link:${resolve(monorepoRoot, "packages/cli")}`,
@@ -271,7 +268,7 @@ describe(
       const standaloneAppCode = standaloneNitro.options.virtual["#nitro/virtual/app"]();
       expect(standaloneAppCode).toContain("createNitroApp");
       expect(standaloneAppCode).toContain("FastResponse");
-      expect(standaloneAppCode).toContain("@trelon/runtime/serve");
+      expect(standaloneAppCode).toContain("@trelon/router/server/serve");
 
       const routingCode = standaloneNitro.options.virtual["#nitro/virtual/routing"]();
       expect(routingCode).toContain("findRoute");

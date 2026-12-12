@@ -26,31 +26,31 @@ on top.
     ### Install dependencies
 
     You need the router at runtime, the Vite plugin and CLI at build time, and a Standard Schema
-    validator of your choice. `srvx` and `hono` come in as dependencies of `@trelon/runtime` — you do
+    validator of your choice. `srvx` and `hono` come in as dependencies of `@trelon/router` — you do
     not install them directly.
 
     <Tabs items={["pnpm", "npm", "bun", "yarn"]} groupId="package-manager">
       <Tab value="pnpm">
         ```bash
-        pnpm add @trelon/router @trelon/runtime zod
+        pnpm add @trelon/router zod
         pnpm add -D @trelon/cli @trelon/plugin vite typescript
         ```
       </Tab>
       <Tab value="npm">
         ```bash
-        npm install @trelon/router @trelon/runtime zod
+        npm install @trelon/router zod
         npm install -D @trelon/cli @trelon/plugin vite typescript
         ```
       </Tab>
       <Tab value="bun">
         ```bash
-        bun add @trelon/router @trelon/runtime zod
+        bun add @trelon/router zod
         bun add -d @trelon/cli @trelon/plugin vite typescript
         ```
       </Tab>
       <Tab value="yarn">
         ```bash
-        yarn add @trelon/router @trelon/runtime zod
+        yarn add @trelon/router zod
         yarn add -D @trelon/cli @trelon/plugin vite typescript
         ```
       </Tab>

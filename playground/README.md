@@ -29,7 +29,7 @@ tinymce-free VFS (localStorage + lz-string in the URL hash)
   `oxc-parser`, no `node:fs` at the `./codegen` subpath), which is why the
   playground and the CLI never drift.
 - **The mock browser** is a thin URL bar over `app.fetch(new Request(url))`
-  from `@trelon/runtime` + `@trelon/router` running inside a web worker.
+  from `@trelon/router` + `@trelon/router/server` running inside a web worker.
   esbuild-wasm bundles the virtual project; workspace dependencies are pinned
   to published versions on esm.sh (see `src/pins.ts` and `SPECS` in
   `vite.config.ts` — bump both together).

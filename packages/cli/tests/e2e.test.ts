@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { t } from "@trelon/router";
-import { createTrelonApp } from "@trelon/runtime";
+import { createTrelonApp } from "@trelon/router/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { resolveConfig } from "../src/config.js";

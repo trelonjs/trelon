@@ -47,10 +47,10 @@ function pkg(specifier: string, fromDir: string): string {
   return dir;
 }
 
-const RUNTIME_DIR = resolve(REPO, "packages", "runtime");
+const ROUTER_DIR = resolve(REPO, "packages", "router");
 
 const SPECS: PkgSpec[] = [
-  ...["runtime", "router", "client", "utils"].map((leaf): PkgSpec => {
+  ...["router", "client", "utils"].map((leaf): PkgSpec => {
     const root = resolve(REPO, "packages", leaf);
     const real = JSON.parse(readFileSync(join(root, "package.json"), "utf-8")) as {
       types?: string;
@@ -64,7 +64,7 @@ const SPECS: PkgSpec[] = [
   }),
   {
     name: "hono",
-    root: pkg("hono", RUNTIME_DIR),
+    root: pkg("hono", ROUTER_DIR),
     dir: join("dist", "types"),
     types: "./index.d.ts",
   },

@@ -3,7 +3,8 @@ export type { RouteBuilder } from "./builder.js";
 export { hono } from "./hono.js";
 export { createContext } from "./context.js";
 export { defineTrelon } from "./trelon.js";
-export { ValidationError, ResponseValidationError } from "@trelon/utils";
+export { UnsupportedMediaTypeError } from "./shared/media.js";
+export { ValidationError, ResponseValidationError } from "./shared/schema.js";
 export type {
   BodyMode,
   ContextDefinition,

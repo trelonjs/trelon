@@ -17,6 +17,6 @@ export {
   tooManyRequests,
   unauthorized,
   unprocessable,
-  unsupportedMediaType,
   type TypedResponse,
-} from "@trelon/utils";
+} from "./shared/reply.js";
+export { unsupportedMediaType } from "./shared/media.js";

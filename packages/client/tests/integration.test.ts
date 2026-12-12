@@ -2,8 +2,8 @@ import { serve } from "@hono/node-server";
 import type { ServerType } from "@hono/node-server";
 import type { StandardSchemaV1 } from "@standard-schema/spec";
 import { t } from "@trelon/router";
-import { createTrelonApp } from "@trelon/runtime";
-import { json } from "@trelon/utils";
+import { json } from "@trelon/router/reply";
+import { createTrelonApp } from "@trelon/router/server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createClient } from "../src/index.js";

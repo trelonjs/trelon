@@ -1,6 +1,6 @@
 # @trelon/utils
 
-Shared primitives and Standard Schema validators for Trelon.
+Shared route-path and response-format primitives for Trelon.
 
 ## Installation
 

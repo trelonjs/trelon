@@ -187,7 +187,7 @@ describe("GET ${routePath}", () => {
 
 export function staticRoutesGenTemplate(): string {
   return `// @ts-nocheck
-import { createTrelonApp } from "@trelon/runtime";
+import { createTrelonApp } from "@trelon/router/server";
 import trelon from "../trelon.js";
 import layout_0 from "../routes/$.js";
 import route_0 from "../routes/index.get.js";

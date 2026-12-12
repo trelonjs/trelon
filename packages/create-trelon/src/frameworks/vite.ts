@@ -10,7 +10,7 @@ const VITE_CONFIG_FILES = [
 ];
 
 /** Packages every UI project adds on top of what its framework generator installs. */
-export const UI_TRELON_DEPENDENCIES = ["@trelon/router", "@trelon/runtime", "@trelon/client"];
+export const UI_TRELON_DEPENDENCIES = ["@trelon/router", "@trelon/client"];
 export const UI_TRELON_DEV_DEPENDENCIES = ["@trelon/cli", "@trelon/plugin"];
 
 function manualViteStep(

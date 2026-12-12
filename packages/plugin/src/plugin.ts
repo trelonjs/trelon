@@ -7,7 +7,7 @@ import {
   type ResolvedTrelonConfig,
   type TrelonPaths,
 } from "@trelon/cli";
-import { toNodeHandler } from "@trelon/runtime/serve/node";
+import { toNodeHandler } from "@trelon/router/server/serve/node";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "pathe";
 import { createUnplugin } from "unplugin";
 import type { ViteDevServer } from "vite";
@@ -224,7 +224,7 @@ export const trelonPlugin = createUnplugin(
             build: {
               ssr: await emitShim(),
               rollupOptions: {
-                external: ["@trelon/runtime", /^@trelon\/runtime\/.*/],
+                external: [/^@trelon\/router\/server(?:\/.*)?$/],
                 output: { entryFileNames: "serve.mjs" },
               },
             },

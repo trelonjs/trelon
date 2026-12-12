@@ -281,7 +281,7 @@ describe("@trelon/plugin core", () => {
     it("serve shim without a host just serves the app", () => {
       const code = serveShimSource(manifest);
 
-      expect(code).toContain('import { FastResponse, serve } from "@trelon/runtime/serve";');
+      expect(code).toContain('import { FastResponse, serve } from "@trelon/router/server/serve";');
       expect(code).toContain("serve(trelonApp);");
       expect(code).not.toContain("mount");
     });
@@ -294,7 +294,7 @@ describe("@trelon/plugin core", () => {
       );
       const code = serveShimSource(manifest, host);
 
-      expect(code).toContain('import { mountNodeHost } from "@trelon/runtime/serve/node";');
+      expect(code).toContain('import { mountNodeHost } from "@trelon/router/server/serve/node";');
       expect(code).toContain('import hostEntry from "../server.node.js";');
       expect(code).toContain("mountNodeHost(trelonApp, hostEntry);");
     });

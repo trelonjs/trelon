@@ -8,7 +8,7 @@ export const none: FrameworkDefinition = {
   ownsDeployment: false,
   extensionlessImports: false,
   addsStartScript: true,
-  dependencies: ["@trelon/router", "@trelon/runtime"],
+  dependencies: ["@trelon/router"],
   devDependencies: ["@trelon/cli", "@trelon/plugin", "typescript@^6.0.3", "vite"],
   layer: () => ({ files: {} }),
 };

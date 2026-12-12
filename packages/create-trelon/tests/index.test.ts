@@ -168,7 +168,7 @@ describe("create-trelon API-only scaffolds", () => {
     });
 
     expect(result.dependencies).toEqual(
-      expect.arrayContaining(["@trelon/router", "@trelon/runtime", "zod", "drizzle-orm"]),
+      expect.arrayContaining(["@trelon/router", "zod", "drizzle-orm"]),
     );
     expect(result.devDependencies).toEqual(
       expect.arrayContaining([

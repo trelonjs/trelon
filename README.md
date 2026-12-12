@@ -191,7 +191,7 @@ pnpm create trelon@latest my-api \
 **Add to an existing project:**
 
 ```bash
-pnpm add @trelon/runtime @trelon/router @trelon/client zod
+pnpm add @trelon/router @trelon/client zod
 pnpm add -D @trelon/plugin @trelon/cli vite
 ```
 
@@ -213,16 +213,14 @@ LLM-friendly docs: [`/llms.txt`](https://trelon.dev/llms.txt) · [`/llms-full.tx
 
 ## Packages
 
-| Package                                                                          | Purpose                                                                                        |
-| :------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------- |
-| [`@trelon/router`](https://www.npmjs.com/package/@trelon/router)                 | Route & layout builders (`t`), scoped `middleware()`, `defineTrelon()`, reply & stream helpers |
-| [`@trelon/runtime`](https://www.npmjs.com/package/@trelon/runtime)               | Hono-backed request execution engine (`createTrelonApp()`)                                     |
-| [`@trelon/client`](https://www.npmjs.com/package/@trelon/client)                 | Lightweight typed proxy client inferred from `AppManifest`                                     |
-| [`@trelon/tanstack-query`](https://www.npmjs.com/package/@trelon/tanstack-query) | TanStack Query adapter: inferred `queryKey`, `queryOptions`, and `mutationOptions`             |
-| [`@trelon/plugin`](https://www.npmjs.com/package/@trelon/plugin)                 | Bundler plugins for Vite, Next.js, Nitro, Webpack, Rspack, Rollup, Rolldown, and Esbuild       |
-| [`@trelon/cli`](https://www.npmjs.com/package/@trelon/cli)                       | Route scaffolding and standalone `trelon generate` for CI/typechecking                         |
-| [`@trelon/utils`](https://www.npmjs.com/package/@trelon/utils)                   | Shared primitives, reply helpers, and Standard Schema validation utilities                     |
-| [`create-trelon`](https://www.npmjs.com/package/create-trelon)                   | Interactive project scaffolding CLI                                                            |
+| Package                                                                          | Purpose                                                                                                                                                                       |
+| :------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`@trelon/router`](https://www.npmjs.com/package/@trelon/router)                 | Route & layout builders (`t`), scoped `middleware()`, `defineTrelon()`, reply & stream helpers, and the Hono server runtime (`createTrelonApp()` via `@trelon/router/server`) |
+| [`@trelon/client`](https://www.npmjs.com/package/@trelon/client)                 | Lightweight typed proxy client inferred from `AppManifest`                                                                                                                    |
+| [`@trelon/tanstack-query`](https://www.npmjs.com/package/@trelon/tanstack-query) | TanStack Query adapter: inferred `queryKey`, `queryOptions`, and `mutationOptions`                                                                                            |
+| [`@trelon/plugin`](https://www.npmjs.com/package/@trelon/plugin)                 | Bundler plugins for Vite, Next.js, Nitro, Webpack, Rspack, Rollup, Rolldown, and Esbuild                                                                                      |
+| [`@trelon/cli`](https://www.npmjs.com/package/@trelon/cli)                       | Route scaffolding and standalone `trelon generate` for CI/typechecking                                                                                                        |
+| [`create-trelon`](https://www.npmjs.com/package/create-trelon)                   | Interactive project scaffolding CLI                                                                                                                                           |
 
 ---
 

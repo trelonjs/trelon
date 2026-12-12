@@ -48,7 +48,7 @@
   "scripts": {
     "clean": "rimraf dist",
     "build": "tsdown",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && attw --pack . --profile node16",
     "test": "vitest run",
     "lint": "oxlint .",
     "prepublishOnly": "pnpm run build"
@@ -57,10 +57,10 @@
     "@trelon/client": "workspace:*"
   },
   "devDependencies": {
+    "@arethetypeswrong/cli": "catalog:",
     "@standard-schema/spec": "catalog:",
     "@tanstack/query-core": "^5.108.6",
     "@trelon/router": "workspace:*",
-    "@trelon/runtime": "workspace:*",
     "publint": "catalog:",
     "rimraf": "^6.1.4",
     "tsdown": "catalog:",

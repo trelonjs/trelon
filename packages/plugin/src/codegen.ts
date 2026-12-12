@@ -15,8 +15,8 @@ export interface HostImport {
 const toPosix = (path: string) => path.replaceAll("\\", "/");
 
 const MOUNT_IMPORTS: Record<HostType, { name: string; from: string }> = {
-  node: { name: "mountNodeHost", from: "@trelon/runtime/serve/node" },
-  fetch: { name: "mountFetchHost", from: "@trelon/runtime/serve" },
+  node: { name: "mountNodeHost", from: "@trelon/router/server/serve/node" },
+  fetch: { name: "mountFetchHost", from: "@trelon/router/server/serve" },
 };
 
 interface EntryParts {
@@ -48,13 +48,13 @@ function renderEntry({ routesImport, host, imports = [], body }: EntryParts): st
   ].join("\n");
 }
 
-const FAST_RESPONSE_IMPORT = 'import { FastResponse } from "@trelon/runtime/serve";';
+const FAST_RESPONSE_IMPORT = 'import { FastResponse } from "@trelon/router/server/serve";';
 
 export function serveShimSource(routesImport: string, host?: HostImport): string {
   return renderEntry({
     routesImport,
     host,
-    imports: ['import { FastResponse, serve } from "@trelon/runtime/serve";'],
+    imports: ['import { FastResponse, serve } from "@trelon/router/server/serve";'],
     body: "globalThis.Response = FastResponse;\n\nexport { trelonApp as app };\nserve(trelonApp);",
   });
 }

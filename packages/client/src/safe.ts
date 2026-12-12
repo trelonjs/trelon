@@ -1,4 +1,5 @@
-import { isResponseFormat, RESPONSE_FORMAT_HEADER } from "./constants.js";
+import { isResponseFormat, RESPONSE_FORMAT_HEADER } from "@trelon/utils";
+
 import type { ClientResponseFormat, SuccessStatusCode } from "./types.js";
 
 export type SafeSuccess<TData> = {

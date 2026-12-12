@@ -1,5 +1,5 @@
 import { Scalar, type ApiReferenceConfiguration } from "@scalar/hono-api-reference";
-import type { TrelonRuntimePlugin } from "@trelon/runtime";
+import type { TrelonRuntimePlugin } from "@trelon/router/server";
 import { joinRoutePath } from "@trelon/utils";
 
 import { DEFAULT_DOCS_PATH, DEFAULT_DOCS_TITLE, DEFAULT_SPEC_PATH } from "./constants.js";

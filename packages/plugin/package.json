@@ -44,18 +44,19 @@
   "scripts": {
     "clean": "rimraf dist",
     "build": "tsdown",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && attw --pack . --profile node16",
     "test": "vitest run",
     "lint": "oxlint .",
     "prepublishOnly": "pnpm run build"
   },
   "dependencies": {
     "@trelon/cli": "workspace:^",
-    "@trelon/runtime": "workspace:^",
+    "@trelon/router": "workspace:^",
     "pathe": "^2.0.3",
     "unplugin": "^3.7.0"
   },
   "devDependencies": {
+    "@arethetypeswrong/cli": "catalog:",
     "create-trelon": "workspace:*",
     "publint": "catalog:",
     "rimraf": "^6.1.4",

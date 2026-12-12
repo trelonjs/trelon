@@ -1,7 +1,8 @@
 import { rmSync } from "node:fs";
 
 import { writeIfChanged, type TrelonPlugin } from "@trelon/cli";
-import type { RouteManifest, TrelonDefinition } from "@trelon/runtime";
+import type { TrelonDefinition } from "@trelon/router";
+import type { RouteManifest } from "@trelon/router/server";
 import { createJiti } from "jiti";
 import type { OpenAPIV3_1 } from "openapi-types";
 import { join } from "pathe";

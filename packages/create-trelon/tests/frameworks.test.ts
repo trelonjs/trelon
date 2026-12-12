@@ -76,7 +76,7 @@ describe("create-trelon framework scaffolds", () => {
       expect(scripts.start).toBe("node .output/server/index.mjs");
 
       expect(result.dependencies).toEqual(
-        expect.arrayContaining(["@trelon/router", "@trelon/runtime", "@trelon/client"]),
+        expect.arrayContaining(["@trelon/router", "@trelon/client"]),
       );
       expect(result.devDependencies).toEqual(
         expect.arrayContaining(["@trelon/cli", "@trelon/plugin", "nitro"]),

@@ -1,18 +1,13 @@
 {
   "name": "@trelon/utils",
   "version": "0.3.5",
-  "description": "Shared primitives and Standard Schema validators for Trelon",
+  "private": true,
+  "description": "Shared route-path and response-format primitives for Trelon",
   "keywords": [
-    "api-utils",
-    "backend",
-    "request-validation",
-    "response-validation",
+    "api-routes",
     "rest-api",
-    "standard-schema",
     "trelon",
-    "typescript",
-    "validation",
-    "zod"
+    "typescript"
   ],
   "license": "ISC",
   "repository": {
@@ -42,22 +37,15 @@
     },
     "./package.json": "./package.json"
   },
-  "publishConfig": {
-    "access": "public",
-    "registry": "https://registry.npmjs.org"
-  },
   "scripts": {
     "clean": "rimraf dist",
     "build": "tsdown",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && attw --pack . --profile node16",
     "test": "vitest run",
-    "lint": "oxlint .",
-    "prepublishOnly": "pnpm run build"
-  },
-  "dependencies": {
-    "@standard-schema/spec": "catalog:"
+    "lint": "oxlint ."
   },
   "devDependencies": {
+    "@arethetypeswrong/cli": "catalog:",
     "publint": "catalog:",
     "rimraf": "^6.1.4",
     "tsdown": "catalog:",

@@ -9,7 +9,7 @@ The type-safe builder and composer for routes, schemas, and cascading middleware
 _Avoid_: Server, engine, framework
 
 **Runtime**:
-The execution layer that consumes the route manifest, registers handlers and middlewares onto a Hono instance, and wires execution context.
+The execution layer that consumes the route manifest, registers handlers and middlewares onto a Hono instance, and wires execution context. Ships as the `@trelon/router/server` subpath export (with `@trelon/router/server/serve` and `@trelon/router/server/serve/node` for host mounting); the `@trelon/router` root export does not include it.
 _Avoid_: Server host, HTTP handler, listener
 
 **TrelonApp**:
@@ -117,7 +117,7 @@ The automated generation of starter boilerplate into an empty (0-byte or whitesp
 _Avoid_: file generation, code template, auto-create, route stubbing
 
 **Host Server Entry**:
-An optional host server file (`server.ts` for Fetch-native hosts or `server.node.ts` for Node HTTP frameworks like Express or Fastify) detected and assembled by `@trelon/plugin` into the production entry/dev middleware, dispatching unmatched requests to the host framework via `mountNodeHost` / `mountFetchHost` from `@trelon/runtime`.
+An optional host server file (`server.ts` for Fetch-native hosts or `server.node.ts` for Node HTTP frameworks like Express or Fastify) detected and assembled by `@trelon/plugin` into the production entry/dev middleware, dispatching unmatched requests to the host framework via `mountFetchHost` (`@trelon/router/server/serve`) / `mountNodeHost` (`@trelon/router/server/serve/node`).
 _Avoid_: server wrapper, legacy entry, express host, server.js
 
 **Response Contract**:

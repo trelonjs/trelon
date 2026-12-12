@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 
-import { mountFetchHost, type HostMountTarget } from "@trelon/runtime/serve";
-import { mountNodeHost } from "@trelon/runtime/serve/node";
+import { mountFetchHost, type HostMountTarget } from "@trelon/router/server/serve";
+import { mountNodeHost } from "@trelon/router/server/serve/node";
 import { join, resolve } from "pathe";
 
 export type HostType = "node" | "fetch";

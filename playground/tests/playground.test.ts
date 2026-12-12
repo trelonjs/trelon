@@ -64,10 +64,9 @@ describe("playground pins", () => {
     expect(PIN_NAMES).toContain("hono");
     expect(PIN_NAMES).toContain("@standard-schema/spec");
     expect(PIN_NAMES).toContain("zod");
-    expect(PIN_NAMES).toContain("@trelon/runtime");
     expect(PIN_NAMES).toContain("@trelon/router");
     expect(PIN_NAMES).toContain("@trelon/client");
-    expect(PIN_NAMES).toContain("@trelon/utils");
+    expect(resolvePin("@trelon/router/server")).toBe("https://esm.sh/@trelon/router@0.3.0/server");
   });
 
   it("resolves pins to correct esm.sh URLs", () => {

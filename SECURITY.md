@@ -25,7 +25,7 @@ You can expect an acknowledgement within 5 business days. We will keep you updat
 
 In scope:
 
-- `@trelon/router`, `@trelon/runtime`, `@trelon/utils`, `@trelon/client`
+- `@trelon/router`, `@trelon/client`
 - `@trelon/cli`, `@trelon/plugin`, `create-trelon` (for example unsafe file writes, path traversal during route scanning, or code injection into generated files)
 
 Out of scope:

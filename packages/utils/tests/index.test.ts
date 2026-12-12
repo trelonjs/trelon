@@ -1,10 +1,11 @@
 import { describe, it, expect } from "vitest";
 
-import { json, validateResponseSchema } from "../src/index.js";
+import { isResponseFormat, joinRoutePath, RESPONSE_FORMAT_HEADER } from "../src/index.js";
 
 describe("@trelon/utils", () => {
-  it("exports utility primitives", () => {
-    expect(typeof json).toBe("function");
-    expect(typeof validateResponseSchema).toBe("function");
+  it("exports the shared route-path and response-format primitives", () => {
+    expect(typeof joinRoutePath).toBe("function");
+    expect(typeof isResponseFormat).toBe("function");
+    expect(RESPONSE_FORMAT_HEADER).toBe("x-trelon-format");
   });
 });

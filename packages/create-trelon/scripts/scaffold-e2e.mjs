@@ -10,7 +10,6 @@ import { pathToFileURL } from "node:url";
 const PACKAGES_DIR = resolve(import.meta.dirname, "../..");
 const WORKSPACE_PACKAGES = new Set([
   "@trelon/router",
-  "@trelon/runtime",
   "@trelon/client",
   "@trelon/cli",
   "@trelon/plugin",

@@ -20,7 +20,6 @@ function makeTempApp(basePath = "/api"): string {
   mkdirSync(join(dir, "src/routes"), { recursive: true });
 
   const routerDir = resolve("../router/src");
-  const runtimeDir = resolve("../runtime/src");
   const utilsDir = resolve("../utils/src");
   const openapiRoot = resolve("src/index.ts");
   const openapiRuntime = resolve("src/runtime.ts");
@@ -39,8 +38,8 @@ function makeTempApp(basePath = "/api"): string {
           paths: {
             "@trelon/router": [`${routerDir}/index.ts`],
             "@trelon/router/*": [`${routerDir}/*.ts`],
-            "@trelon/runtime": [`${runtimeDir}/index.ts`],
-            "@trelon/runtime/*": [`${runtimeDir}/*.ts`],
+            "@trelon/router/server": [`${routerDir}/server/index.ts`],
+            "@trelon/router/server/*": [`${routerDir}/server/*.ts`],
             "@trelon/utils": [`${utilsDir}/index.ts`],
             "@trelon/utils/*": [`${utilsDir}/*.ts`],
             "@trelon/openapi": [openapiRoot],
@@ -647,7 +646,6 @@ describe("@trelon/openapi end-to-end", () => {
     mkdirSync(join(dir, "src/middleware"), { recursive: true });
 
     const routerDir = resolve("../router/src");
-    const runtimeDir = resolve("../runtime/src");
     const utilsDir = resolve("../utils/src");
     const openapiRoot = resolve("src/index.ts");
     const openapiRuntime = resolve("src/runtime.ts");
@@ -666,8 +664,8 @@ describe("@trelon/openapi end-to-end", () => {
             paths: {
               "@trelon/router": [`${routerDir}/index.ts`],
               "@trelon/router/*": [`${routerDir}/*.ts`],
-              "@trelon/runtime": [`${runtimeDir}/index.ts`],
-              "@trelon/runtime/*": [`${runtimeDir}/*.ts`],
+              "@trelon/router/server": [`${routerDir}/server/index.ts`],
+              "@trelon/router/server/*": [`${routerDir}/server/*.ts`],
               "@trelon/utils": [`${utilsDir}/index.ts`],
               "@trelon/utils/*": [`${utilsDir}/*.ts`],
               "@trelon/openapi": [openapiRoot],

@@ -1,5 +1,5 @@
 import { createContext, defineTrelon } from "@trelon/router";
-import { createTrelonApp } from "@trelon/runtime";
+import { createTrelonApp } from "@trelon/router/server";
 import { describe, expect, it } from "vitest";
 
 import { routeManifest } from "../src/.trelon/routes.gen.js";
