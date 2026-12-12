@@ -11,7 +11,7 @@ describe(".meta()", () => {
     const base = t.middleware().meta(pluginA({ tags: ["Auth"] }));
     const mw = base
       .meta(pluginA({ summary: "Verify token" }), pluginB({ tool: "verify" }))
-      .handler(async (_args, next) => next());
+      .handler(async (_cx, next) => next());
 
     expect(base.metadata).toEqual({
       "@trelon/openapi": [{ tags: ["Auth"] }],
@@ -32,7 +32,7 @@ describe(".meta()", () => {
   it("preserves and merges metadata across LayoutBuilder chains without mutating base", () => {
     const base = t.layout("/admin").meta(pluginA({ tags: ["Admin"] }));
     const layout = base
-      .use(async (_args, next) => next())
+      .use(async (_cx, next) => next())
       .meta(pluginA({ description: "Admin section" }), pluginB({ scope: "admin" }));
 
     expect(base.metadata).toEqual({
@@ -48,7 +48,7 @@ describe(".meta()", () => {
     const base = t.get("/users/:id").meta(pluginA({ tags: ["Users"] }));
 
     const routeA = base
-      .use(async (_args, next) => next())
+      .use(async (_cx, next) => next())
       .meta(pluginA({ summary: "Get user" }), pluginB({ enabled: true }))
       .handler(({ req }) => ok({ id: req.params.id }));
 
@@ -83,7 +83,7 @@ describe(".meta()", () => {
   });
 
   it("supports immutable postfix .meta() on middleware(fn), middleware().handler(fn), and t.hono()", () => {
-    const baseMw = t.middleware(async (_args, next) => next({ user: "alice" }));
+    const baseMw = t.middleware(async (_cx, next) => next({ user: "alice" }));
     const authedMw = baseMw.meta(
       pluginA({
         security: [{ bearerAuth: [] }],
@@ -123,7 +123,7 @@ describe(".meta()", () => {
     const chained = t
       .middleware()
       .meta(pluginA({ tags: ["Auth"] }))
-      .handler(async (_args, next) => next())
+      .handler(async (_cx, next) => next())
       .meta(pluginA({ responses: { 401: { description: "Missing token" } } }));
     expect(chained.metadata).toEqual({
       "@trelon/openapi": [

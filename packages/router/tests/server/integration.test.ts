@@ -9,7 +9,7 @@ describe("Composed Onion Pipeline Integration", () => {
     const trace: string[] = [];
 
     // Root layout ($.ts)
-    const rootLayout = t.layout("/*").use(async (_args, next) => {
+    const rootLayout = t.layout("/*").use(async (_cx, next) => {
       trace.push("root:enter");
       const res = await next({ root: true });
       res.headers.set("X-Layout-Root", "applied");
@@ -41,7 +41,7 @@ describe("Composed Onion Pipeline Integration", () => {
     // Route with route-level middleware (.use)
     const route = t
       .get("/admin/users/:id")
-      .use(async (_args, next) => {
+      .use(async (_cx, next) => {
         trace.push("route-mw:enter");
         const res = await next({ audited: true });
         trace.push("route-mw:exit");
@@ -115,7 +115,7 @@ describe("Composed Onion Pipeline Integration", () => {
 
     const route = t
       .get("/guarded")
-      .use(async (_args, next) => {
+      .use(async (_cx, next) => {
         routeMwExecuted = true;
         return next();
       })
@@ -152,7 +152,7 @@ describe("Composed Onion Pipeline Integration", () => {
 
     const failingRoute = t
       .get("/fail")
-      .use(async (_args, next) => {
+      .use(async (_cx, next) => {
         return next();
       })
       .handler(async () => {
@@ -254,7 +254,7 @@ describe("Composed Onion Pipeline Integration", () => {
   });
 
   it("allows outer layout post-processing when inner layout short-circuits", async () => {
-    const rootLayout = t.layout("/*").use(async (_args, next) => {
+    const rootLayout = t.layout("/*").use(async (_cx, next) => {
       const res = await next();
       res.headers.set("X-Root-PostProcessed", "true");
       return res;

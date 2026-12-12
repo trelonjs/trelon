@@ -41,8 +41,11 @@ export default defineConfig({
 | `routesDir` | `string` | `"routes"`    | Route directory, relative to `serverDir`. Files here map to HTTP endpoints and layouts.                                                                                 |
 | `outputDir` | `string` | `".trelon"`   | Where `routes.gen.ts` is written, relative to `serverDir`. Add it to `.gitignore`; it is rebuilt on every dev start.                                                    |
 | `app`       | `string` | `"trelon.ts"` | The application definition file, relative to `serverDir`. This is the module that default-exports `defineTrelon(...)`.                                                  |
+| `server`    | `boolean` | auto-detected | Treat the project as a standalone server: serve the app in dev and emit the `serve.mjs` shim on build. Auto-detection turns this off inside fullstack frameworks. |
+| `extension` | `boolean \| string` | `true` (`.js`) | Import suffix in generated code: `true` → `.js`, `false` → none, a string → custom suffix. |
+| `plugins`   | `TrelonPlugin[]` | `[]` | Generation plugins (for example OpenAPI) run by the CLI and the bundler plugins. |
 
-All four are resolved relative to `serverDir` except `serverDir` itself, which is relative to the project root.
+Path options (`routesDir`, `outputDir`, `app`) are resolved relative to `serverDir`; `serverDir` itself is relative to the project root.
 
 ---
 

@@ -365,7 +365,7 @@ export const querySchema = {
       writeFileSync(
         join(routesDir, "$.ts"),
         `import { t } from "@trelon/router";
-export default t.layout("/*").use(async (_args, next) => {
+export default t.layout("/*").use(async (_cx, next) => {
   return await next({ appEnv: "production" });
 });
 `,
@@ -488,7 +488,7 @@ export default t.get("/items/:id").handler(async ({ state }) => {
 import { schema } from "../schema.js";
 export default t
   .get("/valid")
-  .use(async (_args, next) => next())
+  .use(async (_cx, next) => next())
   .params(schema)
   .handler(() => new Response("ok"));
 `,
@@ -507,7 +507,7 @@ import { schema } from "../schema.js";
 export default t
   .get("/invalid")
   .params(schema)
-  .use(async (_args, next) => next())
+  .use(async (_cx, next) => next())
   .handler(() => new Response("ok"));
 `,
       );
@@ -528,7 +528,7 @@ import { schema } from "../schema.js";
 export default t
   .get("/invalid")
   .body(schema)
-  .use(async (_args, next) => next())
+  .use(async (_cx, next) => next())
   .handler(() => new Response("ok"));
 `,
       );
@@ -546,7 +546,7 @@ import { schema } from "../schema.js";
 export default t
   .get("/invalid")
   .query(schema)
-  .use(async (_args, next) => next())
+  .use(async (_cx, next) => next())
   .handler(() => new Response("ok"));
 `,
       );
@@ -564,7 +564,7 @@ import { schema } from "../schema.js";
 export default t
   .get("/invalid")
   .returns({ 200: schema })
-  .use(async (_args, next) => next())
+  .use(async (_cx, next) => next())
   .handler(() => new Response("ok"));
 `,
       );
@@ -588,7 +588,7 @@ export default t
       writeFileSync(
         join(routesDir, "$.ts"),
         `import { t } from "@trelon/router";
-export default t.layout("/*").use(async (_args, next) => {
+export default t.layout("/*").use(async (_cx, next) => {
   return await next.provide({ rootService: "root-svc" }, { rootState: true });
 });
 `,
@@ -598,7 +598,7 @@ export default t.layout("/*").use(async (_args, next) => {
       writeFileSync(
         join(routesDir, "posts.ts"),
         `import { t } from "@trelon/router";
-export default t.layout("/posts/*").use(async (_args, next) => {
+export default t.layout("/posts/*").use(async (_cx, next) => {
   return await next.provide({ postsService: "posts-svc" }, { postsState: true });
 });
 `,
@@ -624,15 +624,15 @@ export default t.get("/posts/:id").handler(async ({ req, state, rootService, pos
       writeFileSync(
         join(routesDir, "posts_.$id.preview.get.ts"),
         `import { t } from "@trelon/router";
-export default t.get("/posts/:id/preview").handler(async (args) => {
-  const id: string = args.req.params.id;
-  const rootServiceValue: string = args.rootService;
-  const rootStateValue: boolean = args.state.rootState;
+export default t.get("/posts/:id/preview").handler(async (cx) => {
+  const id: string = cx.req.params.id;
+  const rootServiceValue: string = cx.rootService;
+  const rootStateValue: boolean = cx.state.rootState;
 
   // @ts-expect-error postsService is bypassed on breakout route
-  const _bypassedPostsService = args.postsService;
+  const _bypassedPostsService = cx.postsService;
   // @ts-expect-error postsState is bypassed on breakout route
-  const _bypassedPostsState = args.state.postsState;
+  const _bypassedPostsState = cx.state.postsState;
 
   return new Response(\`\${id}-\${rootServiceValue}\`);
 });
@@ -658,11 +658,11 @@ type BaseLayouts = RouteByPathMethod["/posts/:id"]["GET"]["layouts"];
 type AssertBoth = BaseLayouts extends readonly ["/*", "/posts/*"] ? true : false;
 const _assertBoth: AssertBoth = true;
 
-export default t.get("/health").handler(async (args) => {
+export default t.get("/health").handler(async (cx) => {
   // @ts-expect-error rootService is bypassed on root breakout route
-  const _bypassedRootService = args.rootService;
+  const _bypassedRootService = cx.rootService;
   // @ts-expect-error rootState is bypassed on root breakout route
-  const _bypassedRootState = args.state.rootState;
+  const _bypassedRootState = cx.state.rootState;
 
   return new Response("health");
 });

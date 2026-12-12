@@ -7,9 +7,9 @@ import type { LayoutDefinition, MiddlewareHandler, RouteDefinition } from "../..
 
 describe("Layout resolver (packages/router/src/server/layout.ts)", () => {
   it("resolves cascading layout middlewares and route-level middlewares", () => {
-    const mwRoot: MiddlewareHandler = async (_args, next) => next();
-    const mwAdmin: MiddlewareHandler = async (_args, next) => next();
-    const mwRoute: MiddlewareHandler = async (_args, next) => next();
+    const mwRoot: MiddlewareHandler = async (_cx, next) => next();
+    const mwAdmin: MiddlewareHandler = async (_cx, next) => next();
+    const mwRoute: MiddlewareHandler = async (_cx, next) => next();
 
     const rootLayout: LayoutDefinition = {
       kind: "layout",
@@ -56,7 +56,7 @@ describe("Layout resolver (packages/router/src/server/layout.ts)", () => {
   });
 
   it("resolves layout middlewares containing schema definitions", () => {
-    const mwRoot: MiddlewareHandler = async (_args, next) => next();
+    const mwRoot: MiddlewareHandler = async (_cx, next) => next();
 
     const rootLayout: LayoutDefinition = {
       kind: "layout",
@@ -102,7 +102,7 @@ describe("Layout resolver (packages/router/src/server/layout.ts)", () => {
   });
 
   it("resolves MiddlewareDefinition with schemas into validation middleware + handler", () => {
-    const fn: MiddlewareHandler = async (_args, next) => next();
+    const fn: MiddlewareHandler = async (_cx, next) => next();
     const mwDef = middleware()
       .query({
         "~standard": {

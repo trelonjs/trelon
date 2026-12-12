@@ -24,7 +24,7 @@ describe("openapi() metadata & chain merging", () => {
           responses: { 403: { description: "Forbidden" } },
         }),
       )
-      .handler(async (_args, next) => next());
+      .handler(async (_cx, next) => next());
 
     const route = t
       .get("/admin/users")
@@ -66,7 +66,7 @@ describe("openapi() metadata & chain merging", () => {
       },
     };
     const mw = t
-      .middleware(async (_args, next) => next())
+      .middleware(async (_cx, next) => next())
       .meta(
         openapi({
           responses: {

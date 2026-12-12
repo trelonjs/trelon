@@ -331,7 +331,7 @@ describe("playground route scanner & HTTP method support", () => {
   it("preserves t.layout('/*') when followed by a block comment", () => {
     const source = `
 import { t } from "@trelon/router";
-export default t.layout("/*").use(async (_args, next) => {
+export default t.layout("/*").use(async (_cx, next) => {
   /* measure request timing */
   return await next();
 });

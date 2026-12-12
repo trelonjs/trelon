@@ -315,7 +315,7 @@ export class LayoutBuilder<
   // The generic parameters change with every call, hence the `any` return type.
   private withSchemas(patch: RouteSchemas): any {
     const schemaMiddleware = createMiddlewareDefinition(
-      async (_args, next) => next(),
+      async (_cx, next) => next(),
       undefined,
       patch,
     );

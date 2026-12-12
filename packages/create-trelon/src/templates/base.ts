@@ -135,7 +135,7 @@ export default defineTrelon()${base}.context(context);
 export function rootLayoutTemplate(): string {
   return `import { t } from "@trelon/router";
 
-export default t.layout("/*").use(async (_args, next) => {
+export default t.layout("/*").use(async (cx, next) => {
   return await next();
 });
 `;
@@ -145,7 +145,7 @@ export function indexRouteTemplate(): string {
   return `import { t } from "@trelon/router";
 import { json } from "@trelon/router/reply";
 
-export default t.get("/").handler(() => {
+export default t.get("/").handler((cx) => {
   return json({ message: "Welcome to Trelon!" });
 });
 `;

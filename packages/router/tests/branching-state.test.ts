@@ -8,7 +8,7 @@ describe("Middleware branching state and services union inference", () => {
   it("merges conditional next() and next({ state }) making non-common keys optional", () => {
     const route = t
       .get("/test-branching-state")
-      .use(async (_args, next) => {
+      .use(async (_cx, next) => {
         const hasUser = false;
         if (!hasUser) {
           return next();
@@ -34,7 +34,7 @@ describe("Middleware branching state and services union inference", () => {
     type LoggerService = { log: (msg: string) => string };
     const route = t
       .get("/test-branching-service")
-      .use(async (_args, next) => {
+      .use(async (_cx, next) => {
         const condition = true;
         if (condition) {
           return next.provide({ logger: { log: (msg: string) => msg } }, { traceId: "xyz" });
@@ -64,7 +64,7 @@ describe("Middleware branching state and services union inference", () => {
   it("unions common keys while making divergent keys optional", () => {
     const route = t
       .get("/test-common-and-divergent")
-      .use(async (_args, next) => {
+      .use(async (_cx, next) => {
         const isAdmin = true;
         if (isAdmin) {
           return next({ role: "admin" as const, permissions: ["read", "write"] });
@@ -94,11 +94,11 @@ describe("Middleware branching state and services union inference", () => {
   it("accumulates branching state across multiple chained .use() calls", () => {
     const route = t
       .get("/test-chained-branching")
-      .use(async (_args, next) => {
+      .use(async (_cx, next) => {
         if (false) return next();
         return next({ authUser: { id: "1" } });
       })
-      .use(async (_args, next) => {
+      .use(async (_cx, next) => {
         if (false) return next();
         return next({ org: { orgId: "org-1" } });
       })
@@ -121,7 +121,7 @@ describe("Middleware branching state and services union inference", () => {
   it("retains guaranteed state as required when a branch aborts with an early Response", () => {
     const route = t
       .get("/test-early-response-state")
-      .use(async (_args, next) => {
+      .use(async (_cx, next) => {
         const unauthorized = false;
         if (unauthorized) {
           return new Response("Unauthorized", { status: 401 });
@@ -147,7 +147,7 @@ describe("Middleware branching state and services union inference", () => {
   it("allows subsequent .use() middleware to consume optional state from prior branching .use()", () => {
     const route = t
       .get("/test-subsequent-use-optional")
-      .use(async (_args, next) => {
+      .use(async (_cx, next) => {
         const hasUser = false;
         if (!hasUser) return next();
         return next({ user: { id: "123" } });
@@ -178,7 +178,7 @@ describe("Middleware branching state and services union inference", () => {
   it("works with layout .use() branching state and accumulates into layout definition", () => {
     const l = t
       .layout("/admin/*")
-      .use(async (_args, next) => {
+      .use(async (_cx, next) => {
         const cond = true;
         if (!cond) return next();
         return next({ adminSession: { token: "abc" } });
@@ -201,7 +201,7 @@ describe("Middleware branching state and services union inference", () => {
     type AuthService = { authenticate: () => boolean };
     const route = t
       .get("/test-early-response-service")
-      .use(async (_args, next) => {
+      .use(async (_cx, next) => {
         const unauthorized = false;
         if (unauthorized) {
           return new Response("Unauthorized", { status: 401 });
@@ -219,7 +219,7 @@ describe("Middleware branching state and services union inference", () => {
   it("retains guaranteed state when early branch returns t.reply.unauthorized() (TypedResponse)", () => {
     const route = t
       .get("/test-early-reply-state")
-      .use(async (_args, next) => {
+      .use(async (_cx, next) => {
         const isUnauthorized = false;
         if (isUnauthorized) {
           return unauthorized({ message: "unauthorized" });
@@ -239,7 +239,7 @@ describe("Middleware branching state and services union inference", () => {
     type User = { id: string; name: string };
     const route = t
       .get("/test-provide-vs-next-state")
-      .use(async (_args, next) => {
+      .use(async (_cx, next) => {
         const serviceExists = true;
         if (serviceExists) {
           return next.provide({ service: { name: "svc" } }, { user: { id: "123", name: "John" } });
@@ -260,7 +260,7 @@ describe("Middleware branching state and services union inference", () => {
     type Metrics = { count: () => number };
     const route = t
       .get("/test-provide-branching-services")
-      .use(async (_args, next) => {
+      .use(async (_cx, next) => {
         const isProd = true;
         if (isProd) {
           return next.provide({
@@ -287,7 +287,7 @@ describe("Middleware branching state and services union inference", () => {
     type AuthService = { verify: () => boolean };
     const route = t
       .get("/test-pure-next-vs-provide")
-      .use(async (_args, next) => {
+      .use(async (_cx, next) => {
         const shouldProvide = false;
         if (shouldProvide) {
           return next.provide({ auth: { verify: (): boolean => true } }, { user: { id: "u1" } });
@@ -304,7 +304,7 @@ describe("Middleware branching state and services union inference", () => {
   });
 
   it("works with t.middleware(fn) branching state definition", () => {
-    const branchingMw = t.middleware(async (_args, next) => {
+    const branchingMw = t.middleware(async (_cx, next) => {
       const hasOrg = false;
       if (!hasOrg) return next();
       return next({ org: { id: "org-1" } });
@@ -326,7 +326,7 @@ describe("Middleware branching state and services union inference", () => {
 
     const route = t
       .get("/test-optional-branch-state")
-      .use(async (_args, next) => {
+      .use(async (_cx, next) => {
         const cond = true;
         if (cond) {
           const u: User = { id: "1" };
@@ -345,7 +345,7 @@ describe("Middleware branching state and services union inference", () => {
 
     const route2 = t
       .get("/test-optional-key-merge")
-      .use(async (_args, next) => {
+      .use(async (_cx, next) => {
         const flag = true;
         if (flag) {
           return next({ a: "hello", b: "optional-in-branch" as string | undefined });
@@ -363,7 +363,7 @@ describe("Middleware branching state and services union inference", () => {
   it("works identically across all route HTTP methods (post, put, patch, delete)", () => {
     const postRoute = t
       .post("/test-post-branching")
-      .use(async (_args, next) => {
+      .use(async (_cx, next) => {
         const cond = false;
         if (!cond) return next();
         return next({ createdBy: "user-1" });
@@ -375,7 +375,7 @@ describe("Middleware branching state and services union inference", () => {
 
     const putRoute = t
       .put("/test-put-branching")
-      .use(async (_args, next) => {
+      .use(async (_cx, next) => {
         const cond = false;
         if (!cond) return next();
         return next.provide({ audit: { log: (_s: string) => {} } }, { updated: true });
@@ -388,7 +388,7 @@ describe("Middleware branching state and services union inference", () => {
 
     const patchRoute = t
       .patch("/test-patch-branching")
-      .use(async (_args, next) => {
+      .use(async (_cx, next) => {
         const cond = false;
         if (!cond) return next();
         return next({ patched: true });
@@ -400,7 +400,7 @@ describe("Middleware branching state and services union inference", () => {
 
     const deleteRoute = t
       .delete("/test-delete-branching")
-      .use(async (_args, next) => {
+      .use(async (_cx, next) => {
         const cond = false;
         if (!cond) return next();
         return next({ deletedId: "del-123" });

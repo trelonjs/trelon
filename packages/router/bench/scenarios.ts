@@ -212,7 +212,7 @@ export function createBenchCases(createTrelonApp: CreateTrelonApp): BenchCase[] 
   // --------------------------------------------------------------------------
   // 2. Route middleware
   // --------------------------------------------------------------------------
-  const routeMw = t.middleware(async (_args, next) => {
+  const routeMw = t.middleware(async (_cx, next) => {
     return await next();
   });
 
@@ -249,7 +249,7 @@ export function createBenchCases(createTrelonApp: CreateTrelonApp): BenchCase[] 
   // --------------------------------------------------------------------------
   // 3. Layout middleware with state
   // --------------------------------------------------------------------------
-  const layoutStateMw = t.middleware(async (_args: any, next) => {
+  const layoutStateMw = t.middleware(async (_cx: any, next) => {
     return await next({ user: { id: 1, role: "admin" } });
   });
 
@@ -289,11 +289,11 @@ export function createBenchCases(createTrelonApp: CreateTrelonApp): BenchCase[] 
   // --------------------------------------------------------------------------
   // 4. Composed layout + route middleware
   // --------------------------------------------------------------------------
-  const composedLayoutMw = t.middleware(async (_args: any, next) => {
+  const composedLayoutMw = t.middleware(async (_cx: any, next) => {
     return await next({ user: { id: 42 } });
   });
 
-  const composedRouteMw = t.middleware(async (_args: any, next) => {
+  const composedRouteMw = t.middleware(async (_cx: any, next) => {
     return await next({ reqId: "req-bench-123" });
   });
 
@@ -345,7 +345,7 @@ export function createBenchCases(createTrelonApp: CreateTrelonApp): BenchCase[] 
     compute: (a: number, b: number) => a + b,
   };
 
-  const serviceLayoutMw = t.middleware(async (_args: any, next) => {
+  const serviceLayoutMw = t.middleware(async (_cx: any, next) => {
     return await next.provide({ calcService: mockCalcService }, { user: { id: 100 } });
   });
 

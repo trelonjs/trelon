@@ -138,13 +138,11 @@ A few examples:
 | `api.users.$get.queryKey({ query: { page: 1 } })` | `["users", "$get", { query: { page: "1" } }]` |
 | `api.admin.reports.$post.mutationKey()` (default) | `["admin", "reports", "$post"]`               |
 
-Five properties matter for correctness:
+Three properties matter for correctness:
 
-- **Object key order is normalised**, so `{ page: 1, sort: "name" }` and `{ sort: "name", page: 1 }` produce the same key.
-- **Query values are keyed as they reach the URL**, so `{ page: 1 }` and `{ page: "1" }` share a key (both send `?page=1`), while `{ page: null }`, `{ tags: [] }`, and `{ query: {} }` all equal `queryKey()` because the client omits them. `0`, `false`, and `""` are kept, since those do reach the URL.
-- **Path params are keyed in their URL form too**, so `param: { id: 1 }` and `param: { id: "1" }` share one key — both produce `/users/1`.
-- **The verb is part of the key**, so `$get` and `$query` on the same path — two distinct endpoints — never share a cache entry.
-- **Bodies are kept whole**, so `{}`, `[]`, and array positions survive: `[[], 1]` and `[1]` are different keys. An absent body is distinct from `false`, `0`, `null`, and `""`.
+- **Keys follow the URL**: object key order is normalised, query values are keyed as they reach the URL (`{ page: 1 }` ≡ `{ page: "1" }`), and omitted values (`null`, `[]`, `{}`) match `queryKey()` with no input — while `0`, `false`, and `""` are kept.
+- **Params are keyed in URL form**: `param: { id: 1 }` and `param: { id: "1" }` share one key.
+- **Bodies are kept whole**: `[[], 1]` and `[1]` are different keys, and an absent body differs from `false`/`0`/`null`/`""`. The verb is always part of the key, so `$get` and `$query` never collide.
 
 ### Namespacing
 
@@ -222,7 +220,7 @@ useQuery({
 
 `TrelonQueryError` exposes the raw `response` and the parsed `body` (the `{ errors: [...] }` envelope from a `422`, for example).
 
-Other failures do not produce a `TrelonQueryError`: an offline network error, DNS failure, or aborted request rejects before any `Response` exists, and client-side failures from interceptors, header resolvers, or response body decoding also reject directly. TanStack records that rejection on the query and exposes it as state — `useQuery` has no per-query `onError` in v5, and a `try/catch` around the hook cannot catch an asynchronous rejection. Read the failure off the returned state:
+Other failures reject directly instead: transport errors (offline, DNS, abort) happen before any `Response` exists, and interceptor, header-resolver, and decoder failures reject from the client. Read them off the returned state:
 
 ```tsx
 const { data, error, isError } = useQuery(api.users._id.$get.queryOptions({ param: { id } }));
@@ -254,7 +252,7 @@ new QueryClient({
 useQuery({ ...api.users._id.$get.queryOptions({ param: { id } }), throwOnError: true });
 ```
 
-The `retry` callback above runs for both kinds, so `error instanceof TrelonQueryError` is the check that separates a non-2xx HTTP response from transport, interceptor, or decoding errors.
+Either way, `error instanceof TrelonQueryError` is the check that separates an HTTP failure from a transport or client failure.
 
 <Callout type="warn" title="Response validation is not a production guarantee">
   `.returns()` contracts are enforced by `tsc` everywhere, but the runtime check is hard-disabled

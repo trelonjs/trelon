@@ -14,11 +14,11 @@ export function resolveMiddleware(mw: MiddlewareDefinition): MiddlewareHandler {
   if (hasSchemas(mw.schemas)) {
     const schemas = mw.schemas!;
     const handler = mw.handler;
-    return (args, next) => {
-      const honoContext = (args.ctx as Record<string, unknown>).context as Context | undefined;
+    return (cx, next) => {
+      const honoContext = (cx.ctx as Record<string, unknown>).context as Context | undefined;
       const invoke = () =>
-        handler({ ...args, params: args.req.params, query: args.req.query } as any, next);
-      const validation = validateSchemas(schemas, args.req, honoContext);
+        handler({ ...cx, params: cx.req.params, query: cx.req.query } as any, next);
+      const validation = validateSchemas(schemas, cx.req, honoContext);
       return validation instanceof Promise ? validation.then(invoke) : invoke();
     };
   }

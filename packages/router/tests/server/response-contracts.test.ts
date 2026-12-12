@@ -206,7 +206,7 @@ describe("Response Contracts & Validation Pipeline", () => {
   });
 
   it("allows middleware to catch and transform ResponseValidationError and ValidationError using standard try/catch", async () => {
-    const rootLayout = t.layout("/*").use(async (_args, next) => {
+    const rootLayout = t.layout("/*").use(async (_cx, next) => {
       try {
         return await next();
       } catch (err) {

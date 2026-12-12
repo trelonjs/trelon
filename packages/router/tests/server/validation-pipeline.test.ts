@@ -301,7 +301,7 @@ describe("Standard Schema Bidirectional Validation Pipeline", () => {
     const layoutMw = t
       .middleware()
       .query(tokenSchema)
-      .handler(async (_args, next) => {
+      .handler(async (_cx, next) => {
         return await next();
       });
     const layout = t.layout("/*").use(layoutMw);
@@ -358,7 +358,7 @@ describe("Standard Schema Bidirectional Validation Pipeline", () => {
   });
 
   it("allows middleware to catch ValidationError before app.onError", async () => {
-    const mw = async (_args: any, next: any) => {
+    const mw = async (_cx: any, next: any) => {
       try {
         return await next();
       } catch (err: any) {
@@ -732,7 +732,7 @@ describe("422 rejection without middleware", () => {
     return entries.sort();
   }
 
-  const passThrough = async (_args: unknown, next: () => Promise<Response>) => next();
+  const passThrough = async (_cx: unknown, next: () => Promise<Response>) => next();
 
   function jsonPost(path: string, body: unknown): [string, RequestInit] {
     return [
@@ -845,7 +845,7 @@ describe("handler args behind middleware", () => {
   it.each([1, 2])(
     "hands the handler validated params and query with %i middleware",
     async (count) => {
-      const passThrough = async (_args: unknown, next: () => Promise<Response>) => next();
+      const passThrough = async (_cx: unknown, next: () => Promise<Response>) => next();
       let seen: { params: unknown; query: unknown } | undefined;
       const route = Array.from({ length: count }).reduce<any>(
         (builder) => builder.use(passThrough as any),
@@ -1077,8 +1077,8 @@ describe("layered validation keeps input no earlier stage validated", () => {
       .middleware("/*")
       .params(createNumberCoerceSchema("id"))
       .query(stripAndCoercePage)
-      .handler(async (args, next) => {
-        mwSeen = { params: (args as any).params, query: (args as any).query };
+      .handler(async (cx, next) => {
+        mwSeen = { params: (cx as any).params, query: (cx as any).query };
         return next();
       });
 

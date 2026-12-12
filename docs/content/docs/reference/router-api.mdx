@@ -21,15 +21,15 @@ The application definition. Returns an uninstantiated `TrelonBuilder` — it des
 function defineTrelon<TContext = {}>(options?: TrelonAppOptions<TContext>): TrelonBuilder<TContext>;
 ```
 
-`TrelonBuilder` methods are chainable and all return `this`:
+`TrelonBuilder` methods are chainable and immutable — each returns a new builder, widening types where needed (for example `context()`):
 
 | Method     | Type                                                      | Description                                                            |
 | :--------- | :-------------------------------------------------------- | :--------------------------------------------------------------------- |
-| `basePath` | `(path: string) => this`                                  | URL prefix for every route. Use this, never plugin options.            |
+| `basePath` | `(path: string) => TrelonBuilder<TContext>`               | URL prefix for every route. Use this, never plugin options.            |
 | `context`  | `(def: ContextDefinition) => TrelonBuilder<TBoot & TReq>` | Binds `boot` and `request` context, widening the ambient `AppContext`. |
-| `response` | `(options: ResponseOptions) => this`                      | Merges response-validation options.                                    |
-| `onError`  | `(fn: OnErrorHandler) => this`                            | Global handler for unhandled errors. Receives `(err, req)`.            |
-| `notFound` | `(fn: NotFoundHandler) => this`                           | Handler for unmatched routes. Receives `{ req, ctx }`.                 |
+| `response` | `(options: ResponseOptions) => TrelonBuilder<TContext>`  | Merges response-validation options.                                    |
+| `onError`  | `(fn: OnErrorHandler) => TrelonBuilder<TContext>`         | Global handler for unhandled errors. Receives `(err, req)`.            |
+| `notFound` | `(fn: NotFoundHandler) => TrelonBuilder<TContext>`        | Handler for unmatched routes. Receives `{ req, ctx }`.                 |
 
 ```ts title="src/trelon.ts"
 import { defineTrelon } from "@trelon/router";
@@ -64,7 +64,7 @@ export default defineTrelon()
     },
     notFound: {
       description: "Handler for paths that match no route.",
-      type: "(args: { req: TrelonRequest; ctx: TContext }) => Response | Promise<Response>",
+      type: "(cx: { req: TrelonRequest; ctx: TContext }) => Response | Promise<Response>",
     },
     "response.validate": {
       description:
@@ -158,12 +158,12 @@ Constructs a standalone, reusable middleware unit with support for fluent schema
 
 ```ts
 // 1. Short Function Signature (Unscoped, Inferred State)
-const log = middleware((_args, next) => {
+const log = middleware((_cx, next) => {
   return next({ traceId: "123" });
 });
 
 // 2. Short Function Signature (Layout-Scoped)
-const adminAuth = middleware("/admin/*", (_args, next) => {
+const adminAuth = middleware("/admin/*", (_cx, next) => {
   return next({ role: "admin" });
 });
 
@@ -180,7 +180,7 @@ const uploadMw = middleware()
 // 4. Fluent Builder (Layout-Scoped with Inherited State)
 const scopedMw = middleware("/admin/*")
   .query(z.object({ filter: z.string() }))
-  .handler(async (_args, next) => {
+  .handler(async (_cx, next) => {
     return next({ permission: "write" });
   });
 ```
@@ -208,7 +208,7 @@ const customMw = hono(cors(), (c, next) => next({ corsApplied: true }));
 - **`.requires<{ state?, services?, params?, query?, body? }>()`**: Declares required upstream preconditions across request facets. Checked at compile time by `.use(...)`.
 - **`.handler(({ ctx, req, state }, next) => ...)`**: Implements middleware logic and returns a strongly-typed `MiddlewareUnit`.
 
-For simple unvalidated middlewares, short function signatures `middleware((args, next) => ...)` and layout-scoped `middleware("/admin/*", (args, next) => ...)` are also supported. The layout ID must be a `LayoutTree` key, including the `/*` suffix.
+For simple unvalidated middlewares, short function signatures `middleware((cx, next) => ...)` and layout-scoped `middleware("/admin/*", (cx, next) => ...)` are also supported. The layout ID must be a `LayoutTree` key, including the `/*` suffix.
 
 ---
 
@@ -290,8 +290,8 @@ Unlike a `t.layout()`, both still produce a terminal route with its own `.handle
     },
     handler: {
       description:
-        "Attaches the route execution logic receiving facet-split handler args (req, ctx, state, …).",
-      type: "(fn: (ctx: Context) => Response | Promise<Response>) => RouteDefinition",
+        "Attaches the route execution logic receiving the `cx` argument (req, ctx, state, services, …).",
+      type: "(fn: (cx: RouteHandlerArgs) => Response | Promise<Response>) => RouteDefinition",
     },
   }}
 />

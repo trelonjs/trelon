@@ -32,13 +32,13 @@ describe("E2E CLI scanner and runtime dispatch", () => {
     // Root layout
     writeFileSync(
       join(routesDir, "$.tsx"),
-      'import { t } from "@trelon/router";\nexport default t.layout("/*").use(async (_args, next) => next({ root: true }));',
+      'import { t } from "@trelon/router";\nexport default t.layout("/*").use(async (_cx, next) => next({ root: true }));',
     );
 
     // Admin layout (sibling)
     writeFileSync(
       join(routesDir, "admin.ts"),
-      'import { t } from "@trelon/router";\nexport default t.layout("/admin/*").use(async (_args, next) => next({ admin: true }));',
+      'import { t } from "@trelon/router";\nexport default t.layout("/admin/*").use(async (_cx, next) => next({ admin: true }));',
     );
 
     // Root route
@@ -62,7 +62,7 @@ describe("E2E CLI scanner and runtime dispatch", () => {
     // Pathless layout: _auth.ts -> /_auth/*
     writeFileSync(
       join(routesDir, "_auth.ts"),
-      'import { t } from "@trelon/router";\nexport default t.layout("/_auth/*").use(async (_args, next) => next());',
+      'import { t } from "@trelon/router";\nexport default t.layout("/_auth/*").use(async (_cx, next) => next());',
     );
 
     // Pathless group route: _auth/profile.get.ts -> /profile
@@ -117,13 +117,13 @@ describe("E2E CLI scanner and runtime dispatch", () => {
     expect(genResult.content).toContain('"/admin/settings":');
 
     // Build routes manifest dynamically to test execution in createTrelonApp
-    const rootLayout = t.layout("/*").use(async (_args: any, next: any) => next({ root: true }));
+    const rootLayout = t.layout("/*").use(async (_cx: any, next: any) => next({ root: true }));
     const authLayout = t
       .layout("/_auth/*")
-      .use(async (_args: any, next: any) => next({ auth: true }));
+      .use(async (_cx: any, next: any) => next({ auth: true }));
     const adminLayout = t
       .layout("/admin/*")
-      .use(async (_args: any, next: any) => next({ admin: true }));
+      .use(async (_cx: any, next: any) => next({ admin: true }));
 
     const mockManifest = {
       layouts: {

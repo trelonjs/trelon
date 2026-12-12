@@ -550,7 +550,7 @@ describe("@trelon/openapi end-to-end", () => {
   it("merges postfix middleware .meta() across layout middlewares, layouts, use-site overrides, and route middlewares", async () => {
     const authErrorSchema = z.object({ message: z.string() });
     const requireAuth = t
-      .middleware(async (_args, next) => next({ user: "alice" }))
+      .middleware(async (_cx, next) => next({ user: "alice" }))
       .meta(
         openapiMeta({
           security: [{ bearerAuth: [] }],
@@ -561,7 +561,7 @@ describe("@trelon/openapi end-to-end", () => {
         }),
       );
     const requirePaidPlan = t
-      .middleware(async (_args, next) => next({ paid: true }))
+      .middleware(async (_cx, next) => next({ paid: true }))
       .meta(
         openapiMeta({
           responses: {
@@ -938,7 +938,7 @@ export default t
     const tenantBodyMw = t
       .middleware()
       .body(z.object({ tenantId: z.string(), title: z.number() }))
-      .handler(async (_args, next) => next());
+      .handler(async (_cx, next) => next());
 
     const out = await generateOpenApi({
       manifest: {
@@ -1095,7 +1095,7 @@ export default t
     const formMw = t
       .middleware()
       .body(z.object({ a: z.string() }), "form")
-      .handler(async (_args, next) => next());
+      .handler(async (_cx, next) => next());
 
     const out = await generateOpenApi({
       manifest: {

@@ -10,7 +10,7 @@ import { createTrelonApp } from "../../src/server/index.js";
 describe("Dynamic Services, Cookie Middleware, and t.hono Adapter Integration", () => {
   it("injects services via next.provide across layout hierarchy and accesses them as top-level destructured siblings", async () => {
     // Upstream layout provides a database service and auth service
-    const rootLayout = t.layout("/*").use(async (_args, next) => {
+    const rootLayout = t.layout("/*").use(async (_cx, next) => {
       const dbService = {
         findUser: (id: string) => ({ id, name: "Alice", role: "admin" }),
       };

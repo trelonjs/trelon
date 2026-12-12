@@ -26,7 +26,7 @@ describe("route & layout scaffolding", () => {
 
       expect(code).toContain('import { t } from "@trelon/router";');
       expect(code).toContain('import { json } from "@trelon/router/reply";');
-      expect(code).toContain('export default t.get("/users/:id").handler(async () => {');
+      expect(code).toContain('export default t.get("/users/:id").handler(async (cx) => {');
       expect(code).toContain('  return json({ message: "Hello from /users/:id" });');
     });
 
@@ -34,11 +34,11 @@ describe("route & layout scaffolding", () => {
       expect(routeStub("any", "/hook")).toContain('t.any("/hook", ["GET", "POST"])');
     });
 
-    it("generates a layout stub with destructured args ready to use", () => {
+    it("generates a layout stub with cx ready to use", () => {
       const code = layoutStub("/admin/*");
 
       expect(code).toContain(
-        'export default t.layout("/admin/*").use(async ({ req, ctx, state }, next) => {',
+        'export default t.layout("/admin/*").use(async (cx, next) => {',
       );
       expect(code).toContain("  return await next();");
     });
@@ -63,7 +63,7 @@ describe("route & layout scaffolding", () => {
       expect(result.routes[0]?.method).toBe("GET");
 
       const writtenContent = readFileSync(routeFile, "utf-8");
-      expect(writtenContent).toContain('export default t.get("/users/:id").handler(async () => {');
+      expect(writtenContent).toContain('export default t.get("/users/:id").handler(async (cx) => {');
       expect(writtenContent).toContain('import { json } from "@trelon/router/reply";');
     });
 
@@ -85,7 +85,7 @@ describe("route & layout scaffolding", () => {
 
       const writtenContent = readFileSync(layoutFile, "utf-8");
       expect(writtenContent).toContain(
-        'export default t.layout("/admin/*").use(async ({ req, ctx, state }, next) => {',
+        'export default t.layout("/admin/*").use(async (cx, next) => {',
       );
     });
 
@@ -104,7 +104,7 @@ describe("route & layout scaffolding", () => {
       expect(result.routes[0]?.canonicalPath).toBe("/");
 
       const writtenContent = readFileSync(routeFile, "utf-8");
-      expect(writtenContent).toContain('export default t.get("/").handler(async () => {');
+      expect(writtenContent).toContain('export default t.get("/").handler(async (cx) => {');
     });
 
     it("does not overwrite non-empty files (e.g. comments or existing handlers)", () => {

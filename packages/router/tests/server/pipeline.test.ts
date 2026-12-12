@@ -23,14 +23,14 @@ describe("createPipeline (onion execution pipeline)", () => {
   it("executes middlewares and terminal handler in onion order", async () => {
     const trace: string[] = [];
 
-    const mw1: MiddlewareHandler = async (_args, next) => {
+    const mw1: MiddlewareHandler = async (_cx, next) => {
       trace.push("mw1:enter");
       const res = await next();
       trace.push("mw1:exit");
       return res;
     };
 
-    const mw2: MiddlewareHandler = async (_args, next) => {
+    const mw2: MiddlewareHandler = async (_cx, next) => {
       trace.push("mw2:enter");
       const res = await next();
       trace.push("mw2:exit");
@@ -52,15 +52,15 @@ describe("createPipeline (onion execution pipeline)", () => {
   it("accumulates state across middleware layers via next(state)", async () => {
     let capturedState: Record<string, unknown> = {};
 
-    const mw1: MiddlewareHandler = async (_args, next) => {
+    const mw1: MiddlewareHandler = async (_cx, next) => {
       return next({ layer1: "foo" });
     };
 
-    const mw2: MiddlewareHandler = async (_args, next) => {
+    const mw2: MiddlewareHandler = async (_cx, next) => {
       return next({ layer2: "bar" });
     };
 
-    const mw3: MiddlewareHandler = async (_args, next) => {
+    const mw3: MiddlewareHandler = async (_cx, next) => {
       // next() without args preserves accumulated state
       return next();
     };
@@ -82,7 +82,7 @@ describe("createPipeline (onion execution pipeline)", () => {
   it("supports early Response return short-circuiting", async () => {
     const trace: string[] = [];
 
-    const mw1: MiddlewareHandler = async (_args, next) => {
+    const mw1: MiddlewareHandler = async (_cx, next) => {
       trace.push("mw1");
       return next();
     };
@@ -92,7 +92,7 @@ describe("createPipeline (onion execution pipeline)", () => {
       return new Response("blocked", { status: 403 });
     };
 
-    const mw3: MiddlewareHandler = async (_args, next) => {
+    const mw3: MiddlewareHandler = async (_cx, next) => {
       trace.push("mw3");
       return next();
     };
@@ -111,13 +111,13 @@ describe("createPipeline (onion execution pipeline)", () => {
   });
 
   it("supports response inspection and header mutation during unwinding", async () => {
-    const mw1: MiddlewareHandler = async (_args, next) => {
+    const mw1: MiddlewareHandler = async (_cx, next) => {
       const res = await next();
       res.headers.set("X-Pipeline-Root", "applied");
       return res;
     };
 
-    const mw2: MiddlewareHandler = async (_args, next) => {
+    const mw2: MiddlewareHandler = async (_cx, next) => {
       const res = await next();
       res.headers.set("X-Pipeline-Child", "applied");
       return res;
@@ -140,7 +140,7 @@ describe("createPipeline (onion execution pipeline)", () => {
   it("bubbles errors up through outer layers and out of pipeline", async () => {
     const trace: string[] = [];
 
-    const mw1: MiddlewareHandler = async (_args, next) => {
+    const mw1: MiddlewareHandler = async (_cx, next) => {
       try {
         return await next();
       } catch (err) {
@@ -160,7 +160,7 @@ describe("createPipeline (onion execution pipeline)", () => {
   });
 
   it("allows outer middleware to intercept and handle error into Response", async () => {
-    const mw1: MiddlewareHandler = async (_args, next) => {
+    const mw1: MiddlewareHandler = async (_cx, next) => {
       try {
         return await next();
       } catch (err) {
@@ -180,7 +180,7 @@ describe("createPipeline (onion execution pipeline)", () => {
   });
 
   it("throws if next() is called multiple times", async () => {
-    const faultyMw: MiddlewareHandler = async (_args, next) => {
+    const faultyMw: MiddlewareHandler = async (_cx, next) => {
       await next();
       return await next();
     };
@@ -195,7 +195,7 @@ describe("createPipeline (onion execution pipeline)", () => {
   it("injects services via next.provide as top-level destructured siblings", async () => {
     let capturedArgs: Record<string, unknown> = {};
 
-    const mw1: MiddlewareHandler = async (_args, next) => {
+    const mw1: MiddlewareHandler = async (_cx, next) => {
       return next.provide({ myService: { name: "service-1" } });
     };
 
@@ -222,17 +222,17 @@ describe("createPipeline (onion execution pipeline)", () => {
     let capturedChildMwServices: unknown;
     let capturedHandlerArgs: Record<string, unknown> = {};
 
-    const mw1: MiddlewareHandler = async (_args, next) => {
+    const mw1: MiddlewareHandler = async (_cx, next) => {
       return next.provide({ serviceA: "alpha" }, { user: "alice" });
     };
 
-    const mw2: MiddlewareHandler = async (args, next) => {
-      capturedChildMwServices = args.serviceA;
+    const mw2: MiddlewareHandler = async (cx, next) => {
+      capturedChildMwServices = cx.serviceA;
       return next.provide({ serviceB: "beta" });
     };
 
-    const handler = async (args: any) => {
-      capturedHandlerArgs = args;
+    const handler = async (cx: any) => {
+      capturedHandlerArgs = cx;
       return new Response("ok");
     };
 
@@ -246,12 +246,12 @@ describe("createPipeline (onion execution pipeline)", () => {
   });
 
   it("throws if next.provide is called multiple times or mixed with next()", async () => {
-    const faultyMw1: MiddlewareHandler = async (_args, next) => {
+    const faultyMw1: MiddlewareHandler = async (_cx, next) => {
       await next.provide({ s: 1 });
       return await next.provide({ s: 2 });
     };
 
-    const faultyMw2: MiddlewareHandler = async (_args, next) => {
+    const faultyMw2: MiddlewareHandler = async (_cx, next) => {
       await next();
       return await next.provide({ s: 1 });
     };
@@ -304,7 +304,7 @@ describe("createPipeline (onion execution pipeline)", () => {
     it("still throws ValidationError to middleware", async () => {
       const { context } = createHonoContextStub();
       let caught: unknown;
-      const observing: MiddlewareHandler = async (_args, next) => {
+      const observing: MiddlewareHandler = async (_cx, next) => {
         try {
           return await next();
         } catch (error) {
@@ -342,7 +342,7 @@ describe("createPipeline (onion execution pipeline)", () => {
     ];
 
     function buildChain(count: number, middleware: MiddlewareHandler): MiddlewareHandler[] {
-      const passThrough: MiddlewareHandler = (_args, next) => next();
+      const passThrough: MiddlewareHandler = (_cx, next) => next();
       return [middleware, ...Array.from({ length: count - 1 }, () => passThrough)];
     }
 
@@ -350,7 +350,7 @@ describe("createPipeline (onion execution pipeline)", () => {
       "next() returns a Promise for a synchronous handler (%s)",
       async (_name, count) => {
         let returned: unknown;
-        const probing: MiddlewareHandler = async (_args, next) => {
+        const probing: MiddlewareHandler = async (_cx, next) => {
           const result = next();
           returned = result;
           return await result;
@@ -365,7 +365,7 @@ describe("createPipeline (onion execution pipeline)", () => {
 
     it.each(layouts)("a synchronous handler throw rejects next() (%s)", async (_name, count) => {
       let outcome: unknown;
-      const catching: MiddlewareHandler = (_args, next) =>
+      const catching: MiddlewareHandler = (_cx, next) =>
         next().catch((error: unknown) => {
           outcome = error;
           return new Response("recovered", { status: 500 });
@@ -382,7 +382,7 @@ describe("createPipeline (onion execution pipeline)", () => {
       "a synchronous handler throw rejects next.provide() (%s)",
       async (_name, count) => {
         let outcome: unknown;
-        const catching: MiddlewareHandler = (_args, next) =>
+        const catching: MiddlewareHandler = (_cx, next) =>
           next.provide({ svc: 1 }).catch((error: unknown) => {
             outcome = error;
             return new Response("recovered", { status: 500 });
@@ -399,7 +399,7 @@ describe("createPipeline (onion execution pipeline)", () => {
       "calling next() twice rejects instead of throwing (%s)",
       async (_name, count) => {
         let secondCall: unknown;
-        const doubleCalling: MiddlewareHandler = async (_args, next) => {
+        const doubleCalling: MiddlewareHandler = async (_cx, next) => {
           await next();
           secondCall = next();
           return await (secondCall as Promise<Response>).catch(() => new Response("second failed"));
@@ -430,7 +430,7 @@ describe("createPipeline (onion execution pipeline)", () => {
     });
 
     it("reports the index of the offending middleware", async () => {
-      const good: MiddlewareHandler = (_args, next) => next();
+      const good: MiddlewareHandler = (_cx, next) => next();
       const bad = (async () => "nope") as unknown as MiddlewareHandler;
       const pipeline = createPipeline([good, bad], () => new Response("ok"));
 
@@ -441,13 +441,13 @@ describe("createPipeline (onion execution pipeline)", () => {
 
     it("surfaces terminal validation failures as a rejection of next()", async () => {
       let outcome: unknown;
-      const catching: MiddlewareHandler = (_args, next) =>
+      const catching: MiddlewareHandler = (_cx, next) =>
         next().catch((error: unknown) => {
           outcome = error;
           return new Response("recovered", { status: 400 });
         });
       const pipeline = createPipeline(
-        [catching, (_args, next) => next()],
+        [catching, (_cx, next) => next()],
         () => new Response("ok"),
         { params: rejectingParams },
       );
@@ -460,8 +460,8 @@ describe("createPipeline (onion execution pipeline)", () => {
     it("exposes merged state and services on ctx while the handler runs", async () => {
       const ctx: Record<string, unknown> = {};
       let seen: { state: unknown; services: unknown } | undefined;
-      const first: MiddlewareHandler = (_args, next) => next.provide({ a: 1 }, { s: 1 });
-      const second: MiddlewareHandler = (_args, next) => next.provide({ b: 2 }, { t: 2 });
+      const first: MiddlewareHandler = (_cx, next) => next.provide({ a: 1 }, { s: 1 });
+      const second: MiddlewareHandler = (_cx, next) => next.provide({ b: 2 }, { t: 2 });
       const pipeline = createPipeline([first, second], () => {
         seen = { state: ctx.state, services: ctx.services };
         return new Response("ok");

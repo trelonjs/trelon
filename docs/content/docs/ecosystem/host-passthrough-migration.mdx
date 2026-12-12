@@ -89,7 +89,7 @@ Or add the host file manually:
   </Tab>
 </Tabs>
 
-`@trelon/plugin` detects `src/server.node.ts` or `src/server.ts` automatically and wires unmatched requests through `mountFetchHost` (`@trelon/router/server/serve`) / `mountNodeHost` (`@trelon/router/server/serve/node`).
+`@trelon/plugin` detects either file automatically and forwards unmatched requests to your host app.
 
 <Callout type="warn" title="Node Hosts and Edge Presets">
   Express and Fastify rely on Node.js HTTP APIs and cannot be combined with edge presets like

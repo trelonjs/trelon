@@ -51,6 +51,15 @@ const api = createClient<AppManifest>({
       type: "typeof fetch",
       default: "globalThis.fetch",
     },
+    onRequest: {
+      description:
+        "Intercept outgoing requests; return a replacement Request, or a Response to short-circuit.",
+      type: "(req: Request) => Request | Response | Promise<Request | Response | void> | void",
+    },
+    onResponse: {
+      description: "Intercept responses before they reach the caller; return a replacement Response.",
+      type: "(res: Response, req: Request) => Response | Promise<Response | void> | void",
+    },
   }}
 />
 
@@ -208,9 +217,9 @@ A `never` accessor is a compile error if you call it, so `await res.json()` on a
 
 `TJson` for `await res.json()` is resolved automatically (`.returns()` is not required):
 
-1. **Handler inference (default)**: When `.returns()` is omitted, `TJson` is the union of successful `ReplyOf<Status, Body>` types (`200`–`226`) from handler reply helpers (`json()`, `ok()`, `created()`, etc.).
-2. **`returns[status]` override**: If the route declares `.returns()` with at least one successful status key, `TJson` is the union of those schemas' output types instead of handler inference. Every success status counts, not just `200` — `.returns({ 201: schema })` overrides `TJson` on a `created()` route, and `.returns({ 200: A, 201: B })` yields `A | B`. Error-only maps such as `.returns({ 404: schema })` declare no success status, so `TJson` stays on handler inference.
-3. **Fallback**: `unknown` if neither source is available.
+1. **Handler inference (default)** — the union of successful reply-helper payloads (`200`–`226`) from what the handler returns.
+2. **`.returns()` override** — if the route declares any successful (`2xx`) status, those schemas' output types replace handler inference (`.returns({ 200: A, 201: B })` yields `A | B`). Error-only maps keep handler inference.
+3. **Fallback** — `unknown`.
 
 ### `safe()` — Value-Based Error Handling
 
@@ -240,7 +249,7 @@ if (result.isSuccess) {
 
 So `undefined` is the empty-data signal for **JSON** routes only — a `204`, `noContent()`, or an empty JSON body. An empty `text()` reply is `""` and an empty `blob()` reply is an empty `Blob`, so do not treat `undefined` as the empty case for those formats.
 
-Note the difference from oRPC's `safe()`: there is no `isDefined` discriminant, because Trelon describes errors as **status codes** on `.returns()` rather than separate error definitions. `status` carries that distinction. A transport failure (offline, abort, DNS) still rejects, so keep `try/catch` for network errors.
+There is no `isDefined` discriminant: errors are distinguished by `status`, not separate error definitions. Transport failures (offline, abort, DNS) still reject — keep `try/catch` for network errors.
 
 ---
 

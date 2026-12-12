@@ -85,7 +85,7 @@ export default t.get("/orders").handler(async ({ ctx }) => {
 
 ### A Note on `ctx.context`
 
-At runtime the underlying Hono `Context` is attached as `ctx.context`. It is deliberately omitted from the ambient types so handlers stay runtime-agnostic; library authors can assert it when they genuinely need the escape hatch.
+At runtime `ctx.context` is the underlying Hono context. It is deliberately untyped — assert it when you need the escape hatch.
 
 ---
 

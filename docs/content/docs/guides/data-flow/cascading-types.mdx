@@ -96,21 +96,13 @@ return jar.flush(await next.provide({ cookies: jar }));
 
 ## 3. Why Two Channels?
 
-| Question                                 | Answer | Channel                     |
-| :--------------------------------------- | :----- | :-------------------------- |
-| Does it exist on every route?            | Yes    | `ctx` via `createContext`   |
-| Does it only exist after a guard passes? | Yes    | `state`                     |
-| Is it a live object or helper?           | Yes    | services via `next.provide` |
-
-Putting a live database client on `state` would make every `state` shape non-serializable and blur what a "logged in user" means. Keeping them apart means `state` stays plain data, while services stay interchangeable.
+`ctx` exists on every route, `state` only exists after a guard passes, and services carry live objects that would pollute serializable `state`. See [Request Lifecycle](/docs/how-it-works/request-lifecycle) for the full rationale.
 
 ---
 
 ## 4. Where the Types Come From
 
-None of this requires importing a type. The generated `routes.gen.ts` emits a `LayoutHierarchy` mapping that records each layout's parent chain, and the route builder walks it at the type level to assemble the handler's arguments.
-
-That mechanism is explained in [Type-Safety Model](/docs/how-it-works/type-safety-model).
+No imports needed: the generated `LayoutHierarchy` records each layout's parent chain, and the builder assembles `state` and services from it. See [Type-Safety Model](/docs/how-it-works/type-safety-model).
 
 ---
 

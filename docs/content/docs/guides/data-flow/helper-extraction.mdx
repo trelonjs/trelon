@@ -36,11 +36,11 @@ async function fetchOrders({ ctx, req }: RouteContext) {
   return ctx.db.order.findMany({ where: { userId: req.params.id } });
 }
 
-export default GET.handler(async (args) => {
-  const user = await fetchUser(args);
+export default GET.handler(async (cx) => {
+  const user = await fetchUser(cx);
   if (!user) return notFound({ message: "User not found" });
 
-  const orders = await fetchOrders(args);
+  const orders = await fetchOrders(cx);
   return ok({ user, orders });
 });
 ```

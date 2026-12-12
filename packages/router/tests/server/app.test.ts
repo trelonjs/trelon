@@ -433,7 +433,7 @@ describe("createTrelonApp and Hono runtime dispatch", () => {
     });
 
     it("executes layout-scoped middleware and injects state and services into ctx.state and ctx.services", async () => {
-      const adminLayout = t.layout("/admin/*").use(async (_args, next) => {
+      const adminLayout = t.layout("/admin/*").use(async (_cx, next) => {
         return await next.provide(
           { authService: { getRole: () => "superadmin" } },
           { user: "admin-1" },

@@ -274,13 +274,13 @@ Keep `response.validate` off in tests unless you are specifically testing valida
 | Happy path    | `2xx` and a payload assertion   | Proves `state` and `ctx` reach the handler         |
 | Error path    | The `.onError()` output         | Proves unhandled errors don't leak internals       |
 
-Not worth unit-testing inside Trelon: the routing table (the generated manifest already encodes it), or the 4-way facet splitting (covered by `tsc`).
+Not worth unit-testing inside Trelon: the routing table (the generated manifest already encodes it), or the handler argument types (covered by `tsc`).
 
 ---
 
 ## 9. Related
 
 - [CI Typecheck](/docs/reference/config#4-ci-typecheck) — pair `trelon generate && tsc --noEmit` with `vitest run`.
-- [Helper Extraction](/docs/guides/data-flow/helper-extraction) — pure helpers are easier to unit-test than handlers; narrow them with `Pick` on the handler args.
+- [Helper Extraction](/docs/guides/data-flow/helper-extraction) — pure helpers are easier to unit-test than handlers; narrow them with `Pick` on the `cx` argument.
 - [Hono testing guide](https://hono.dev/docs/guides/testing) — upstream reference for `app.request()`.
 - [Build a Protected API](/docs/tutorials/build-a-protected-api) — the tutorial you can copy these tests from.

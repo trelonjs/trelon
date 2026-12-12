@@ -368,13 +368,11 @@ inferred content:
 
 1. **`.returns({...})` contracts** — one schema per declared status, converted with output
    semantics. Statuses `204` and `304` emit no content.
-2. **TypeScript return analysis** — the generator loads `routes.gen.ts` with the TypeScript
-   compiler and unwraps the handler's `TypedResponse` union plus every middleware in the chain.
-   Early returns like `unauthorized({ ... })` or `forbidden({ reason })` become documented
-   responses with no annotation at all. Same-status branches merge into an `anyOf` union, and the
-   reply helper picks the media type (`json`, `text`, `html`, `binary`/`stream`, `redirect`).
-   Non-`TypedResponse` returns from a handler fall back to a bare `200` (`{ description: "OK" }`),
-   while middleware `next()` returns are ignored.
+2. **TypeScript return analysis** — the generator unwraps the handler's `TypedResponse` union plus
+   every middleware in the chain, so early returns like `unauthorized({ ... })` become documented
+   responses with no annotation. Same-status branches merge into `anyOf`; the reply helper picks
+   the media type. Non-`TypedResponse` returns fall back to a bare `200`; middleware `next()`
+   returns are ignored.
 3. **Automatic 422** — emitted only when some schema in the chain defines `.params()`, `.query()`,
    or `.body()` input, referencing the shared `ValidationError` component.
 4. **`.meta(openapi({ responses }))`** — enriches existing statuses (`description`, `headers`, `links`,
@@ -385,12 +383,9 @@ inferred content:
 6. **Fallback 200** — OpenAPI 3.1 requires at least one response, so a bare `{ description: "OK" }`
    is emitted when nothing else is known.
 
-The automatic 422 references `#/components/schemas/ValidationError`, matching
-`@trelon/router/server`'s validation error envelope. If a user-defined schema already occupies that
-name, the envelope is registered under the first free `TrelonValidationError`, `TrelonValidationError2`,
-… name instead, so the user schema is never overwritten. When TypeScript also infers a 422 payload
-from the handler or middleware returns, both reachable shapes are advertised as an `anyOf`. The
-component is omitted from the document entirely when no route needs it.
+The automatic 422 references `#/components/schemas/ValidationError`. If your own schema takes that
+name, the envelope is registered under the first free `TrelonValidationError` variant instead. The
+component is omitted entirely when no route needs it.
 
 <Callout type="info" title="Overriding the 422 schema">
   Pass `responses: { 422: { description: "...", schema: mySchema } }` to replace the default

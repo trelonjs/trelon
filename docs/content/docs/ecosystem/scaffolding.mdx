@@ -24,7 +24,7 @@ pnpm create trelon@latest my-app --framework none --preset node-server --validat
 | `--host`            | `none`, `express`, `fastify`, `hono`, `elysia`                                                     | `none`                      | Generates a host pass-through entry next to an existing server. API-only and Vite projects only.       |
 | `--validator`, `-v` | `zod`, `valibot`, `arktype`, `none`                                                                | `zod`                       | Standard Schema validator added to the scaffold, plus a sample schema.                                 |
 | `--db`              | `drizzle`, `prisma`, `kysely`, `none`                                                              | `none`                      | Database addon. Writes a client module and a starter schema, and wires it into `createContext()` boot. |
-| `--driver`          | `sqlite`, `postgres`, `mysql`                                                                      | driver for the selected ORM | Database driver used by the `--db` addon. Required when `--db` is not `none`.                          |
+| `--driver`          | `sqlite`, `postgres`, `mysql`                                                                      | `sqlite`                    | Database driver used by the `--db` addon. Defaults to `sqlite` when omitted.                           |
 | `--logger`, `-l`    | `pino`, `winston`, `none`                                                                          | `none`                      | Logger addon, wired into `ctx.logger` in boot context.                                                 |
 | `--skill`           | boolean                                                                                            | `true`                      | Install the Trelon agent skill with the `skills` CLI. Pass `--no-skill` to skip.                       |
 | `--skip-install`    | boolean                                                                                            | `false`                     | Skip dependency installation. Does not skip the agent skill.                                           |
@@ -45,7 +45,7 @@ pnpm create trelon@latest orders-api \
   -y
 ```
 
-This produces `src/trelon.ts`, `src/context.ts` with `db` and `logger` already in boot context, `src/routes/` with a root layout and health route, and a `trelon.config.ts`.
+This produces `src/trelon.ts`, `src/context.ts` with `db` and `logger` already in boot context, `src/routes/` with a root layout and an index route, and a `trelon.config.ts`.
 
 ---
 

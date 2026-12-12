@@ -26,11 +26,11 @@ function catchResponse(err: unknown): Response {
 
 function withMiddlewareRequest(handler: MiddlewareHandler, mountPath: string): MiddlewareHandler {
   const compiledMount = compileMountPath(mountPath);
-  return (args, next) => {
-    const req = createMiddlewareRequest(args.req, compiledMount);
-    (args as Record<string, unknown>).req = req;
-    (args as Record<string, unknown>).params = req.params;
-    return handler(args, next);
+  return (cx, next) => {
+    const req = createMiddlewareRequest(cx.req, compiledMount);
+    (cx as Record<string, unknown>).req = req;
+    (cx as Record<string, unknown>).params = req.params;
+    return handler(cx, next);
   };
 }
 
