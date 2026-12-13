@@ -5,7 +5,7 @@
   "active": "/routes/index.get.ts",
   "files": {
     "/trelon.ts": "import { createContext, defineTrelon } from \"@trelon/router\";\n\nconst context = createContext({\n  request: () => ({ requestId: crypto.randomUUID() }),\n});\n\nexport default defineTrelon().context(context);\n",
-    "/routes/index.get.ts": "import { t } from \"@trelon/router\";\nimport { json } from \"@trelon/router/reply\";\n\nexport default t.get(\"/\").handler(async () => {\n  return json({ message: \"Hello from /\" });\n});\n",
+    "/routes/index.get.ts": "import { t } from \"@trelon/router\";\nimport { json } from \"@trelon/router/reply\";\n\nexport default t.get(\"/\").handler(async (cx) => {\n  return json({ message: \"Hello from /\" });\n});\n",
     "/routes/users/$id.get.ts": "import { t } from \"@trelon/router\";\nimport { json } from \"@trelon/router/reply\";\nimport z from \"zod\";\n\nexport default t\n  .get(\"/users/:id\")\n  .params(z.object({ id: z.string().min(1) }))\n  .query(z.object({ full: z.boolean().optional() }))\n  .handler(async ({ req, ctx, state }) => {\n    return json({\n      id: req.params.id,\n      full: req.query.full ?? false,\n      requestId: ctx.requestId,\n      tookMs: Date.now() - state.startedAt,\n    });\n  });\n",
     "/routes/$.ts": "import { t } from \"@trelon/router\";\n\nexport default t.layout(\"/*\").use(async (_cx, next) => {\n  // Root layout middleware: inherited by every route beneath it.\n  const start = Date.now();\n  return await next({ startedAt: start });\n});\n"
   }
