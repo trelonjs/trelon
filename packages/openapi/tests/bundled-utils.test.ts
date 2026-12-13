@@ -5,8 +5,8 @@ import { describe, expect, it } from "vitest";
 
 /**
  * `@trelon/utils` is a devDependency bundled into `dist` by tsdown, never published.
- * A leaked import would break every consumer. Turbo's `test` task depends on
- * `build`, so `dist` exists here; a direct vitest run without a build skips.
+ * A leaked import would break every consumer. The root `test` script builds
+ * packages first, so `dist` exists here; a direct vitest run without a build skips.
  */
 describe("dist bundles @trelon/utils", () => {
   it("no dist output imports @trelon/utils", () => {
