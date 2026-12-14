@@ -14,16 +14,16 @@ import {
 const tempDirs: string[] = [];
 
 function makeTempProject(): string {
-  const dir = mkdtempSync(join(tmpdir(), "taser-cli-plugins-"));
+  const dir = mkdtempSync(join(tmpdir(), "trelon-cli-plugins-"));
   tempDirs.push(dir);
   mkdirSync(join(dir, "src/routes"), { recursive: true });
   writeFileSync(
-    join(dir, "src/taser.ts"),
-    'import { t } from "@taserjs/router"; export default t.app();\n',
+    join(dir, "src/trelon.ts"),
+    'import { t } from "@trelon/router"; export default t.app();\n',
   );
   writeFileSync(
     join(dir, "src/routes/index.get.ts"),
-    'import { t } from "@taserjs/router"; export default t.get("/").handler(() => new Response("ok"));\n',
+    'import { t } from "@trelon/router"; export default t.get("/").handler(() => new Response("ok"));\n',
   );
   return dir;
 }
@@ -34,7 +34,7 @@ afterEach(() => {
   }
 });
 
-describe("TaserPlugin execution", () => {
+describe("TrelonPlugin execution", () => {
   it("runs plugin.generate after routes.gen.ts and embeds runtimePlugins into routes.gen.ts", async () => {
     const cwd = makeTempProject();
     let seenRouteCount = 0;
@@ -57,7 +57,7 @@ describe("TaserPlugin execution", () => {
 
     const base = executeGenerate({ cwd, config });
     expect(base).not.toBeNull();
-    expect(base!.generateResult.content).toContain("createTaserApp(routeManifest, taser);");
+    expect(base!.generateResult.content).toContain("createTrelonApp(routeManifest, trelon);");
 
     const updated = await executeGeneratePlugins({ cwd, config }, base!);
     expect(seenRouteCount).toBe(1);
@@ -67,9 +67,9 @@ describe("TaserPlugin execution", () => {
     const finalManifest = readFileSync(base!.generateResult.manifestPath, "utf-8");
     expect(finalManifest).toContain('import openapiPlugin from "./openapi.gen.js";');
     expect(finalManifest).toContain(
-      "createTaserApp(routeManifest, taser, { plugins: [openapiPlugin] });",
+      "createTrelonApp(routeManifest, trelon, { plugins: [openapiPlugin] });",
     );
-    expect(readFileSync(join(cwd, "src/.taserjs/openapi.json"), "utf-8")).toBe(
+    expect(readFileSync(join(cwd, "src/.trelon/openapi.json"), "utf-8")).toBe(
       '{"openapi":"3.1.0"}',
     );
   });
@@ -100,7 +100,7 @@ describe("TaserPlugin execution", () => {
     enabled = false;
     const second = await runner.run({ cwd, config, watch: false });
     expect(second!.generateResult.content).not.toContain("import p from");
-    expect(second!.generateResult.content).toContain("createTaserApp(routeManifest, taser);");
+    expect(second!.generateResult.content).toContain("createTrelonApp(routeManifest, trelon);");
     runner.dispose();
   });
 
@@ -133,12 +133,12 @@ describe("TaserPlugin execution", () => {
     // Add a new route and re-run in watch mode: manifest must keep plugin wiring immediately
     writeFileSync(
       join(cwd, "src/routes/health.get.ts"),
-      'import { t } from "@taserjs/router"; export default t.get("/health").handler(() => new Response("ok"));\n',
+      'import { t } from "@trelon/router"; export default t.get("/health").handler(() => new Response("ok"));\n',
     );
 
     const immediate = await runner.run({ cwd, config, watch: true });
     expect(immediate!.generateResult.content).toContain(
-      "createTaserApp(routeManifest, taser, { plugins: [openApiRuntimePlugin] });",
+      "createTrelonApp(routeManifest, trelon, { plugins: [openApiRuntimePlugin] });",
     );
 
     await vi.waitFor(() => expect(generateCalls).toBe(2));
@@ -179,7 +179,7 @@ describe("TaserPlugin execution", () => {
     await runner.run({ cwd, config, watch: true });
     await vi.waitFor(() => expect(succeeded).toBe(1));
 
-    const manifestPath = join(cwd, "src/.taserjs/routes.gen.ts");
+    const manifestPath = join(cwd, "src/.trelon/routes.gen.ts");
     expect(readFileSync(manifestPath, "utf-8")).toContain("{ plugins: [okPlugin] }");
     runner.dispose();
   });

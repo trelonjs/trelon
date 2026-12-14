@@ -4,22 +4,21 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "clean": "rimraf dist .output .taserjs .nitro",
-    "pretypecheck": "taser generate",
+    "clean": "rimraf dist .output .trelon .nitro",
+    "pretypecheck": "trelon generate",
     "dev": "nitro dev",
     "build": "nitro build",
     "start": "node .output/server/index.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@taserjs/client": "workspace:*",
-    "@taserjs/router": "workspace:*",
-    "@taserjs/runtime": "workspace:*",
+    "@trelon/client": "workspace:*",
+    "@trelon/router": "workspace:*",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@taserjs/cli": "workspace:*",
-    "@taserjs/plugin": "workspace:*",
+    "@trelon/cli": "workspace:*",
+    "@trelon/plugin": "workspace:*",
     "@types/node": "^26.6.11",
     "nitro": "3.0.261103-rc",
     "rimraf": "^6.1.4",

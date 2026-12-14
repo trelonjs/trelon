@@ -1,6 +1,6 @@
-import { openapi } from "@taserjs/openapi";
-import { middleware } from "@taserjs/router";
-import { forbidden, unauthorized } from "@taserjs/router/reply";
+import { openapi } from "@trelon/openapi";
+import { middleware } from "@trelon/router";
+import { forbidden, unauthorized } from "@trelon/router/reply";
 
 /** Mirrors the map in the Build a Protected API tutorial. */
 const USERS = new Map([

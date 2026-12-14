@@ -7,7 +7,7 @@ import {
   CookieJar,
   resolveCookieJarConfig,
   type CookieJarOptions,
-  type TaserCookieJar,
+  type TrelonCookieJar,
 } from "./cookie-jar.js";
 
 export type {
@@ -16,7 +16,7 @@ export type {
   CookieOptions,
   CookiePrefixOptions,
   SignedCookie,
-  TaserCookieJar,
+  TrelonCookieJar,
 };
 
 /**
@@ -26,7 +26,7 @@ export type {
  */
 export function cookie(
   options?: CookieJarOptions,
-): MiddlewareDefinition<{ cookies: TaserCookieJar }> {
+): MiddlewareDefinition<{ cookies: TrelonCookieJar }> {
   const config = resolveCookieJarConfig(options);
 
   return middleware(async ({ req, ctx }, next) => {

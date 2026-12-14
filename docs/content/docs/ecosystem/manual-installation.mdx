@@ -1,6 +1,6 @@
 ---
 title: Manual Installation
-description: "Add Taser.js to an existing project by hand: install the packages, wire the Vite plugin, configure TypeScript, and run your first route."
+description: "Add Trelon to an existing project by hand: install the packages, wire the Vite plugin, configure TypeScript, and run your first route."
 icon: PackagePlus
 ---
 
@@ -9,11 +9,11 @@ import { Step, Steps } from "fumadocs-ui/components/steps";
 import { Callout } from "fumadocs-ui/components/callout";
 import { Card, Cards } from "fumadocs-ui/components/card";
 
-The [Quickstart](/docs/tutorials/quickstart) uses `create-taserjs` to generate a project. Use this page
-when you already have a codebase and want to add Taser.js to it, or when you want to understand every
+The [Quickstart](/docs/tutorials/quickstart) uses `create-trelon` to generate a project. Use this page
+when you already have a codebase and want to add Trelon to it, or when you want to understand every
 file the scaffolder writes.
 
-Taser.js is a Vite plugin at its core. It turns a `src/routes/` directory into a generated manifest,
+Trelon is a Vite plugin at its core. It turns a `src/routes/` directory into a generated manifest,
 which compiles into a standard Hono app. Nitro and the fullstack framework plugins are optional layers
 on top.
 
@@ -26,37 +26,37 @@ on top.
     ### Install dependencies
 
     You need the router at runtime, the Vite plugin and CLI at build time, and a Standard Schema
-    validator of your choice. `srvx` and `hono` come in as dependencies of `@taserjs/runtime` — you do
+    validator of your choice. `srvx` and `hono` come in as dependencies of `@trelon/router` — you do
     not install them directly.
 
     <Tabs items={["pnpm", "npm", "bun", "yarn"]} groupId="package-manager">
       <Tab value="pnpm">
         ```bash
-        pnpm add @taserjs/router @taserjs/runtime zod
-        pnpm add -D @taserjs/cli @taserjs/plugin vite typescript
+        pnpm add @trelon/router zod
+        pnpm add -D @trelon/cli @trelon/plugin vite typescript
         ```
       </Tab>
       <Tab value="npm">
         ```bash
-        npm install @taserjs/router @taserjs/runtime zod
-        npm install -D @taserjs/cli @taserjs/plugin vite typescript
+        npm install @trelon/router zod
+        npm install -D @trelon/cli @trelon/plugin vite typescript
         ```
       </Tab>
       <Tab value="bun">
         ```bash
-        bun add @taserjs/router @taserjs/runtime zod
-        bun add -d @taserjs/cli @taserjs/plugin vite typescript
+        bun add @trelon/router zod
+        bun add -d @trelon/cli @trelon/plugin vite typescript
         ```
       </Tab>
       <Tab value="yarn">
         ```bash
-        yarn add @taserjs/router @taserjs/runtime zod
-        yarn add -D @taserjs/cli @taserjs/plugin vite typescript
+        yarn add @trelon/router zod
+        yarn add -D @trelon/cli @trelon/plugin vite typescript
         ```
       </Tab>
     </Tabs>
 
-    Add `@taserjs/client` too if a frontend in the same repo will call this API with the typed client.
+    Add `@trelon/client` too if a frontend in the same repo will call this API with the typed client.
 
   </Step>
 
@@ -74,7 +74,7 @@ on top.
         "dev": "vite",
         "build": "vite build",
         "start": "node dist/serve.mjs",
-        "pretypecheck": "taser generate",
+        "pretypecheck": "trelon generate",
         "typecheck": "tsc --noEmit -p tsconfig.json"
       }
     }
@@ -89,8 +89,8 @@ on top.
   <Step>
     ### Configure TypeScript
 
-    The generated manifest augments `@taserjs/router` ambiently. That only works when the generated
-    file is part of your TypeScript program, so `src/.taserjs/**/*` must be included — either
+    The generated manifest augments `@trelon/router` ambiently. That only works when the generated
+    file is part of your TypeScript program, so `src/.trelon/**/*` must be included — either
     explicitly, or via a `src/**/*` glob that covers it.
 
     ```json title="tsconfig.json"
@@ -104,7 +104,7 @@ on top.
         "isolatedModules": true,
         "noEmit": true
       },
-      "include": ["src/**/*", "src/.taserjs/**/*", "taserjs.config.ts", "vite.config.ts"]
+      "include": ["src/**/*", "src/.trelon/**/*", "trelon.config.ts", "vite.config.ts"]
     }
     ```
 
@@ -121,10 +121,10 @@ on top.
 
     ```ts title="vite.config.ts"
     import { defineConfig } from "vite";
-    import { taser } from "@taserjs/plugin/vite";
+    import { trelon } from "@trelon/plugin/vite";
 
     export default defineConfig({
-      plugins: [taser()],
+      plugins: [trelon()],
     });
     ```
 
@@ -134,19 +134,19 @@ on top.
   </Step>
 
   <Step>
-    ### Create `taserjs.config.ts`
+    ### Create `trelon.config.ts`
 
     This file tells the CLI and the bundler plugins where your code lives, so route discovery behaves
     identically in dev, build, and CI.
 
-    ```ts title="taserjs.config.ts"
-    import { defineConfig } from "@taserjs/cli";
+    ```ts title="trelon.config.ts"
+    import { defineConfig } from "@trelon/cli";
 
     export default defineConfig({
       serverDir: "src",
       routesDir: "routes",
-      outputDir: ".taserjs",
-      app: "taser.ts",
+      outputDir: ".trelon",
+      app: "trelon.ts",
     });
     ```
 
@@ -159,7 +159,7 @@ on top.
     ### Create the context
 
     ```ts title="src/context.ts"
-    import { createContext } from "@taserjs/router";
+    import { createContext } from "@trelon/router";
 
     export const context = createContext({
       boot: () => ({
@@ -179,15 +179,15 @@ on top.
   <Step>
     ### Create the application definition
 
-    ```ts title="src/taser.ts"
-    import { defineTaser } from "@taserjs/router";
+    ```ts title="src/trelon.ts"
+    import { defineTrelon } from "@trelon/router";
 
     import { context } from "./context.js";
 
-    export default defineTaser().context(context);
+    export default defineTrelon().context(context);
     ```
 
-    This file must default-export `defineTaser()`. It is deliberately uninstantiated: it imports no
+    This file must default-export `defineTrelon()`. It is deliberately uninstantiated: it imports no
     routes, so it is safe to load from tests and tooling.
 
   </Step>
@@ -196,11 +196,11 @@ on top.
     ### Add your first route
 
     ```ts title="src/routes/index.get.ts"
-    import { t } from "@taserjs/router";
-    import { json } from "@taserjs/router/reply";
+    import { t } from "@trelon/router";
+    import { json } from "@trelon/router/reply";
 
     export default t.get("/").handler(({ ctx }) => {
-      return json({ message: "Welcome to Taser.js!", requestId: ctx.requestId });
+      return json({ message: "Welcome to Trelon!", requestId: ctx.requestId });
     });
     ```
 
@@ -211,7 +211,7 @@ on top.
     curl http://localhost:3000/
     ```
 
-    Run `pnpm exec taser generate` once if your editor needs the manifest before `pnpm dev` starts.
+    Run `pnpm exec trelon generate` once if your editor needs the manifest before `pnpm dev` starts.
 
   </Step>
 </Steps>
@@ -242,14 +242,14 @@ containerized Node server with no application changes.
     ```ts title="vite.config.ts"
     import { defineConfig } from "vite";
     import { nitro } from "nitro/vite";
-    import { taser } from "@taserjs/plugin/vite";
+    import { trelon } from "@trelon/plugin/vite";
 
     export default defineConfig({
-      plugins: [taser(), nitro()],
+      plugins: [trelon(), nitro()],
     });
     ```
 
-    Order matters: `taser()` must come before `nitro()` so Nitro receives the compiled app as its
+    Order matters: `trelon()` must come before `nitro()` so Nitro receives the compiled app as its
     handler.
 
   </Step>
@@ -275,14 +275,14 @@ containerized Node server with no application changes.
 ## 3. Replacing an Existing Server
 
 If you already have an Express, Fastify, Hono, or Elysia app, you do not need to migrate it in one go.
-Add a host entry and Taser.js will serve the routes it matches while forwarding everything else to your
+Add a host entry and Trelon will serve the routes it matches while forwarding everything else to your
 existing server:
 
 - **`src/server.node.ts`** for Node HTTP hosts (Express, Fastify)
 - **`src/server.ts`** for Web Fetch hosts (Hono, Elysia, plain `fetch`)
 
 The plugin detects either file automatically. The incremental migration playbook, including an
-Express-to-Taser concept table, is in [Host Pass-Through](/docs/ecosystem/host-passthrough-migration).
+Express-to-Trelon concept table, is in [Host Pass-Through](/docs/ecosystem/host-passthrough-migration).
 
 <Callout type="info" title="Node hosts cannot target edge runtimes">
   Express and Fastify depend on Node HTTP APIs and will not run on `cloudflare-module`. Use
@@ -302,7 +302,7 @@ Express-to-Taser concept table, is in [Host Pass-Through](/docs/ecosystem/host-p
   <Card
     title="Config Reference"
     href="/docs/reference/config"
-    description="Every taserjs.config.ts option plus the CI typecheck workflow."
+    description="Every trelon.config.ts option plus the CI typecheck workflow."
   />
   <Card
     title="Deployment"

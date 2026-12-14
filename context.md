@@ -1,4 +1,4 @@
-# Taser.js Architecture
+# Trelon Architecture
 
 Type-safe, file-based routing and middleware composition engine backed by Hono.
 
@@ -9,23 +9,23 @@ The type-safe builder and composer for routes, schemas, and cascading middleware
 _Avoid_: Server, engine, framework
 
 **Runtime**:
-The execution layer that consumes the route manifest, registers handlers and middlewares onto a Hono instance, and wires execution context.
+The execution layer that consumes the route manifest, registers handlers and middlewares onto a Hono instance, and wires execution context. Ships as the `@trelon/router/server` subpath export (with `@trelon/router/server/serve` and `@trelon/router/server/serve/node` for host mounting); the `@trelon/router` root export does not include it.
 _Avoid_: Server host, HTTP handler, listener
 
-**TaserApp**:
-The configured Hono application instance compiled and returned by `createTaserApp()`.
+**TrelonApp**:
+The configured Hono application instance compiled and returned by `createTrelonApp()`.
 _Avoid_: Server instance, express app
 
 **Standalone Serve Shim**:
-The internal runner entry emitted at `.taserjs/serve.ts` (or virtual ID) during Vite SSR build that imports `routes.gen.ts`, configures `FastResponse`, and binds `app` to `srvx/node` `serve(app)` for zero-boilerplate standalone production hosting.
+The internal runner entry emitted at `.trelon/serve.ts` (or virtual ID) during Vite SSR build that imports `routes.gen.ts`, configures `FastResponse`, and binds `app` to `srvx/node` `serve(app)` for zero-boilerplate standalone production hosting.
 _Avoid_: server.ts, host wrapper, server entry, express server
 
-**TaserDefinition**:
-The declarative, uninstantiated application configuration created via `defineTaser()` capturing base path, application context, not-found handlers, and error handlers without loading or creating a server instance.
+**TrelonDefinition**:
+The declarative, uninstantiated application configuration created via `defineTrelon()` capturing base path, application context, not-found handlers, and error handlers without loading or creating a server instance.
 _Avoid_: App config, server options, app instance
 
 **Generated Runtime Entry**:
-The generated module emitted at `src/.taserjs/routes.gen.ts` that imports the application definition from `src/taser.ts`, compiles the routing pipeline via `createTaserApp(routeManifest, taser)`, exports the runnable Hono `app`, and augments ambient router types.
+The generated module emitted at `src/.trelon/routes.gen.ts` that imports the application definition from `src/trelon.ts`, compiles the routing pipeline via `createTrelonApp(routeManifest, trelon)`, exports the runnable Hono `app`, and augments ambient router types.
 _Avoid_: Virtual entry, bundle output, main entry, routes.d.ts
 
 **Request Facet (`req`)**:
@@ -45,11 +45,11 @@ Request-scoped values accumulated down the directory layout hierarchy via `next(
 _Avoid_: Session data, local state, context
 
 **Manifest**:
-The static TypeScript file structure emitted by `@taserjs/plugin` into `.taserjs/routes.gen.ts` describing all discovered routes, layouts, and handlers.
+The static TypeScript file structure emitted by `@trelon/plugin` into `.trelon/routes.gen.ts` describing all discovered routes, layouts, and handlers.
 _Avoid_: Virtual module, route registry, routing table, split dts
 
 **AppManifest**:
-The composite manifest type combining both `RouteManifest` and `LayoutManifest` exported from `routes.gen.ts`, used by `@taserjs/client` to construct type-safe RPC proxies and statically infer route input/output across the entire middleware layout hierarchy.
+The composite manifest type combining both `RouteManifest` and `LayoutManifest` exported from `routes.gen.ts`, used by `@trelon/client` to construct type-safe RPC proxies and statically infer route input/output across the entire middleware layout hierarchy.
 _Avoid_: Manifest schema, client types, route table
 
 **Composed Handler**:
@@ -61,19 +61,19 @@ A dynamic helper, service, or client instance (such as `cookies`) injected by up
 _Avoid_: Global plugin, ambient context, middleware state
 
 **Hono Adapter (`t.hono`)**:
-The fluent adapter function wrapping native Hono `(c, next) => ...` middleware into Taser-compatible onion layers.
+The fluent adapter function wrapping native Hono `(c, next) => ...` middleware into Trelon-compatible onion layers.
 _Avoid_: honoMw, bridge, compat wrapper
 
-**Taser Config (`taserjs.config.ts`)**:
-The dedicated root configuration file defining filesystem routing directories, manifest output paths, `TaserPlugin` entries, and emitted import extension for CLI and bundler plugins.
-_Avoid_: vite.config routing options, nitro options, bundler options, taser.config.ts
+**Trelon Config (`trelon.config.ts`)**:
+The dedicated root configuration file defining filesystem routing directories, manifest output paths, `TrelonPlugin` entries, and emitted import extension for CLI and bundler plugins.
+_Avoid_: vite.config routing options, nitro options, bundler options, trelon.config.ts
 
-**TaserPlugin**:
-A build-and-runtime capability plugin configured in `taserjs.config.ts` (`plugins: [...]`) that participates in `executeGenerate` to emit static artifacts and optionally wires runtime endpoints into `routes.gen.ts` / `createTaserApp`.
+**TrelonPlugin**:
+A build-and-runtime capability plugin configured in `trelon.config.ts` (`plugins: [...]`) that participates in `executeGenerate` to emit static artifacts and optionally wires runtime endpoints into `routes.gen.ts` / `createTrelonApp`.
 _Avoid_: Vite plugin, bundler plugin, Hono middleware
 
 **Plugin Metadata (`.meta()`)**:
-A namespaced, key-merged metadata bag attached via `.meta(...entries)` on middlewares, layouts, and routes so `TaserPlugin`s (such as `@taserjs/openapi`) can read typed per-route annotations without coupling `@taserjs/router` to any specific plugin.
+A namespaced, key-merged metadata bag attached via `.meta(...entries)` on middlewares, layouts, and routes so `TrelonPlugin`s (such as `@trelon/openapi`) can read typed per-route annotations without coupling `@trelon/router` to any specific plugin.
 _Avoid_: route options, context state, JSDoc tags
 
 **Hono Context Escape Hatch (`ctx.context`)**:
@@ -117,7 +117,7 @@ The automated generation of starter boilerplate into an empty (0-byte or whitesp
 _Avoid_: file generation, code template, auto-create, route stubbing
 
 **Host Server Entry**:
-An optional host server file (`server.ts` for Fetch-native hosts or `server.node.ts` for Node HTTP frameworks like Express or Fastify) detected and assembled by `@taserjs/plugin` into the production entry/dev middleware, dispatching unmatched requests to the host framework via `mountNodeHost` / `mountFetchHost` from `@taserjs/runtime`.
+An optional host server file (`server.ts` for Fetch-native hosts or `server.node.ts` for Node HTTP frameworks like Express or Fastify) detected and assembled by `@trelon/plugin` into the production entry/dev middleware, dispatching unmatched requests to the host framework via `mountFetchHost` (`@trelon/router/server/serve`) / `mountNodeHost` (`@trelon/router/server/serve/node`).
 _Avoid_: server wrapper, legacy entry, express host, server.js
 
 **Response Contract**:
@@ -125,7 +125,7 @@ A compile-time and optional runtime schema validation contract declared on route
 _Avoid_: response schema, return validator, output contract
 
 **Layout-Scoped Middleware**:
-A reusable middleware bound to a specific layout branch by passing a single layout identifier (e.g. `middleware("/admin", ...)`), guaranteeing compile-time layout state and services access and ensuring branch-safe attachment via `.use()`.
+A reusable middleware bound to a specific layout branch by passing a single layout identifier (e.g. `middleware("/admin/*", ...)`), guaranteeing compile-time layout state and services access and ensuring branch-safe attachment via `.use()`.
 _Avoid_: route middleware, layout plugin, branch guard
 
 **Precondition Requirement (`.requires()`)**:
@@ -137,7 +137,7 @@ An endpoint definition handling multiple HTTP methods via explicit verb lists (`
 _Avoid_: wildcard route, any route, method router
 
 **HTTP HEAD Handling**:
-HTTP `HEAD` requests are handled natively by Hono via corresponding `GET` endpoints, automatically stripping the response body while preserving status codes and headers. Taser intentionally does not expose dedicated `.head.ts` routes or `t.head()` builders.
+HTTP `HEAD` requests are handled natively by Hono via corresponding `GET` endpoints, automatically stripping the response body while preserving status codes and headers. Trelon intentionally does not expose dedicated `.head.ts` routes or `t.head()` builders.
 _Avoid_: head route, head builder, head handler
 
 **Breakout Route**:

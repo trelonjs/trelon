@@ -1,5 +1,5 @@
 import { Popover } from "@base-ui/react/popover";
-import type { DiscoveredRoute } from "@taserjs/cli/codegen";
+import type { DiscoveredRoute } from "@trelon/cli/codegen";
 import { Check, Ellipsis, Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 

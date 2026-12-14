@@ -1,8 +1,8 @@
 import type { StandardSchemaV1 } from "@standard-schema/spec";
-import { t } from "@taserjs/router";
-import { json } from "@taserjs/router/reply";
+import { t } from "@trelon/router";
+import { json } from "@trelon/router/reply";
 
-/** Standard-schema stub, matching the convention in @taserjs/client's tests. */
+/** Standard-schema stub, matching the convention in @trelon/client's tests. */
 function schema<TInput, TOutput = TInput>(): StandardSchemaV1<TInput, TOutput> {
   return {
     "~standard": {

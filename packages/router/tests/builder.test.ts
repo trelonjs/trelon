@@ -94,8 +94,8 @@ describe("Route builder (t.get, t.post, t.put, t.delete, t.patch)", () => {
   });
 
   it("supports .use() middleware registration on route builder", () => {
-    const mw1 = async (_args: any, next: any) => next();
-    const mw2 = async (_args: any, next: any) => next();
+    const mw1 = async (_cx: any, next: any) => next();
+    const mw2 = async (_cx: any, next: any) => next();
     const handler = () => new Response("ok");
 
     const route = t.get("/test").use(mw1).use(mw2).handler(handler);
@@ -107,8 +107,8 @@ describe("Route builder (t.get, t.post, t.put, t.delete, t.patch)", () => {
   });
 
   it("builds a layout with t.layout(path) and registers middlewares via .use()", () => {
-    const mw1 = async (_args: any, next: any) => next();
-    const mw2 = async (_args: any, next: any) => next();
+    const mw1 = async (_cx: any, next: any) => next();
+    const mw2 = async (_cx: any, next: any) => next();
 
     const layout = t.layout("/*").use(mw1).use(mw2);
 
@@ -217,7 +217,7 @@ describe("Route builder (t.get, t.post, t.put, t.delete, t.patch)", () => {
       },
     };
 
-    const fn = async (_args: any, next: any) => next();
+    const fn = async (_cx: any, next: any) => next();
 
     const mwDef = t
       .middleware()
@@ -235,7 +235,7 @@ describe("Route builder (t.get, t.post, t.put, t.delete, t.patch)", () => {
   });
 
   it("supports shorthand t.middleware(fn)", () => {
-    const fn = async (_args: any, next: any) => next();
+    const fn = async (_cx: any, next: any) => next();
     const mwDef = t.middleware(fn);
 
     expect(mwDef.kind).toBe("middleware");
@@ -244,7 +244,7 @@ describe("Route builder (t.get, t.post, t.put, t.delete, t.patch)", () => {
   });
 
   it("registers middleware definitions via .use() on routes and layouts", () => {
-    const fn = async (_args: any, next: any) => next();
+    const fn = async (_cx: any, next: any) => next();
     const mwDef = t.middleware(fn);
 
     const route = t
@@ -328,7 +328,7 @@ describe("Route builder (t.get, t.post, t.put, t.delete, t.patch)", () => {
       .params(mockSchema({ id: 123 }))
       .query(mockSchema({ search: "hello" }))
       .body(mockSchema({ title: "post" }))
-      .handler(async (_args, next) => {
+      .handler(async (_cx, next) => {
         return await next.provide({ logger: 42 }, { userId: "user-1" });
       });
 
@@ -351,7 +351,7 @@ describe("Route builder (t.get, t.post, t.put, t.delete, t.patch)", () => {
   it("accumulates typed state and services sequentially across chained .use() on LayoutBuilder and RouteBuilder", () => {
     const l = t
       .layout("/*")
-      .use(async (_args, next) => {
+      .use(async (_cx, next) => {
         return await next({ token: "auth-123" });
       })
       .use(async ({ state }, next) => {
@@ -378,7 +378,7 @@ describe("Route builder (t.get, t.post, t.put, t.delete, t.patch)", () => {
 
     const r = t
       .get("/chained")
-      .use(async (_args, next) => {
+      .use(async (_cx, next) => {
         return await next({ step1: 1 });
       })
       .use(async ({ state }, next) => {
@@ -453,8 +453,8 @@ describe("Route builder (t.get, t.post, t.put, t.delete, t.patch)", () => {
       },
     });
 
-    const mw1 = async (_args: any, next: any) => next();
-    const mw2 = async (_args: any, next: any) => next();
+    const mw1 = async (_cx: any, next: any) => next();
+    const mw2 = async (_cx: any, next: any) => next();
 
     // Valid chaining: zero or more .use() before validations across HTTP verbs
     const validGetRoute = t
@@ -621,35 +621,35 @@ describe("Route builder (t.get, t.post, t.put, t.delete, t.patch)", () => {
     it("rejects non-Response/MiddlewareResponse return types in endpoint .use() middleware", () => {
       t.get("/user")
         // @ts-expect-error Middleware returning boolean must fail typecheck
-        .use((_args, _next) => true)
+        .use((_cx, _next) => true)
         .handler(() => new Response("ok"));
 
       t.get("/user")
         // @ts-expect-error Middleware returning void must fail typecheck
-        .use((_args, _next) => {})
+        .use((_cx, _next) => {})
         .handler(() => new Response("ok"));
 
       t.get("/user")
         // @ts-expect-error Middleware returning number must fail typecheck
-        .use((_args, _next) => 42)
+        .use((_cx, _next) => 42)
         .handler(() => new Response("ok"));
 
       // Valid: returning next(), next(state), next.provide(), or Response
       const r1 = t
         .get("/user")
-        .use(async (_args, next) => next())
+        .use(async (_cx, next) => next())
         .handler(() => new Response("ok"));
       const r2 = t
         .get("/user")
-        .use((_args, next) => next({ foo: "bar" }))
+        .use((_cx, next) => next({ foo: "bar" }))
         .handler(() => new Response("ok"));
       const r3 = t
         .get("/user")
-        .use((_args, next) => next.provide({ svc: 123 }))
+        .use((_cx, next) => next.provide({ svc: 123 }))
         .handler(() => new Response("ok"));
       const r4 = t
         .get("/user")
-        .use((_args, _next) => new Response("early"))
+        .use((_cx, _next) => new Response("early"))
         .handler(() => new Response("ok"));
       expect(r1).toBeDefined();
       expect(r2).toBeDefined();
@@ -659,31 +659,31 @@ describe("Route builder (t.get, t.post, t.put, t.delete, t.patch)", () => {
 
     it("rejects non-Response/MiddlewareResponse return types in layout middlewares", () => {
       // @ts-expect-error Layout middleware returning boolean must fail typecheck
-      t.layout("/user").use((_args, _next) => true);
+      t.layout("/user").use((_cx, _next) => true);
 
       // @ts-expect-error Layout middleware returning void must fail typecheck
-      t.layout("/user").use((_args, _next) => {});
+      t.layout("/user").use((_cx, _next) => {});
 
       // Valid layout middleware
-      const l1 = t.layout("/user").use(async (_args, next) => next());
-      const l2 = t.layout("/user").use((_args, _next) => new Response("blocked"));
+      const l1 = t.layout("/user").use(async (_cx, next) => next());
+      const l2 = t.layout("/user").use((_cx, _next) => new Response("blocked"));
       expect(l1).toBeDefined();
       expect(l2).toBeDefined();
     });
 
     it("rejects non-Response/MiddlewareResponse return types in t.middleware()", () => {
       // @ts-expect-error t.middleware returning boolean must fail typecheck
-      t.middleware("/*", (_args, _next) => true);
+      t.middleware("/*", (_cx, _next) => true);
 
       // @ts-expect-error t.middleware returning void must fail typecheck
-      t.middleware("/*", (_args, _next) => {});
+      t.middleware("/*", (_cx, _next) => {});
 
       // @ts-expect-error MiddlewareBuilder.handler returning boolean must fail typecheck
-      t.middleware().handler((_args, _next) => true);
+      t.middleware().handler((_cx, _next) => true);
 
       // Valid t.middleware
-      const m1 = t.middleware("/*", async (_args, next) => next());
-      const m2 = t.middleware().handler(async (_args, next) => next());
+      const m1 = t.middleware("/*", async (_cx, next) => next());
+      const m2 = t.middleware().handler(async (_cx, next) => next());
       expect(m1).toBeDefined();
       expect(m2).toBeDefined();
     });
@@ -715,7 +715,7 @@ describe("Route builder (t.get, t.post, t.put, t.delete, t.patch)", () => {
     it("accumulates state across sequential middlewares and passes to route handler", () => {
       const r = t
         .get("/user")
-        .use((_args, next) => next({ authUser: "Alice" }))
+        .use((_cx, next) => next({ authUser: "Alice" }))
         .use(({ state }, next) => {
           const _user: string = state.authUser;
           return next({ permissions: ["read"] });
@@ -767,25 +767,25 @@ describe("Route builder (t.get, t.post, t.put, t.delete, t.patch)", () => {
 
   describe("Layout-scoped middleware and compile-time branch safety", () => {
     it("supports direct handler signature middleware(layoutId, handler) and t.middleware(layoutId, handler)", () => {
-      const mw1 = t.middleware("/admin/*", async (_args, next) => next());
+      const mw1 = t.middleware("/admin/*", async (_cx, next) => next());
       expect(mw1.kind).toBe("middleware");
       expect(mw1.layoutId).toBe("/admin/*");
 
-      const mw2 = t.middleware("/_auth/*", async (_args, next) => next());
+      const mw2 = t.middleware("/_auth/*", async (_cx, next) => next());
       expect(mw2.kind).toBe("middleware");
       expect(mw2.layoutId).toBe("/_auth/*");
     });
 
     it("statically restricts layoutId to RegisteredLayoutId (keyof LayoutTree) and rejects arbitrary strings", () => {
       // Valid: registered layout IDs
-      const validMw1 = t.middleware("/admin/*", async (_args, next) => next());
+      const validMw1 = t.middleware("/admin/*", async (_cx, next) => next());
       const validMw2 = t.middleware("/_auth/*");
       expect(validMw1.layoutId).toBe("/admin/*");
       expect(validMw2).toBeDefined();
 
       // Invalid: arbitrary string not in keyof LayoutTree
       // @ts-expect-error Arbitrary string "auth" is not in keyof LayoutTree
-      t.middleware("auth", async (_args, next) => next());
+      t.middleware("auth", async (_cx, next) => next());
 
       // @ts-expect-error Arbitrary string "/random/*" is not in keyof LayoutTree
       t.middleware("/random/*");
@@ -795,7 +795,7 @@ describe("Route builder (t.get, t.post, t.put, t.delete, t.patch)", () => {
       const mw = t
         .middleware("/admin/*")
         .requires<{ state?: { token: string } }>()
-        .handler(async (_args, next) => {
+        .handler(async (_cx, next) => {
           return await next({ adminChecked: true });
         });
 
@@ -804,7 +804,7 @@ describe("Route builder (t.get, t.post, t.put, t.delete, t.patch)", () => {
     });
 
     it("allows mounting layout-scoped middleware on matching layout branches and route paths", () => {
-      const adminMw = t.middleware("/admin/*", async (_args, next) => next());
+      const adminMw = t.middleware("/admin/*", async (_cx, next) => next());
 
       // Allowed on matching layout branch
       const adminLayout = t.layout("/admin/*").use(adminMw);
@@ -829,7 +829,7 @@ describe("Route builder (t.get, t.post, t.put, t.delete, t.patch)", () => {
     });
 
     it("statically prevents mounting layout-scoped middleware on unrelated branches", () => {
-      const adminMw = t.middleware("/admin/*", async (_args, next) => next());
+      const adminMw = t.middleware("/admin/*", async (_cx, next) => next());
 
       // @ts-expect-error Layout-scoped middleware "/admin/*" cannot be mounted on root layout "/*"
       t.layout("/*").use(adminMw);
@@ -844,7 +844,7 @@ describe("Route builder (t.get, t.post, t.put, t.delete, t.patch)", () => {
       t.get("/users/:id").use(adminMw);
 
       // Postfix .meta() preserves layoutId branch safety
-      const annotatedAdminMw = adminMw.meta({ "@taserjs/openapi": [{ tags: ["Admin"] }] });
+      const annotatedAdminMw = adminMw.meta({ "@trelon/openapi": [{ tags: ["Admin"] }] });
       expect(annotatedAdminMw.layoutId).toBe("/admin/*");
       expect(t.layout("/admin/*").use(annotatedAdminMw).middlewares).toHaveLength(1);
       // @ts-expect-error Postfix .meta() must still block unrelated route "/public"
@@ -926,7 +926,7 @@ describe("Route builder (t.get, t.post, t.put, t.delete, t.patch)", () => {
     it("validates state preconditions satisfied by preceding middleware", () => {
       type User = { id: string; role: "admin" | "user" };
 
-      const authMw = t.middleware().handler(async (_args, next) => {
+      const authMw = t.middleware().handler(async (_cx, next) => {
         return await next({ user: { id: "u-1", role: "admin" as const } });
       });
 
@@ -958,15 +958,15 @@ describe("Route builder (t.get, t.post, t.put, t.delete, t.patch)", () => {
       type DB = { query: () => string[] };
       const dummyDb: DB = { query: () => ["a"] };
 
-      const dbMw = t.middleware().handler(async (_args, next) => {
+      const dbMw = t.middleware().handler(async (_cx, next) => {
         return await next.provide({ db: dummyDb });
       });
 
       const requireDb = t
         .middleware()
         .requires<{ services: { db: DB } }>()
-        .handler(async (args, next) => {
-          const _db: DB = args.db;
+        .handler(async (cx, next) => {
+          const _db: DB = cx.db;
           return await next();
         });
 
@@ -1013,7 +1013,7 @@ describe("Route builder (t.get, t.post, t.put, t.delete, t.patch)", () => {
     it("validates preconditions on layouts", () => {
       type Tenant = { tenantId: string };
 
-      const tenantMw = t.middleware().handler(async (_args, next) => {
+      const tenantMw = t.middleware().handler(async (_cx, next) => {
         return await next({ tenant: { tenantId: "tenant-1" } });
       });
 
@@ -1060,7 +1060,7 @@ describe("Route builder (t.get, t.post, t.put, t.delete, t.patch)", () => {
       const requireBodyTitle = t
         .middleware()
         .requires<{ body: { title: string } }>()
-        .handler(async (_args, next) => {
+        .handler(async (_cx, next) => {
           return await next();
         });
 
@@ -1193,13 +1193,13 @@ describe("Builder immutability when a builder is reused", () => {
     },
   });
 
-  const passThrough = async (_args: unknown, next: () => Promise<unknown>) => next();
+  const passThrough = async (_cx: unknown, next: () => Promise<unknown>) => next();
   const respond = () => new Response("ok");
 
   describe("route builders", () => {
     it("does not leak .use() calls into the builder they branched from", () => {
-      const base = t.get("/x").use(async (_args, next) => next());
-      const extended = base.use(async (_args, next) => next());
+      const base = t.get("/x").use(async (_cx, next) => next());
+      const extended = base.use(async (_cx, next) => next());
 
       expect(extended).not.toBe(base);
       expect(base.handler(respond).middlewares).toHaveLength(1);
@@ -1207,7 +1207,7 @@ describe("Builder immutability when a builder is reused", () => {
     });
 
     it("keeps schemas of branches isolated", () => {
-      const base = t.get("/items/:id").use(async (_args, next) => next());
+      const base = t.get("/items/:id").use(async (_cx, next) => next());
       const withParams = base.params(schemaOf({ id: "a" }));
       const withQuery = base.query(schemaOf({ q: "b" }));
 
@@ -1238,7 +1238,7 @@ describe("Builder immutability when a builder is reused", () => {
     it("preserves middleware order and schemas through a full chain", () => {
       const route = t
         .post("/x")
-        .use(async (_args, next) => next())
+        .use(async (_cx, next) => next())
         .params(schemaOf({}))
         .query(schemaOf({}))
         .body(schemaOf({}))
@@ -1257,8 +1257,8 @@ describe("Builder immutability when a builder is reused", () => {
 
   describe("layout builders", () => {
     it("does not leak .use() calls into the builder they branched from", () => {
-      const base = t.layout("/*").use(async (_args, next) => next());
-      const extended = base.use(async (_args, next) => next());
+      const base = t.layout("/*").use(async (_cx, next) => next());
+      const extended = base.use(async (_cx, next) => next());
 
       expect(extended).not.toBe(base);
       expect(base.middlewares).toHaveLength(1);

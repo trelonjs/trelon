@@ -1,12 +1,12 @@
-# Basic Taser.js Application
+# Basic Trelon Application
 
-The reference application for Taser.js. It exists to keep the documentation honest: every pattern the
+The reference application for Trelon. It exists to keep the documentation honest: every pattern the
 docs describe is implemented here, and `pnpm typecheck` fails if a documented API drifts.
 
 ## Structure
 
 - `src/context.ts` — per-request context (`requestId`).
-- `src/taser.ts` — the `defineTaser()` application definition.
+- `src/trelon.ts` — the `defineTrelon()` application definition.
 - `src/services/` — domain logic over plain values, callable from a route, a job, or a test.
   - `reports.ts` — builds a report artifact; `admin/reports.post.ts` only translates HTTP into it.
 - `src/middleware/` — one decision per file:

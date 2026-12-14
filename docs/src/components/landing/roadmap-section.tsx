@@ -38,7 +38,7 @@ const roadmapItems: RoadmapItem[] = [
     icon: <Layers className="size-5" />,
     iconTone: "violet",
     today:
-      "No @taserjs/inertia package yet, so a full-stack monolithic app needs a separate framework alongside the API.",
+      "No @trelon/inertia package yet, so a full-stack monolithic app needs a separate framework alongside the API.",
     workaround:
       "Pair the typed client with any React or Vue app today — the API is framework-agnostic.",
   },

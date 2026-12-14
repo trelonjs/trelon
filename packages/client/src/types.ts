@@ -1,4 +1,5 @@
 import type { StandardSchemaV1 } from "@standard-schema/spec";
+import type { ResponseFormat } from "@trelon/utils";
 
 import type { HttpMethodName } from "./constants.js";
 import type { FormBody, FormBodyField, FormBodyInput } from "./form-body.js";
@@ -42,7 +43,7 @@ export type CreateClientOptions = {
   onResponse?: (res: Response, req: Request) => Response | Promise<Response | void> | void;
 };
 
-export type ClientResponseFormat = "json" | "text" | "html" | "binary" | "stream" | "redirect";
+export type ClientResponseFormat = ResponseFormat;
 
 export type ClientResponse<TJson = unknown, TFormat extends ClientResponseFormat = "json"> = Omit<
   Response,
@@ -239,13 +240,7 @@ export type ClientMethodFn<Entry, Method> =
       ) => ClientMethodReturn<Entry>;
 
 type MethodToClientKey = {
-  GET: "$get";
-  POST: "$post";
-  PUT: "$put";
-  PATCH: "$patch";
-  DELETE: "$delete";
-  OPTIONS: "$options";
-  QUERY: "$query";
+  [K in HttpMethodName]: `$${Lowercase<K>}`;
 };
 
 export type ClientMethods<Methods> = {

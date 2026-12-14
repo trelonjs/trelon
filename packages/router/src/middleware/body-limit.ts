@@ -1,8 +1,8 @@
-import { payloadTooLarge } from "@taserjs/utils";
 import type { Context } from "hono";
 import { bodyLimit as honoBodyLimit } from "hono/body-limit";
 
 import { hono } from "../hono.js";
+import { payloadTooLarge } from "../shared/reply.js";
 import type { MiddlewareDefinition } from "../types.js";
 
 export type OnError = (c: Context) => Response | Promise<Response>;

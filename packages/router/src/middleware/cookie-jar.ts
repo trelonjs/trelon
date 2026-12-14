@@ -12,7 +12,7 @@ export type CookieJarOptions = CookieOptions & {
 };
 
 /** The cookie jar handed to route handlers and middleware below `cookie()`. */
-export interface TaserCookieJar {
+export interface TrelonCookieJar {
   get(name: string, prefixOptions?: CookiePrefixOptions): string | undefined;
   get(): Cookie;
   getSigned(
@@ -21,13 +21,13 @@ export interface TaserCookieJar {
     prefixOptions?: CookiePrefixOptions,
   ): Promise<string | undefined | false>;
   getSigned(secret?: CookieSecret): Promise<SignedCookie>;
-  set(name: string, value: string, opt?: CookieOptions): TaserCookieJar;
+  set(name: string, value: string, opt?: CookieOptions): TrelonCookieJar;
   setSigned(
     name: string,
     value: string,
     secretOrOpt?: CookieSecret | CookieOptions,
     opt?: CookieOptions,
-  ): Promise<TaserCookieJar>;
+  ): Promise<TrelonCookieJar>;
   delete(name: string, opt?: CookieOptions): string | undefined;
 }
 
@@ -49,7 +49,7 @@ export function resolveCookieJarConfig(options: CookieJarOptions = {}): CookieJa
 const COOKIE_NAME_PREFIXES = { secure: "__Secure-", host: "__Host-" } as const;
 const NO_REQUEST_COOKIES: Cookie = Object.freeze(Object.create(null));
 /** Immutable-header responses are rebuilt, and these non-standard fields must survive that. */
-const RESPONSE_EXPANDO_KEYS = ["_data", "_status"] as const;
+const RESPONSE_EXPANDO_KEYS = ["_data", "_status", "_format"] as const;
 
 function prefixedName(name: string, prefix: CookiePrefixOptions | undefined): string {
   return prefix ? COOKIE_NAME_PREFIXES[prefix] + name : name;
@@ -91,7 +91,7 @@ function appendSetCookies(res: Response, cookies: readonly string[]): Response {
  * appended to the outgoing response exactly once. It deliberately never touches a Hono `Context`:
  * reading `c.res` or assigning it forces Hono to build and clone a `Response`.
  */
-export class CookieJar implements TaserCookieJar {
+export class CookieJar implements TrelonCookieJar {
   readonly _requestHeaders: Headers;
   readonly _config: CookieJarConfig;
   _cookieHeader: string | null | undefined = undefined;

@@ -1,18 +1,18 @@
 ---
 title: Build a Protected API
-description: "End-to-end tutorial: wire boot and request context, cascade auth state through a folder layout, guard a branch with scoped middleware, validate inputs, and call the API with @taserjs/client."
+description: "End-to-end tutorial: wire boot and request context, cascade auth state through a folder layout, guard a branch with scoped middleware, validate inputs, and call the API with @trelon/client."
 icon: ShieldCheck
 ---
 
 import { Step, Steps } from "fumadocs-ui/components/steps";
 import { Callout } from "fumadocs-ui/components/callout";
 
-In this tutorial, you will build a `/admin/reports` endpoint using the four core Taser.js patterns together:
+In this tutorial, you will build a `/admin/reports` endpoint using the four core Trelon patterns together:
 
 1. **Dual-layer `createContext()`** for shared services and per-request metadata
 2. **A cascading layout (`src/routes/admin.ts`)** that authenticates and injects `state.user`
 3. **A branch-scoped middleware (`middleware("/admin/*", ...)`)** enforced by TypeScript
-4. **A validated route** consumed end-to-end by **`@taserjs/client`**
+4. **A validated route** consumed end-to-end by **`@trelon/client`**
 
 **Prerequisites:** Complete the [Quickstart](/docs/tutorials/quickstart) project with Zod enabled (`pnpm dev` running).
 
@@ -25,7 +25,7 @@ In this tutorial, you will build a `/admin/reports` endpoint using the four core
     Open `src/context.ts` and define a boot-time `verifyUser` service alongside a per-request `requestId`. Boot properties run once at startup; request properties run on every incoming request.
 
     ```ts title="src/context.ts"
-    import { createContext } from "@taserjs/router";
+    import { createContext } from "@trelon/router";
 
     const users = new Map([
       ["token-alice", { id: "usr_1", email: "alice@acme.dev", isActive: true, tier: "pro" as const }],
@@ -47,13 +47,13 @@ In this tutorial, you will build a `/admin/reports` endpoint using the four core
     });
     ```
 
-    Make sure `src/taser.ts` attaches `context` to `defineTaser()` (standard ESM TypeScript projects use `.js` extensions in relative imports):
+    Make sure `src/trelon.ts` attaches `context` to `defineTrelon()` (standard ESM TypeScript projects use `.js` extensions in relative imports):
 
-    ```ts title="src/taser.ts"
-    import { defineTaser } from "@taserjs/router";
+    ```ts title="src/trelon.ts"
+    import { defineTrelon } from "@trelon/router";
     import { context } from "./context.js";
 
-    export default defineTaser().context(context);
+    export default defineTrelon().context(context);
     ```
 
   </Step>
@@ -64,8 +64,8 @@ In this tutorial, you will build a `/admin/reports` endpoint using the four core
     Any non-verb file in `src/routes/` acts as a **layout** for its matching URL subtree (`$.ts` is the root `/*` layout, while `admin.ts` wraps `/admin/*`). Create `src/routes/admin.ts` to protect every route under `/admin/*`:
 
     ```ts title="src/routes/admin.ts"
-    import { t } from "@taserjs/router";
-    import { unauthorized } from "@taserjs/router/reply";
+    import { t } from "@trelon/router";
+    import { unauthorized } from "@trelon/router/reply";
 
     export default t.layout("/admin/*").use(async ({ ctx, req }, next) => {
       const user = await ctx.db.verifyUser(req.headers.get("authorization"));
@@ -80,7 +80,7 @@ In this tutorial, you will build a `/admin/reports` endpoint using the four core
     ```
 
     <Callout type="info" title="How ctx and state are typed without imports">
-      While `pnpm dev` is running, `src/.taserjs/routes.gen.ts` augments `@taserjs/router` ambiently
+      While `pnpm dev` is running, `src/.trelon/routes.gen.ts` augments `@trelon/router` ambiently
       so `ctx.db` and `state.user` are inferred automatically in every route and layout file.
     </Callout>
 
@@ -92,8 +92,8 @@ In this tutorial, you will build a `/admin/reports` endpoint using the four core
     Next, create a reusable middleware bound specifically to the `"/admin/*"` layout branch. Because it is scoped to that branch, it can safely read `state.user` set by `src/routes/admin.ts`, and TypeScript will forbid mounting it on any route outside `/admin/*`.
 
     ```ts title="src/middleware/require-active.ts"
-    import { middleware } from "@taserjs/router";
-    import { forbidden } from "@taserjs/router/reply";
+    import { middleware } from "@trelon/router";
+    import { forbidden } from "@trelon/router/reply";
 
     export const requireActiveUser = middleware("/admin/*", async ({ state }, next) => {
       if (!state.user.isActive) {
@@ -114,11 +114,11 @@ In this tutorial, you will build a `/admin/reports` endpoint using the four core
   <Step>
     ## Create the Validated Route Handler
 
-    Create `src/routes/admin/reports.post.ts`. Notice how `.use(requireActiveUser)` comes *before* `.body(...)`. Taser's builder enforces that middleware runs before input validation, and both `state.user` and `state.userTier` flow cleanly into `.handler()`.
+    Create `src/routes/admin/reports.post.ts`. Notice how `.use(requireActiveUser)` comes *before* `.body(...)`. Trelon's builder enforces that middleware runs before input validation, and both `state.user` and `state.userTier` flow cleanly into `.handler()`.
 
     ```ts title="src/routes/admin/reports.post.ts"
-    import { t } from "@taserjs/router";
-    import { created } from "@taserjs/router/reply";
+    import { t } from "@trelon/router";
+    import { created } from "@trelon/router/reply";
     import { z } from "zod";
     import { requireActiveUser } from "../../middleware/require-active.js";
 
@@ -165,13 +165,13 @@ In this tutorial, you will build a `/admin/reports` endpoint using the four core
   </Step>
 
   <Step>
-    ## Call It with `@taserjs/client`
+    ## Call It with `@trelon/client`
 
-    Install `@taserjs/client` if it isn't already in `package.json` (`pnpm add @taserjs/client`), then create `src/client-demo.ts`:
+    Install `@trelon/client` if it isn't already in `package.json` (`pnpm add @trelon/client`), then create `src/client-demo.ts`:
 
     ```ts title="src/client-demo.ts"
-    import { createClient } from "@taserjs/client";
-    import type { AppManifest } from "./.taserjs/routes.gen.js";
+    import { createClient } from "@trelon/client";
+    import type { AppManifest } from "./.trelon/routes.gen.js";
 
     const api = createClient<AppManifest>({
       baseUrl: "http://localhost:3000",
@@ -211,7 +211,7 @@ In this tutorial, you will build a `/admin/reports` endpoint using the four core
     Run a full manifest + TypeScript check:
 
     ```bash
-    pnpm exec taser generate && pnpm exec tsc --noEmit
+    pnpm exec trelon generate && pnpm exec tsc --noEmit
     ```
 
     If someone accidentally mounts `requireActiveUser` on a public route (such as `t.get("/hello").use(requireActiveUser)`), `tsc --noEmit` reports that the route is outside the `"/admin/*"` layout branch and fails the build.

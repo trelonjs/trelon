@@ -54,7 +54,7 @@ function parseTemplate(id: string, data: unknown): Template {
   const entries = Object.entries(files as Record<string, unknown>);
   if (entries.length === 0) throw new Error(`Template "${id}" has no files.`);
   for (const [path, content] of entries) {
-    if (!path.startsWith("/") || path.startsWith("/.taserjs") || typeof content !== "string") {
+    if (!path.startsWith("/") || path.startsWith("/.trelon") || typeof content !== "string") {
       throw new Error(`Template "${id}" has an invalid file entry at "${path}".`);
     }
   }
@@ -85,7 +85,7 @@ export async function loadTemplate(id: string): Promise<Template> {
   return parseTemplate(id, await response.json());
 }
 
-const ACTIVE_TEMPLATE_KEY = "taser-playground-template";
+const ACTIVE_TEMPLATE_KEY = "trelon-playground-template";
 
 /** Id of the template the current project came from (`"basic"` until one is applied). */
 export function getActiveTemplateId(): string | null {

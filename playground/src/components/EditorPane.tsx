@@ -191,7 +191,7 @@ export function EditorPane({
             </div>
             <p className="text-sm font-medium text-pg-fg">No file open</p>
             <p className="max-w-xs text-xs text-pg-fg-muted">
-              Select a route, layout, or <code className="font-mono">taser.ts</code> from the
+              Select a route, layout, or <code className="font-mono">trelon.ts</code> from the
               explorer to start editing.
             </p>
           </div>

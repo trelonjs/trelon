@@ -1,8 +1,8 @@
-import { createContext, defineTaser } from "@taserjs/router";
-import { createTaserApp } from "@taserjs/runtime";
+import { createContext, defineTrelon } from "@trelon/router";
+import { createTrelonApp } from "@trelon/router/server";
 import { describe, expect, it } from "vitest";
 
-import { routeManifest } from "../src/.taserjs/routes.gen.js";
+import { routeManifest } from "../src/.trelon/routes.gen.js";
 import { context } from "../src/context.js";
 
 /**
@@ -11,10 +11,10 @@ import { context } from "../src/context.js";
  * These assertions mirror claims made in docs/content/docs. If a documented status code, envelope,
  * or ordering guarantee changes, this test fails and points at the page that needs updating.
  */
-function buildApp(overrides?: Parameters<typeof defineTaser>[0]) {
-  return createTaserApp(
+function buildApp(overrides?: Parameters<typeof defineTrelon>[0]) {
+  return createTrelonApp(
     routeManifest,
-    defineTaser({ response: { validate: false }, ...overrides }).context(context),
+    defineTrelon({ response: { validate: false }, ...overrides }).context(context),
   );
 }
 
@@ -92,12 +92,12 @@ describe("Validation and body modes", () => {
 describe("Response contracts", () => {
   it("validates outgoing bodies only outside production", async () => {
     const definition = () =>
-      defineTaser({ response: { validate: true } }).context(
+      defineTrelon({ response: { validate: true } }).context(
         createContext({ request: () => ({ requestId: "r" }) }),
       );
 
     // The runtime hard-gates validation off under NODE_ENV=production regardless of the flag.
-    const app = createTaserApp(routeManifest, definition());
+    const app = createTrelonApp(routeManifest, definition());
     const res = await app.fetch(new Request("http://localhost/users"));
 
     expect(res.status).toBe(200);

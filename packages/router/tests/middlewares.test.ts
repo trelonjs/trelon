@@ -2,7 +2,7 @@ import { startTime, endTime } from "hono/timing";
 import { describe, expect, it } from "vitest";
 
 import { t } from "../src/index.js";
-import type { TaserRequest } from "../src/index.js";
+import type { TrelonRequest } from "../src/index.js";
 import { bodyLimit } from "../src/middleware/body-limit.js";
 import { compress } from "../src/middleware/compress.js";
 import { cors } from "../src/middleware/cors.js";
@@ -13,7 +13,7 @@ import { jwt, sign } from "../src/middleware/jwt.js";
 import { secureHeaders } from "../src/middleware/secure-headers.js";
 import { timing } from "../src/middleware/timing.js";
 
-function createDummyRequest(url = "http://localhost/test", init: RequestInit = {}): TaserRequest {
+function createDummyRequest(url = "http://localhost/test", init: RequestInit = {}): TrelonRequest {
   const raw = new Request(url, init);
   return {
     params: {},
@@ -34,10 +34,10 @@ function createNext(fn: (state?: any) => Promise<any> | any): any {
 }
 
 describe("First-Party Typed Middlewares Suite", () => {
-  describe("@taserjs/router/cors", () => {
+  describe("@trelon/router/cors", () => {
     it("handles OPTIONS preflight requests with 204 No Content", async () => {
       const mw = cors({
-        origin: "https://app.taserjs.dev",
+        origin: "https://app.trelon.dev",
         allowMethods: ["GET", "POST", "OPTIONS"],
         allowHeaders: ["Content-Type", "Authorization"],
       });
@@ -45,7 +45,7 @@ describe("First-Party Typed Middlewares Suite", () => {
       const req = createDummyRequest("http://localhost/api/data", {
         method: "OPTIONS",
         headers: {
-          Origin: "https://app.taserjs.dev",
+          Origin: "https://app.trelon.dev",
           "Access-Control-Request-Method": "POST",
           "Access-Control-Request-Headers": "Content-Type",
         },
@@ -62,7 +62,7 @@ describe("First-Party Typed Middlewares Suite", () => {
 
       expect(nextCalled).toBe(false);
       expect(res.status).toBe(204);
-      expect(res.headers.get("Access-Control-Allow-Origin")).toBe("https://app.taserjs.dev");
+      expect(res.headers.get("Access-Control-Allow-Origin")).toBe("https://app.trelon.dev");
       expect(res.headers.get("Access-Control-Allow-Methods")).toContain("POST");
       expect(res.headers.get("Access-Control-Allow-Headers")).toContain("Content-Type");
     });
@@ -80,13 +80,13 @@ describe("First-Party Typed Middlewares Suite", () => {
 
       expect(res.status).toBe(200);
       expect(res.headers.get("Access-Control-Allow-Origin")).toBe("*");
-      expect(res.headers.get("Access-Control-Expose-Headers")).toContain("x-taser-format");
+      expect(res.headers.get("Access-Control-Expose-Headers")).toContain("x-trelon-format");
     });
 
-    it("preserves custom exposeHeaders while exposing x-taser-format", async () => {
-      const mw = cors({ origin: "https://app.taserjs.dev", exposeHeaders: ["X-Request-Id"] });
+    it("preserves custom exposeHeaders while exposing x-trelon-format", async () => {
+      const mw = cors({ origin: "https://app.trelon.dev", exposeHeaders: ["X-Request-Id"] });
       const req = createDummyRequest("http://localhost/api/data", {
-        headers: { Origin: "https://app.taserjs.dev" },
+        headers: { Origin: "https://app.trelon.dev" },
       });
 
       const res = await mw.handler(
@@ -96,11 +96,11 @@ describe("First-Party Typed Middlewares Suite", () => {
 
       const exposed = res.headers.get("Access-Control-Expose-Headers") ?? "";
       expect(exposed).toContain("X-Request-Id");
-      expect(exposed).toContain("x-taser-format");
+      expect(exposed).toContain("x-trelon-format");
     });
   });
 
-  describe("@taserjs/router/jwt", () => {
+  describe("@trelon/router/jwt", () => {
     const secret = "super-secret-hmac-key";
 
     it("verifies HMAC token and injects typed claims into state.jwtPayload", async () => {
@@ -175,7 +175,7 @@ describe("First-Party Typed Middlewares Suite", () => {
     });
   });
 
-  describe("@taserjs/router/jwk", () => {
+  describe("@trelon/router/jwk", () => {
     it("verifies remote/local JWKS token and injects typed claims into state.jwtPayload", async () => {
       const keyPair = await crypto.subtle.generateKey(
         {
@@ -197,7 +197,7 @@ describe("First-Party Typed Middlewares Suite", () => {
       privateJwk.alg = "RS256";
       privateJwk.kid = "test-key-1";
 
-      const token = await sign({ sub: "jwk_user", email: "user@taserjs.dev" }, privateJwk, "RS256");
+      const token = await sign({ sub: "jwk_user", email: "user@trelon.dev" }, privateJwk, "RS256");
 
       const mw = jwk<{ sub: string; email: string }>({
         keys: [publicJwk],
@@ -221,7 +221,7 @@ describe("First-Party Typed Middlewares Suite", () => {
 
       expect(res.status).toBe(200);
       expect(capturedState?.jwtPayload?.sub).toBe("jwk_user");
-      expect(capturedState?.jwtPayload?.email).toBe("user@taserjs.dev");
+      expect(capturedState?.jwtPayload?.email).toBe("user@trelon.dev");
     });
 
     it("returns 401 when token is missing in JWK middleware", async () => {
@@ -240,7 +240,7 @@ describe("First-Party Typed Middlewares Suite", () => {
     });
   });
 
-  describe("@taserjs/router/secure-headers", () => {
+  describe("@trelon/router/secure-headers", () => {
     it("applies standard security headers to outgoing responses", async () => {
       const mw = secureHeaders();
       const req = createDummyRequest();
@@ -259,7 +259,7 @@ describe("First-Party Typed Middlewares Suite", () => {
     });
   });
 
-  describe("@taserjs/router/body-limit", () => {
+  describe("@trelon/router/body-limit", () => {
     it("allows requests below the maxSize limit", async () => {
       const mw = bodyLimit({ maxSize: 1024 });
       const req = createDummyRequest("http://localhost/upload", {
@@ -332,7 +332,7 @@ describe("First-Party Typed Middlewares Suite", () => {
     });
   });
 
-  describe("@taserjs/router/csrf", () => {
+  describe("@trelon/router/csrf", () => {
     it("allows same-origin requests to pass through", async () => {
       const mw = csrf({ origin: "http://localhost" });
       const req = createDummyRequest("http://localhost/submit", {
@@ -378,7 +378,7 @@ describe("First-Party Typed Middlewares Suite", () => {
     });
   });
 
-  describe("@taserjs/router/etag", () => {
+  describe("@trelon/router/etag", () => {
     it("adds ETag header to response on GET requests", async () => {
       const mw = etag();
       const req = createDummyRequest("http://localhost/resource");
@@ -429,7 +429,7 @@ describe("First-Party Typed Middlewares Suite", () => {
     });
   });
 
-  describe("@taserjs/router/timing", () => {
+  describe("@trelon/router/timing", () => {
     it("adds Server-Timing header measuring execution time", async () => {
       const mw = timing();
       const req = createDummyRequest();
@@ -452,7 +452,7 @@ describe("First-Party Typed Middlewares Suite", () => {
     });
   });
 
-  describe("@taserjs/router/compress", () => {
+  describe("@trelon/router/compress", () => {
     it("compresses compressible text responses when Accept-Encoding gzip is supported", async () => {
       const mw = compress({ threshold: 10 });
       const req = createDummyRequest("http://localhost/large-data", {
@@ -558,7 +558,7 @@ describe("First-Party Typed Middlewares Suite", () => {
       const token = await sign({ sub: "user-789", role: "developer" }, secret, "HS256");
 
       // Root layout with cors and secure-headers
-      const rootCors = cors({ origin: "https://taserjs.dev" });
+      const rootCors = cors({ origin: "https://trelon.dev" });
       const rootSecure = secureHeaders();
 
       // Protected sub-layout with jwt auth
@@ -592,7 +592,7 @@ describe("First-Party Typed Middlewares Suite", () => {
       const req = createDummyRequest("http://localhost/api/projects", {
         method: "POST",
         headers: {
-          Origin: "https://taserjs.dev",
+          Origin: "https://trelon.dev",
           Authorization: `Bearer ${token}`,
           "Content-Length": "20",
           "Content-Type": "application/json",
@@ -638,7 +638,7 @@ describe("First-Party Typed Middlewares Suite", () => {
       expect(res.status).toBe(200);
 
       // Verify CORS header from root layout
-      expect(res.headers.get("Access-Control-Allow-Origin")).toBe("https://taserjs.dev");
+      expect(res.headers.get("Access-Control-Allow-Origin")).toBe("https://trelon.dev");
 
       // Verify Secure Headers from root layout
       expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");

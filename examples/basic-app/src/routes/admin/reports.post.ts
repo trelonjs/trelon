@@ -1,6 +1,6 @@
-import { openapi } from "@taserjs/openapi";
-import { t } from "@taserjs/router";
-import { created } from "@taserjs/router/reply";
+import { openapi } from "@trelon/openapi";
+import { t } from "@trelon/router";
+import { created } from "@trelon/router/reply";
 import { z } from "zod";
 
 import { requirePaidPlan } from "../../middleware/plan.js";

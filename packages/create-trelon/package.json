@@ -1,0 +1,74 @@
+{
+  "name": "create-trelon",
+  "version": "0.3.5",
+  "description": "Scaffold a new Trelon application",
+  "keywords": [
+    "api-starter",
+    "boilerplate",
+    "create-app",
+    "file-based-routing",
+    "rest-api",
+    "scaffold",
+    "starter",
+    "trelon",
+    "type-safe-api",
+    "typescript"
+  ],
+  "license": "ISC",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/trelonjs/trelon.git",
+    "directory": "packages/create-trelon"
+  },
+  "bin": {
+    "create-trelon": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org"
+  },
+  "scripts": {
+    "clean": "rimraf dist",
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit -p tsconfig.json && attw --pack . --profile esm-only",
+    "test": "vitest run",
+    "e2e": "pnpm run build && node scripts/scaffold-e2e.mjs",
+    "e2e:release": "pnpm run build && node scripts/scaffold-e2e.mjs --release",
+    "lint": "oxlint .",
+    "prepublishOnly": "pnpm run build"
+  },
+  "dependencies": {
+    "@clack/prompts": "^1.9.0",
+    "magicast": "^0.5.5",
+    "package-manager-detector": "^1.10.0",
+    "picocolors": "^1.1.1",
+    "yargs": "^18.2.0"
+  },
+  "devDependencies": {
+    "@arethetypeswrong/cli": "catalog:",
+    "@trelon/cli": "workspace:*",
+    "@types/yargs": "^17.0.35",
+    "publint": "catalog:",
+    "rimraf": "^6.1.4",
+    "tsdown": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}

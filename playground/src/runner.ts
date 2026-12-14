@@ -1,4 +1,4 @@
-import { renderManifest, type DiscoveredLayout, type DiscoveredRoute } from "@taserjs/cli/codegen";
+import { renderManifest, type DiscoveredLayout, type DiscoveredRoute } from "@trelon/cli/codegen";
 import { build, initialize, type Loader, type Plugin } from "esbuild-wasm";
 import wasmUrl from "esbuild-wasm/esbuild.wasm?url";
 
@@ -152,7 +152,7 @@ const vfsPlugin: Plugin = {
   },
 };
 
-const HARNESS = `import app from "/.taserjs/routes.gen.js";
+const HARNESS = `import app from "/.trelon/routes.gen.js";
 
 function formatArg(value) {
   if (typeof value === "string") return value;
@@ -474,7 +474,7 @@ async function requestOnce(input: RequestInput): Promise<RunResult> {
 
 export { MANIFEST_PATH as manifestPath, PLAYGROUND_CONFIG };
 
-/** Regenerates `/.taserjs/routes.gen.ts` from a fresh scan and updates discovered routes. */
+/** Regenerates `/.trelon/routes.gen.ts` from a fresh scan and updates discovered routes. */
 export function syncManifest(): void {
   const scan = scanProject();
   vfs.write(MANIFEST_PATH, renderManifest(scan, PLAYGROUND_CONFIG, "/"), "codegen");

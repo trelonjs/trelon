@@ -3,10 +3,8 @@
  * Unknown bare imports are rejected at bundle time by design.
  */
 const VERSIONS = {
-  "@taserjs/runtime": "0.3.0",
-  "@taserjs/router": "0.3.0",
-  "@taserjs/client": "0.3.0",
-  "@taserjs/utils": "0.3.0",
+  "@trelon/router": "0.3.0",
+  "@trelon/client": "0.3.0",
   hono: "4.13.7",
   "@standard-schema/spec": "1.1.0",
   zod: "4.6.7",

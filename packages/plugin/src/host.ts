@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 
-import { mountFetchHost, type HostMountTarget } from "@taserjs/runtime/serve";
-import { mountNodeHost } from "@taserjs/runtime/serve/node";
+import { mountFetchHost, type HostMountTarget } from "@trelon/router/server/serve";
+import { mountNodeHost } from "@trelon/router/server/serve/node";
 import { join, resolve } from "pathe";
 
 export type HostType = "node" | "fetch";
@@ -21,7 +21,7 @@ const HOST_FILE_CANDIDATES: { type: HostType; fileName: string }[] = [
 
 const NODE_HOST_PATH = /\.node(\.|$)/;
 
-/** Finds the user's own server entry that Taser should fall back to for unmatched requests. */
+/** Finds the user's own server entry that Trelon should fall back to for unmatched requests. */
 export function detectHostServer(
   serverDir: string,
   cwd: string = process.cwd(),

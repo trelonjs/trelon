@@ -1,6 +1,6 @@
-import { t } from "@taserjs/router";
-import { json } from "@taserjs/router/reply";
+import { t } from "@trelon/router";
+import { json } from "@trelon/router/reply";
 
 export default t.get("/").handler((_ctx) => {
-  return json({ message: "Hello, Taser.js!" });
+  return json({ message: "Hello, Trelon!" });
 });

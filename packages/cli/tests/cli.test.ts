@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { run, runGenerate } from "../src/cli.js";
 
 const routeSource = (path: string) =>
-  `import { t } from "@taserjs/router";\nexport default t.get("${path}").handler(() => new Response("ok"));`;
+  `import { t } from "@trelon/router";\nexport default t.get("${path}").handler(() => new Response("ok"));`;
 
 describe("cli commands", () => {
   let tempDir: string;
@@ -15,9 +15,9 @@ describe("cli commands", () => {
   let manifestFile: string;
 
   beforeEach(() => {
-    tempDir = mkdtempSync(join(tmpdir(), "taser-cli-cmd-test-"));
+    tempDir = mkdtempSync(join(tmpdir(), "trelon-cli-cmd-test-"));
     routesDir = join(tempDir, "src", "routes");
-    manifestFile = join(tempDir, "src", ".taserjs", "routes.gen.ts");
+    manifestFile = join(tempDir, "src", ".trelon", "routes.gen.ts");
     mkdirSync(routesDir, { recursive: true });
     writeFileSync(join(routesDir, "index.get.ts"), routeSource("/"));
   });
@@ -55,7 +55,7 @@ describe("cli commands", () => {
     await run(["--version"]);
 
     expect(log).toHaveBeenCalledTimes(2);
-    expect(String(log.mock.calls[0]?.[0])).toContain("taser generate");
+    expect(String(log.mock.calls[0]?.[0])).toContain("trelon generate");
     expect(existsSync(manifestFile)).toBe(false);
   });
 

@@ -1,5 +1,5 @@
-import { middleware } from "@taserjs/router";
-import { forbidden } from "@taserjs/router/reply";
+import { middleware } from "@trelon/router";
+import { forbidden } from "@trelon/router/reply";
 
 /**
  * Route-level middleware — mounted by the handler, outside the layout.

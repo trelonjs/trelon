@@ -13,8 +13,8 @@ import { WindowFrame } from "./window-frame";
 type GuardMode = "valid" | "invalid";
 
 const VALID_CODE = `// src/routes/admin/reports.post.ts
-import { t } from "@taserjs/router";
-import { created } from "@taserjs/router/reply";
+import { t } from "@trelon/router";
+import { created } from "@trelon/router/reply";
 import { requireActive } from "../../middleware/active";
 
 export default t
@@ -26,8 +26,8 @@ export default t
   });`;
 
 const INVALID_CODE = `// src/routes/public/health.get.ts
-import { t } from "@taserjs/router";
-import { ok } from "@taserjs/router/reply";
+import { t } from "@trelon/router";
+import { ok } from "@trelon/router/reply";
 import { requireActive } from "../../middleware/active";
 
 export default t

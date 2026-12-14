@@ -1,6 +1,6 @@
 import type { StandardSchemaV1 } from "@standard-schema/spec";
-import { t } from "@taserjs/router";
-import { text } from "@taserjs/router/reply";
+import { t } from "@trelon/router";
+import { text } from "@trelon/router/reply";
 
 function schema<TInput, TOutput = TInput>(): StandardSchemaV1<TInput, TOutput> {
   return {

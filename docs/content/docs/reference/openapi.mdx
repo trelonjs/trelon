@@ -1,26 +1,26 @@
 ---
-title: "@taserjs/openapi"
-description: "OpenAPI 3.1 generation and Scalar API reference for @taserjs/openapi."
+title: "@trelon/openapi"
+description: "OpenAPI 3.1 generation and Scalar API reference for @trelon/openapi."
 icon: FileBraces
 ---
 
 import { TypeTable } from "@/components/type-table";
 import { Callout } from "fumadocs-ui/components/callout";
 
-`@taserjs/openapi` generates an OpenAPI 3.1 document from your route manifest and serves it with a Scalar API reference. It reads the same metadata bag your routes already carry — no decorators, no separate spec file, no codegen step in your client.
+`@trelon/openapi` generates an OpenAPI 3.1 document from your route manifest and serves it with a Scalar API reference. It reads the same metadata bag your routes already carry — no decorators, no separate spec file, no codegen step in your client.
 
 ---
 
 ## 1. Subpath Exports
 
-| Subpath Export             | Export                                        | Purpose                                                           |
-| :------------------------- | :-------------------------------------------- | :---------------------------------------------------------------- |
-| `@taserjs/openapi`         | `openapi`, `OPENAPI_META_KEY`, types          | Annotate middlewares, layouts, and routes with OpenAPI metadata.  |
-| `@taserjs/openapi/plugin`  | `openapi(options?)`, `generateOpenApi`, types | `TaserPlugin` for `taserjs.config.ts` and programmatic generator. |
-| `@taserjs/openapi/runtime` | `serveOpenApi(document, opts?)`, types        | Runtime plugin that serves the spec and the Scalar UI.            |
+| Subpath Export            | Export                                        | Purpose                                                           |
+| :------------------------ | :-------------------------------------------- | :---------------------------------------------------------------- |
+| `@trelon/openapi`         | `openapi`, `OPENAPI_META_KEY`, types          | Annotate middlewares, layouts, and routes with OpenAPI metadata.  |
+| `@trelon/openapi/plugin`  | `openapi(options?)`, `generateOpenApi`, types | `TrelonPlugin` for `trelon.config.ts` and programmatic generator. |
+| `@trelon/openapi/runtime` | `serveOpenApi(document, opts?)`, types        | Runtime plugin that serves the spec and the Scalar UI.            |
 
 <Callout type="info">
-  The build plugin auto-registers the runtime plugin for you. Import `@taserjs/openapi/runtime`
+  The build plugin auto-registers the runtime plugin for you. Import `@trelon/openapi/runtime`
   directly only when wiring the serving endpoints by hand.
 </Callout>
 
@@ -28,18 +28,18 @@ import { Callout } from "fumadocs-ui/components/callout";
 
 ## 2. Enabling the Plugin
 
-```ts title="taserjs.config.ts"
-import { defineConfig } from "@taserjs/cli";
-import { openapi } from "@taserjs/openapi/plugin";
+```ts title="trelon.config.ts"
+import { defineConfig } from "@trelon/cli";
+import { openapi } from "@trelon/openapi/plugin";
 
 export default defineConfig({
   serverDir: "src",
   routesDir: "routes",
-  outputDir: ".taserjs",
-  app: "taser.ts",
+  outputDir: ".trelon",
+  app: "trelon.ts",
   plugins: [
     openapi({
-      title: "Taser Basic App API",
+      title: "Trelon Basic App API",
       version: "0.0.1",
       securitySchemes: {
         bearerAuth: {
@@ -65,7 +65,7 @@ export default defineConfig({
     title: {
       description: "Shorthand for `info.title`.",
       type: "string",
-      default: '"Taser.js API"',
+      default: '"Trelon API"',
     },
     version: {
       description: "Shorthand for `info.version`.",
@@ -132,14 +132,14 @@ export default defineConfig({
 
 ## 3. Generated Artifacts
 
-On every generation pass the plugin writes two files into `outputDir` (`.taserjs` by default):
+On every generation pass the plugin writes two files into `outputDir` (`.trelon` by default):
 
 | Artifact         | Purpose                                                                                                                            |
 | :--------------- | :--------------------------------------------------------------------------------------------------------------------------------- |
 | `openapi.json`   | The OpenAPI 3.1 document. Paths and schemas are deterministically sorted, so output is stable regardless of route insertion order. |
 | `openapi.gen.ts` | A module that imports `openapi.json` and exports `serveOpenApi(document, options)` as the runtime plugin. Do not edit it.          |
 
-The plugin returns `imports` and `runtimePlugins` entries, so the compiled `routes.gen.ts` mounts the serving endpoints automatically — no changes to `taser.ts` are needed.
+The plugin returns `imports` and `runtimePlugins` entries, so the compiled `routes.gen.ts` mounts the serving endpoints automatically — no changes to `trelon.ts` are needed.
 
 ---
 
@@ -148,9 +148,9 @@ The plugin returns `imports` and `runtimePlugins` entries, so the compiled `rout
 Import the meta helper from the package root and attach it with `.meta()` on a **middleware**, a **layout**, or a **route**:
 
 ```ts title="src/routes/admin/reports.post.ts"
-import { openapi } from "@taserjs/openapi";
-import { t } from "@taserjs/router";
-import { created } from "@taserjs/router/reply";
+import { openapi } from "@trelon/openapi";
+import { t } from "@trelon/router";
+import { created } from "@trelon/router/reply";
 import { z } from "zod";
 
 export default t
@@ -177,8 +177,8 @@ export default t
 Attach metadata to middleware so every route the middleware reaches inherits it:
 
 ```ts title="src/middleware/auth.ts"
-import { openapi } from "@taserjs/openapi";
-import { t } from "@taserjs/router";
+import { openapi } from "@trelon/openapi";
+import { t } from "@trelon/router";
 
 export const requireAuth = t
   .middleware(async ({ req }, next) => {
@@ -368,29 +368,24 @@ inferred content:
 
 1. **`.returns({...})` contracts** — one schema per declared status, converted with output
    semantics. Statuses `204` and `304` emit no content.
-2. **TypeScript return analysis** — the generator loads `routes.gen.ts` with the TypeScript
-   compiler and unwraps the handler's `TypedResponse` union plus every middleware in the chain.
-   Early returns like `unauthorized({ ... })` or `forbidden({ reason })` become documented
-   responses with no annotation at all. Same-status branches merge into an `anyOf` union, and the
-   reply helper picks the media type (`json`, `text`, `html`, `binary`/`stream`, `redirect`).
-   Non-`TypedResponse` returns from a handler fall back to a bare `200` (`{ description: "OK" }`),
-   while middleware `next()` returns are ignored.
+2. **TypeScript return analysis** — the generator unwraps the handler's `TypedResponse` union plus
+   every middleware in the chain, so early returns like `unauthorized({ ... })` become documented
+   responses with no annotation. Same-status branches merge into `anyOf`; the reply helper picks
+   the media type. Non-`TypedResponse` returns fall back to a bare `200`; middleware `next()`
+   returns are ignored.
 3. **Automatic 422** — emitted only when some schema in the chain defines `.params()`, `.query()`,
    or `.body()` input, referencing the shared `ValidationError` component.
 4. **`.meta(openapi({ responses }))`** — enriches existing statuses (`description`, `headers`, `links`,
    and `content` only when missing) and adds new ones. It does not replace `content` already
    produced by `.returns()` or TypeScript analysis (except for `422`, where providing `schema` or
    `content` suppresses the automatic `ValidationError` envelope).
-5. **Automatic 500** — emitted with a plain description when `defineTaser()` configures `onError`.
+5. **Automatic 500** — emitted with a plain description when `defineTrelon()` configures `onError`.
 6. **Fallback 200** — OpenAPI 3.1 requires at least one response, so a bare `{ description: "OK" }`
    is emitted when nothing else is known.
 
-The automatic 422 references `#/components/schemas/ValidationError`, matching
-`@taserjs/runtime`'s validation error envelope. If a user-defined schema already occupies that
-name, the envelope is registered under the first free `TaserValidationError`, `TaserValidationError2`,
-… name instead, so the user schema is never overwritten. When TypeScript also infers a 422 payload
-from the handler or middleware returns, both reachable shapes are advertised as an `anyOf`. The
-component is omitted from the document entirely when no route needs it.
+The automatic 422 references `#/components/schemas/ValidationError`. If your own schema takes that
+name, the envelope is registered under the first free `TrelonValidationError` variant instead. The
+component is omitted entirely when no route needs it.
 
 <Callout type="info" title="Overriding the 422 schema">
   Pass `responses: { 422: { description: "...", schema: mySchema } }` to replace the default
@@ -448,11 +443,11 @@ openapi({
 
 ### `ServeOpenApiOptions`
 
-When registering the runtime plugin manually via `@taserjs/openapi/runtime`:
+When registering the runtime plugin manually via `@trelon/openapi/runtime`:
 
 ```ts
-import { serveOpenApi } from "@taserjs/openapi/runtime";
-import document from "./.taserjs/openapi.json" with { type: "json" };
+import { serveOpenApi } from "@trelon/openapi/runtime";
+import document from "./.trelon/openapi.json" with { type: "json" };
 
 const plugin = serveOpenApi(document, {
   specPath: "/docs.json",
@@ -490,12 +485,12 @@ For scripts, CI checks, or custom tooling, generate the document without the bun
 ```ts
 import { writeFileSync } from "node:fs";
 
-import { generateOpenApi } from "@taserjs/openapi/plugin";
+import { generateOpenApi } from "@trelon/openapi/plugin";
 
 const { document, tsProgram } = await generateOpenApi({
   manifest: routeManifest,
-  taser: taserDefinition,
-  routesGenPath: "src/.taserjs/routes.gen.ts",
+  trelon: trelonDefinition,
+  routesGenPath: "src/.trelon/routes.gen.ts",
   cwd: process.cwd(),
   info: { title: "My API", version: "1.0.0" },
 });
@@ -515,9 +510,9 @@ where `tsProgram` is present only when both `routesGenPath` and `cwd` are provid
       type: "RouteManifest",
       default: "—",
     },
-    taser: {
-      description: "The `defineTaser()` definition, used for `basePath` and `onError` detection.",
-      type: "TaserDefinition",
+    trelon: {
+      description: "The `defineTrelon()` definition, used for `basePath` and `onError` detection.",
+      type: "TrelonDefinition",
       default: "undefined",
     },
     routesGenPath: {
@@ -545,7 +540,7 @@ where `tsProgram` is present only when both `routesGenPath` and `cwd` are provid
     info: {
       description: "OpenAPI `info` object.",
       type: "OpenAPIV3_1.InfoObject",
-      default: '{ title: "Taser.js API", version: "1.0.0" }',
+      default: '{ title: "Trelon API", version: "1.0.0" }',
     },
     servers: {
       description: "Document-level servers.",

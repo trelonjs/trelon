@@ -1,46 +1,46 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 
-import { t, type TaserMetaEntry } from "../src/index.js";
+import { t, type TrelonMetaEntry } from "../src/index.js";
 import { forbidden, ok, unauthorized, type TypedResponse } from "../src/reply.js";
 
-const pluginA = (opts: Record<string, unknown>): TaserMetaEntry => ({ "@taserjs/openapi": [opts] });
-const pluginB = (opts: Record<string, unknown>): TaserMetaEntry => ({ "@taserjs/mcp": opts });
+const pluginA = (opts: Record<string, unknown>): TrelonMetaEntry => ({ "@trelon/openapi": [opts] });
+const pluginB = (opts: Record<string, unknown>): TrelonMetaEntry => ({ "@trelon/mcp": opts });
 
 describe(".meta()", () => {
   it("attaches and merges variadic metadata on MiddlewareBuilder", () => {
     const base = t.middleware().meta(pluginA({ tags: ["Auth"] }));
     const mw = base
       .meta(pluginA({ summary: "Verify token" }), pluginB({ tool: "verify" }))
-      .handler(async (_args, next) => next());
+      .handler(async (_cx, next) => next());
 
     expect(base.metadata).toEqual({
-      "@taserjs/openapi": [{ tags: ["Auth"] }],
+      "@trelon/openapi": [{ tags: ["Auth"] }],
     });
     expect(mw.metadata).toEqual({
-      "@taserjs/openapi": [{ tags: ["Auth"] }, { summary: "Verify token" }],
-      "@taserjs/mcp": { tool: "verify" },
+      "@trelon/openapi": [{ tags: ["Auth"] }, { summary: "Verify token" }],
+      "@trelon/mcp": { tool: "verify" },
     });
   });
 
   it("preserves metadata on a schema-only MiddlewareBuilder without .handler()", () => {
     const mw = t.middleware().meta(pluginA({ tags: ["SchemaOnly"] }));
     expect(mw.metadata).toEqual({
-      "@taserjs/openapi": [{ tags: ["SchemaOnly"] }],
+      "@trelon/openapi": [{ tags: ["SchemaOnly"] }],
     });
   });
 
   it("preserves and merges metadata across LayoutBuilder chains without mutating base", () => {
     const base = t.layout("/admin").meta(pluginA({ tags: ["Admin"] }));
     const layout = base
-      .use(async (_args, next) => next())
+      .use(async (_cx, next) => next())
       .meta(pluginA({ description: "Admin section" }), pluginB({ scope: "admin" }));
 
     expect(base.metadata).toEqual({
-      "@taserjs/openapi": [{ tags: ["Admin"] }],
+      "@trelon/openapi": [{ tags: ["Admin"] }],
     });
     expect(layout.metadata).toEqual({
-      "@taserjs/openapi": [{ tags: ["Admin"] }, { description: "Admin section" }],
-      "@taserjs/mcp": { scope: "admin" },
+      "@trelon/openapi": [{ tags: ["Admin"] }, { description: "Admin section" }],
+      "@trelon/mcp": { scope: "admin" },
     });
   });
 
@@ -48,7 +48,7 @@ describe(".meta()", () => {
     const base = t.get("/users/:id").meta(pluginA({ tags: ["Users"] }));
 
     const routeA = base
-      .use(async (_args, next) => next())
+      .use(async (_cx, next) => next())
       .meta(pluginA({ summary: "Get user" }), pluginB({ enabled: true }))
       .handler(({ req }) => ok({ id: req.params.id }));
 
@@ -57,11 +57,11 @@ describe(".meta()", () => {
       .handler(({ req }) => ok({ id: req.params.id }));
 
     expect(routeA.metadata).toEqual({
-      "@taserjs/openapi": [{ tags: ["Users"] }, { summary: "Get user" }],
-      "@taserjs/mcp": { enabled: true },
+      "@trelon/openapi": [{ tags: ["Users"] }, { summary: "Get user" }],
+      "@trelon/mcp": { enabled: true },
     });
     expect(routeB.metadata).toEqual({
-      "@taserjs/openapi": [{ tags: ["Users"] }, { deprecated: true }],
+      "@trelon/openapi": [{ tags: ["Users"] }, { deprecated: true }],
     });
   });
 
@@ -83,7 +83,7 @@ describe(".meta()", () => {
   });
 
   it("supports immutable postfix .meta() on middleware(fn), middleware().handler(fn), and t.hono()", () => {
-    const baseMw = t.middleware(async (_args, next) => next({ user: "alice" }));
+    const baseMw = t.middleware(async (_cx, next) => next({ user: "alice" }));
     const authedMw = baseMw.meta(
       pluginA({
         security: [{ bearerAuth: [] }],
@@ -97,16 +97,16 @@ describe(".meta()", () => {
 
     expect(baseMw.metadata).toBeUndefined();
     expect(authedMw.metadata).toEqual({
-      "@taserjs/openapi": [
+      "@trelon/openapi": [
         { security: [{ bearerAuth: [] }], responses: { 401: { description: "Unauthorized" } } },
       ],
     });
     expect(useSiteMw.metadata).toEqual({
-      "@taserjs/openapi": [
+      "@trelon/openapi": [
         { security: [{ bearerAuth: [] }], responses: { 401: { description: "Unauthorized" } } },
         { responses: { 403: { description: "Forbidden" } } },
       ],
-      "@taserjs/mcp": { role: "admin" },
+      "@trelon/mcp": { role: "admin" },
     });
     // Preserves handler & state types when mounted
     expect(useSiteMw.handler).toBe(baseMw.handler);
@@ -123,10 +123,10 @@ describe(".meta()", () => {
     const chained = t
       .middleware()
       .meta(pluginA({ tags: ["Auth"] }))
-      .handler(async (_args, next) => next())
+      .handler(async (_cx, next) => next())
       .meta(pluginA({ responses: { 401: { description: "Missing token" } } }));
     expect(chained.metadata).toEqual({
-      "@taserjs/openapi": [
+      "@trelon/openapi": [
         { tags: ["Auth"] },
         { responses: { 401: { description: "Missing token" } } },
       ],
@@ -142,7 +142,7 @@ describe(".meta()", () => {
     const honoWithMeta = honoBase.meta(pluginA({ security: [{ jwt: [] }] }));
     expect(honoBase.metadata).toBeUndefined();
     expect(honoWithMeta.metadata).toEqual({
-      "@taserjs/openapi": [{ security: [{ jwt: [] }] }],
+      "@trelon/openapi": [{ security: [{ jwt: [] }] }],
     });
     const honoRoute = t
       .get("/hono")

@@ -129,7 +129,7 @@ function TreeItem({
 }
 
 export function RouterComparison() {
-  const [activeTab, setActiveTab] = useState<"tanstack" | "taser">("taser");
+  const [activeTab, setActiveTab] = useState<"tanstack" | "trelon">("trelon");
   const [openFolders, setOpenFolders] = useState<Record<string, boolean>>({
     posts: true,
     auth: true,
@@ -159,16 +159,16 @@ export function RouterComparison() {
           </button>
           <button
             type="button"
-            onClick={() => setActiveTab("taser")}
+            onClick={() => setActiveTab("trelon")}
             className={cn(
               "flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer",
-              activeTab === "taser"
+              activeTab === "trelon"
                 ? "bg-fd-background text-fd-foreground shadow-xs"
                 : "text-fd-muted-foreground hover:text-fd-foreground",
             )}
           >
             <Server className="size-3.5 text-orange-500" />
-            Taser.js Router
+            Trelon Router
           </button>
         </div>
       </div>
@@ -267,9 +267,9 @@ export function RouterComparison() {
           </div>
         </WindowFrame>
 
-        {/* Taser Window */}
+        {/* Trelon Window */}
         <WindowFrame
-          title="Taser.js Router"
+          title="Trelon Router"
           tone="orange"
           badge={
             <span className="inline-flex items-center gap-1 rounded-full border border-orange-500/20 bg-orange-500/10 px-2.5 py-0.5 text-[11px] font-medium text-orange-600 dark:text-orange-400">
@@ -277,7 +277,7 @@ export function RouterComparison() {
               Backend REST API
             </span>
           }
-          className={activeTab !== "taser" ? "hidden md:block" : "block"}
+          className={activeTab !== "trelon" ? "hidden md:block" : "block"}
         >
           <div className="overflow-x-auto overscroll-x-contain scrollbar-thin">
             <div className="min-w-120 sm:min-w-full">
@@ -374,7 +374,7 @@ export function RouterComparison() {
               </h4>
             </div>
             <p className="max-w-2xl text-sm leading-relaxed text-fd-muted-foreground">
-              In Taser.js Router, files are treated differently depending on their suffix:
+              In Trelon Router, files are treated differently depending on their suffix:
             </p>
           </div>
         </div>

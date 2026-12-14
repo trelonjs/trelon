@@ -20,7 +20,7 @@ t.layout("/*").use(async ({ ctx }, next) => {
 
 Inline works for one-off logic. When the same logic is needed in several places, extract it with `middleware()` so it can be reused, branch-scoped, and type-checked.
 
-In Express or Hono, nothing stops you mounting `requireActiveUser` on a public route where `user` was never populated — a runtime `Cannot read properties of undefined` crash. Taser.js catches that at **compile time**.
+In Express or Hono, nothing stops you mounting `requireActiveUser` on a public route where `user` was never populated — a runtime `Cannot read properties of undefined` crash. Trelon catches that at **compile time**.
 
 ---
 
@@ -29,8 +29,10 @@ In Express or Hono, nothing stops you mounting `requireActiveUser` on a public r
 `.use()` is available on layouts and on routes, and can be chained:
 
 ```ts
-// On a layout: runs for the whole subtree
-export default t.layout("/admin/*").use(requireActiveUser);
+// On a layout: runs for the whole subtree. Mount unscoped middleware here —
+// a guard created with middleware("/admin/*", ...) cannot be mounted by its
+// own layout (circular type; see §6), so auth itself stays unscoped.
+export default t.layout("/admin/*").use(requireAuth);
 
 // On a route: runs for that endpoint only
 export default t
@@ -49,7 +51,7 @@ Chained calls run in the order written, outermost first.
 Use `middleware()` with no branch argument for portable middleware that only depends on `ctx` or `req`:
 
 ```ts title="src/middleware/request-timer.ts"
-import { middleware } from "@taserjs/router";
+import { middleware } from "@trelon/router";
 
 export const requestTimer = middleware(async ({ ctx }, next) => {
   const start = performance.now();
@@ -69,8 +71,8 @@ You can mount `requestTimer` on any layout (`t.layout("/*").use(requestTimer)`) 
 Pass a layout branch ID as the first argument to bind a middleware to that subtree. It inherits the branch's `state`, `services`, and validated schemas, and **fails `tsc` if mounted anywhere else**:
 
 ```ts title="src/middleware/require-active.ts"
-import { middleware } from "@taserjs/router";
-import { forbidden } from "@taserjs/router/reply";
+import { middleware } from "@trelon/router";
+import { forbidden } from "@trelon/router/reply";
 
 // Bound to the /admin/* layout branch (inherits `state.user` from src/routes/admin.ts)
 export const requireActiveUser = middleware("/admin/*", async ({ state }, next) => {
@@ -116,8 +118,8 @@ Passing `"/admin"` without the suffix is a compile error:
 When you want a middleware to work across **multiple** branches (not just `/admin`), use `.requires<{ state?, services?, params?, query?, body? }>()` instead of a branch string. TypeScript verifies that ancestor layouts or preceding `.use()` calls satisfy the contract before allowing `.use()`:
 
 ```ts title="src/middleware/require-role.ts"
-import { middleware } from "@taserjs/router";
-import { forbidden } from "@taserjs/router/reply";
+import { middleware } from "@trelon/router";
+import { forbidden } from "@trelon/router/reply";
 
 export function requireRole(role: "admin" | "editor") {
   return middleware()
@@ -158,8 +160,8 @@ checks a role, loads a record, and writes an audit row is four concerns fused in
 message cannot tell a client which one failed.
 
 ```ts title="src/middleware/reports.ts"
-import { middleware } from "@taserjs/router";
-import { forbidden, notFound } from "@taserjs/router/reply";
+import { middleware } from "@trelon/router";
+import { forbidden, notFound } from "@trelon/router/reply";
 import { z } from "zod";
 
 // 1. Only the role decision.
@@ -181,8 +183,8 @@ export const withReport = middleware()
 ```
 
 ```ts title="src/routes/admin/reports/$id.patch.ts"
-import { t } from "@taserjs/router";
-import { ok } from "@taserjs/router/reply";
+import { t } from "@trelon/router";
+import { ok } from "@trelon/router/reply";
 import { z } from "zod";
 
 import { requireEditor, withReport } from "../../../middleware/reports.js";

@@ -1,6 +1,6 @@
-# taserjs playground
+# trelon playground
 
-Browser-only playground for taserjs. Three panels — VFS file tree, Monaco
+Browser-only playground for trelon. Three panels — VFS file tree, Monaco
 editor, mock browser — that model the real DX: file-based routes on the left,
 a virtual router you can call on the right, and codegen in the middle.
 
@@ -14,22 +14,22 @@ S3…).
 tinymce-free VFS (localStorage + lz-string in the URL hash)
    │
    ├─ scan.ts        regex route scanner (see "Known limits")
-   ├─ cli/codegen    the real @taserjs/cli manifest renderer (see below)
+   ├─ cli/codegen    the real @trelon/cli manifest renderer (see below)
    ├─ runner.ts      esbuild-wasm compiles the project in a Blob-URL worker
    │                 and drives app.fetch(new Request(...))
    └─ monaco.ts      Monaco editor + TS language service over the VFS
 ```
 
-- **`routes.gen.ts` is real.** The manifest under `/.taserjs/` is produced by
-  calling `renderManifest()` from **`@taserjs/cli/codegen`** — the exact same
-  pure module `taser gen` runs on the CLI (`packages/cli/src/render.ts`). When
+- **`routes.gen.ts` is real.** The manifest under `/.trelon/` is produced by
+  calling `renderManifest()` from **`@trelon/cli/codegen`** — the exact same
+  pure module `trelon gen` runs on the CLI (`packages/cli/src/render.ts`). When
   a route file is added/removed in the tree, the manifest regenerates and the
   runner rebuilds, so `/ping` answers `pong` seconds after the file appears.
-  The CLI refactor split `@taserjs/cli` into browser-pure modules (no
+  The CLI refactor split `@trelon/cli` into browser-pure modules (no
   `oxc-parser`, no `node:fs` at the `./codegen` subpath), which is why the
   playground and the CLI never drift.
 - **The mock browser** is a thin URL bar over `app.fetch(new Request(url))`
-  from `@taserjs/runtime` + `@taserjs/router` running inside a web worker.
+  from `@trelon/router` + `@trelon/router/server` running inside a web worker.
   esbuild-wasm bundles the virtual project; workspace dependencies are pinned
   to published versions on esm.sh (see `src/pins.ts` and `SPECS` in
   `vite.config.ts` — bump both together).
@@ -40,8 +40,8 @@ tinymce-free VFS (localStorage + lz-string in the URL hash)
 ### Type intelligence (the interesting part)
 
 The editor is real Monaco with the real TS language service. Types for
-`@taserjs/*`, `hono`, `zod`, and `@standard-schema/spec` are injected at build
-time by the `virtual:taser-dts` Vite plugin:
+`@trelon/*`, `hono`, `zod`, and `@standard-schema/spec` are injected at build
+time by the `virtual:trelon-dts` Vite plugin:
 
 - Every declared `.d.ts` file of every spec is flattened into a virtual
   `node_modules/<name>/<subpath>.d.ts` layout served to the TS worker via
@@ -80,6 +80,6 @@ pnpm --filter playground exec tsc --noEmit   # typecheck
 
 ## Full-Node tier (later)
 
-The longer-term `run.taserjs.dev` concept runs real Node via WebContainers
-(`@webcontainer/api`) — real `taser` CLI, real file system, real ports — on a
+The longer-term `run.trelon.dev` concept runs real Node via WebContainers
+(`@webcontainer/api`) — real `trelon` CLI, real file system, real ports — on a
 separate surface. This playground is the zero-install tier.

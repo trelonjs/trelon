@@ -7,4 +7,4 @@ export {
   type SSEController,
   type SSEInit,
   type SSEMessage,
-} from "@taserjs/utils";
+} from "./shared/stream.js";

@@ -4,16 +4,16 @@ import { source } from "@/lib/source";
 
 export const revalidate = false;
 
-const LLM_SUMMARY_HEADER = `# Taser.js API Router Quick Reference
+const LLM_SUMMARY_HEADER = `# Trelon API Router Quick Reference
 
-> Taser.js is a type-safe, file-based REST API router for TypeScript. Packages: \`@taserjs/router\`, \`@taserjs/cli\`, \`@taserjs/plugin\`, \`@taserjs/client\`. Runs on Vite standalone, Nitro, Next.js App Router, TanStack Start, React Router, Nuxt, SvelteKit, Vite SPA, and host pass-through (Express, Fastify, Hono, Elysia).
+> Trelon is a type-safe, file-based REST API router for TypeScript. Packages: \`@trelon/router\`, \`@trelon/cli\`, \`@trelon/plugin\`, \`@trelon/client\`. Runs on Vite standalone, Nitro, Next.js App Router, TanStack Start, React Router, Nuxt, SvelteKit, Vite SPA, and host pass-through (Express, Fastify, Hono, Elysia).
 
 ## Canonical Architecture
-- App definition: \`export default defineTaser({ ... })\` from \`@taserjs/router\` (uninstantiated \`TaserDefinition\`).
-- Generated entry: \`src/.taserjs/routes.gen.ts\` exports runnable \`app\`, ambient types, and \`AppManifest\`.
-- Paths: configure \`serverDir\` / \`routesDir\` / \`outputDir\` in \`taserjs.config.ts\` via \`@taserjs/cli\`.
-- Mount URL prefix with \`defineTaser().basePath("/api")\` — never on plugin options.
-- Next plugin options are only \`cwd?\` and \`config?\` (\`createTaser\` from \`@taserjs/plugin/next\`).
+- App definition: \`export default defineTrelon({ ... })\` from \`@trelon/router\` (uninstantiated \`TrelonDefinition\`).
+- Generated entry: \`src/.trelon/routes.gen.ts\` exports runnable \`app\`, ambient types, and \`AppManifest\`.
+- Paths: configure \`serverDir\` / \`routesDir\` / \`outputDir\` in \`trelon.config.ts\` via \`@trelon/cli\`.
+- Mount URL prefix with \`defineTrelon().basePath("/api")\` — never on plugin options.
+- Next plugin options are only \`cwd?\` and \`config?\` (\`createTrelon\` from \`@trelon/plugin/next\`).
 
 ## Core File Naming Conventions
 - Root Route: \`src/routes/index.get.ts\` -> GET /
@@ -26,8 +26,8 @@ const LLM_SUMMARY_HEADER = `# Taser.js API Router Quick Reference
 
 ## Route Handler Pattern
 \`\`\`ts
-import { json, notFound } from "@taserjs/router/reply";
-import { t } from "@taserjs/router";
+import { json, notFound } from "@trelon/router/reply";
+import { t } from "@trelon/router";
 import { z } from "zod";
 
 export default t
@@ -50,8 +50,8 @@ export default t
 ## Middleware & Layout Pattern
 Handler/middleware args are facet-split: \`{ req, ctx, state, ...services }\`. Layout IDs must end in \`/*\`.
 \`\`\`ts
-import { unauthorized } from "@taserjs/router/reply";
-import { t } from "@taserjs/router";
+import { unauthorized } from "@trelon/router/reply";
+import { t } from "@trelon/router";
 
 export default t.layout("/dashboard/*").use(async ({ req }, next) => {
   const authHeader = req.headers.get("authorization");
@@ -63,22 +63,22 @@ export default t.layout("/dashboard/*").use(async ({ req }, next) => {
 \`\`\`
 
 ## Cookies
-Mount \`cookie()\` from \`@taserjs/router/middleware/cookie\` on a layout, then use \`{ cookies }\` (Cookie Jar Instance).
+Mount \`cookie()\` from \`@trelon/router/middleware/cookie\` on a layout, then use \`{ cookies }\` (Cookie Jar Instance).
 
 ## Streams
-From \`@taserjs/router/stream\`: \`pipe\`, \`buffer\`, \`blob\`, \`sse\`. There is no \`file()\` helper.
+From \`@trelon/router/stream\`: \`pipe\`, \`buffer\`, \`blob\`, \`sse\`. There is no \`file()\` helper.
 
 ## Typed Client
 \`\`\`ts
-import { createClient } from "@taserjs/client";
-import type { AppManifest } from "./.taserjs/routes.gen.js";
+import { createClient } from "@trelon/client";
+import type { AppManifest } from "./.trelon/routes.gen.js";
 
 const api = createClient<AppManifest>({ baseUrl: "/api" });
 await api.users._id.$get({ param: { id: "..." } });
 \`\`\`
 
 ## Reply Helpers
-From \`@taserjs/router/reply\`:
+From \`@trelon/router/reply\`:
 - \`json\`, \`ok\`, \`created\`, \`accepted\`, \`noContent\`, \`text\`, \`html\`, \`redirect\`
 - \`badRequest\`, \`unauthorized\`, \`forbidden\`, \`notFound\`, \`methodNotAllowed\`, \`conflict\`, \`payloadTooLarge\`, \`unsupportedMediaType\`, \`unprocessable\`, \`tooManyRequests\`, \`internalServerError\`
 - The 422 helper is \`unprocessable\`; there is no \`unprocessableEntity\` export.
@@ -88,7 +88,7 @@ From \`@taserjs/router/reply\`:
 - \`t.all(path)\` -> \`.all.ts\` file, matches every verb (subtree fallback).
 
 ## Scaffolding
-\`pnpm create taserjs@latest my-app --framework none --preset node-server --validator zod -y\`
+\`pnpm create trelon@latest my-app --framework none --preset node-server --validator zod -y\`
 - \`--framework\`: none | vite | nextjs | nuxt | sveltekit | react-router | tanstack-start | tanstack-router
 - \`--preset\`: none (no Nitro) | node-server | cloudflare-module | vercel | netlify | aws-lambda
 - \`--host\`: express | fastify | hono | elysia | none
@@ -97,14 +97,14 @@ From \`@taserjs/router/reply\`:
 
 ## Testing
 \`\`\`ts
-import { app } from "../.taserjs/routes.gen.js";
+import { app } from "../.trelon/routes.gen.js";
 const res = await app.request("/health");
 \`\`\`
-- Swap boot services: \`createTaserApp(routeManifest, defineTaser().context(createContext({ boot: () => ({ db: stub }) })))\`.
+- Swap boot services: \`createTrelonApp(routeManifest, defineTrelon().context(createContext({ boot: () => ({ db: stub }) })))\`.
 
 ## Generate
-- Dev/build: \`@taserjs/plugin\` regenerates \`routes.gen.ts\`
-- Standalone: \`taser generate\` / \`npx @taserjs/cli generate\`
+- Dev/build: \`@trelon/plugin\` regenerates \`routes.gen.ts\`
+- Standalone: \`trelon generate\` / \`npx @trelon/cli generate\`
 
 ---
 

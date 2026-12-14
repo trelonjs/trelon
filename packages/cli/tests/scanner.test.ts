@@ -10,7 +10,7 @@ describe("route scanner and AST validation", () => {
   let tempDir: string;
 
   beforeEach(() => {
-    tempDir = mkdtempSync(join(tmpdir(), "taser-scanner-test-"));
+    tempDir = mkdtempSync(join(tmpdir(), "trelon-scanner-test-"));
   });
 
   afterEach(() => {
@@ -28,19 +28,19 @@ describe("route scanner and AST validation", () => {
     // Root layout
     writeFileSync(
       join(routesDir, "$.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.layout("/*").use(async (_c, next) => next());',
+      'import { t } from "@trelon/router";\nexport default t.layout("/*").use(async (_c, next) => next());',
     );
 
     // Root route (.tsx)
     writeFileSync(
       join(routesDir, "index.get.tsx"),
-      'import { t } from "@taserjs/router";\nexport default t.get("/").handler(() => new Response("home"));',
+      'import { t } from "@trelon/router";\nexport default t.get("/").handler(() => new Response("home"));',
     );
 
     // Child route (.ts)
     writeFileSync(
       join(routesDir, "admin", "users.get.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.get("/admin/users").handler(() => new Response("users"));',
+      'import { t } from "@trelon/router";\nexport default t.get("/admin/users").handler(() => new Response("users"));',
     );
 
     // Ignored files
@@ -62,12 +62,12 @@ describe("route scanner and AST validation", () => {
 
     writeFileSync(
       join(routesDir, "users.$id.get.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.get("/users/:id").handler(() => new Response("user"));',
+      'import { t } from "@trelon/router";\nexport default t.get("/users/:id").handler(() => new Response("user"));',
     );
 
     writeFileSync(
       join(routesDir, "files.$.get.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.get("/files/*").handler(() => new Response("file"));',
+      'import { t } from "@trelon/router";\nexport default t.get("/files/*").handler(() => new Response("file"));',
     );
 
     const result = scanRoutes({ routesDir, cwd: tempDir });
@@ -96,7 +96,7 @@ describe("route scanner and AST validation", () => {
 
   it("flags diagnostic when route HTTP verb mismatches filename verb", () => {
     const code =
-      'import { t } from "@taserjs/router";\nexport default t.post("/users").handler(() => new Response("ok"));';
+      'import { t } from "@trelon/router";\nexport default t.post("/users").handler(() => new Response("ok"));';
     const diags = validateAst("users.get.ts", code, {
       kind: "route",
       verb: "get",
@@ -108,7 +108,7 @@ describe("route scanner and AST validation", () => {
 
   it("flags diagnostic when route builder path argument mismatches canonical URL", () => {
     const code =
-      'import { t } from "@taserjs/router";\nexport default t.get("/different").handler(() => new Response("ok"));';
+      'import { t } from "@trelon/router";\nexport default t.get("/different").handler(() => new Response("ok"));';
     const diags = validateAst("users.get.ts", code, {
       kind: "route",
       verb: "get",
@@ -120,7 +120,7 @@ describe("route scanner and AST validation", () => {
 
   it("flags diagnostic when route builder passes filesystem tokens like $param", () => {
     const code =
-      'import { t } from "@taserjs/router";\nexport default t.get("/users/$id").handler(() => new Response("ok"));';
+      'import { t } from "@trelon/router";\nexport default t.get("/users/$id").handler(() => new Response("ok"));';
     const diags = validateAst("users.$id.get.ts", code, {
       kind: "route",
       verb: "get",
@@ -132,7 +132,7 @@ describe("route scanner and AST validation", () => {
 
   it("flags diagnostic when a non-verb file does not export a layout", () => {
     const code =
-      'import { t } from "@taserjs/router";\nexport default t.get("/users").handler(() => new Response("ok"));';
+      'import { t } from "@trelon/router";\nexport default t.get("/users").handler(() => new Response("ok"));';
     const diags = validateAst("helpers.ts", code, { kind: "layout", layoutId: "/helpers/*" });
     expect(diags).toHaveLength(1);
     expect(diags[0]?.message).toMatch(/Layout files must export default "t\.layout\(\.\.\.\)"/);
@@ -145,13 +145,13 @@ describe("route scanner and AST validation", () => {
     // File 1: posts.$id.get.ts -> GET /posts/:id
     writeFileSync(
       join(routesDir, "posts.$id.get.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.get("/posts/:id").handler(() => new Response("ok"));',
+      'import { t } from "@trelon/router";\nexport default t.get("/posts/:id").handler(() => new Response("ok"));',
     );
 
     // File 2: posts/$id/index.get.ts -> GET /posts/:id
     writeFileSync(
       join(routesDir, "posts", "$id", "index.get.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.get("/posts/:id").handler(() => new Response("ok"));',
+      'import { t } from "@trelon/router";\nexport default t.get("/posts/:id").handler(() => new Response("ok"));',
     );
 
     const result = scanRoutes({ routesDir, cwd: tempDir });
@@ -167,13 +167,13 @@ describe("route scanner and AST validation", () => {
     // Sibling layout: admin.ts
     writeFileSync(
       join(routesDir, "admin.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.layout("/admin/*");',
+      'import { t } from "@trelon/router";\nexport default t.layout("/admin/*");',
     );
 
     // Nested layout: admin/$.ts
     writeFileSync(
       join(routesDir, "admin", "$.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.layout("/admin/*");',
+      'import { t } from "@trelon/router";\nexport default t.layout("/admin/*");',
     );
 
     const result = scanRoutes({ routesDir, cwd: tempDir });
@@ -189,13 +189,13 @@ describe("route scanner and AST validation", () => {
     // Sibling layout: _auth.ts
     writeFileSync(
       join(routesDir, "_auth.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.layout("/_auth/*");',
+      'import { t } from "@trelon/router";\nexport default t.layout("/_auth/*");',
     );
 
     // Nested layout: _auth/$.ts
     writeFileSync(
       join(routesDir, "_auth", "$.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.layout("/_auth/*");',
+      'import { t } from "@trelon/router";\nexport default t.layout("/_auth/*");',
     );
 
     const result = scanRoutes({ routesDir, cwd: tempDir });
@@ -210,7 +210,7 @@ describe("route scanner and AST validation", () => {
 
     writeFileSync(
       join(routesDir, "$.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.layout();',
+      'import { t } from "@trelon/router";\nexport default t.layout();',
     );
 
     const result = scanRoutes({ routesDir, cwd: tempDir });
@@ -227,7 +227,7 @@ describe("route scanner and AST validation", () => {
 
     writeFileSync(
       join(routesDir, "[...slug].get.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.get("/:slug").handler(() => new Response("ok"));',
+      'import { t } from "@trelon/router";\nexport default t.get("/:slug").handler(() => new Response("ok"));',
     );
 
     const result = scanRoutes({ routesDir, cwd: tempDir });
@@ -241,7 +241,7 @@ describe("route scanner and AST validation", () => {
 
     writeFileSync(
       join(routesDir, "admin.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.layout("/wrong/*");',
+      'import { t } from "@trelon/router";\nexport default t.layout("/wrong/*");',
     );
 
     const result = scanRoutes({ routesDir, cwd: tempDir });
@@ -256,19 +256,19 @@ describe("route scanner and AST validation", () => {
 
     writeFileSync(
       join(routesDir, "proxy.$.all.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.all("/proxy/*").handler(() => new Response("all"));',
+      'import { t } from "@trelon/router";\nexport default t.all("/proxy/*").handler(() => new Response("all"));',
     );
     writeFileSync(
       join(routesDir, "webhook.any.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.any("/webhook", ["GET", "POST"]).handler(() => new Response("any"));',
+      'import { t } from "@trelon/router";\nexport default t.any("/webhook", ["GET", "POST"]).handler(() => new Response("any"));',
     );
     writeFileSync(
       join(routesDir, "search.query.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.query("/search").handler(() => new Response("query"));',
+      'import { t } from "@trelon/router";\nexport default t.query("/search").handler(() => new Response("query"));',
     );
     writeFileSync(
       join(routesDir, "cors.options.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.options("/cors").handler(() => new Response("options"));',
+      'import { t } from "@trelon/router";\nexport default t.options("/cors").handler(() => new Response("options"));',
     );
 
     const result = scanRoutes({ routesDir, cwd: tempDir });
@@ -298,7 +298,7 @@ describe("route scanner and AST validation", () => {
 
     writeFileSync(
       join(routesDir, "users.all.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.get("/users").handler(() => new Response("ok"));',
+      'import { t } from "@trelon/router";\nexport default t.get("/users").handler(() => new Response("ok"));',
     );
 
     const result = scanRoutes({ routesDir, cwd: tempDir });
@@ -315,7 +315,7 @@ describe("route scanner and AST validation", () => {
 
     writeFileSync(
       join(routesDir, "health.get.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.any("/health", ["GET", "HEAD"]).handler(() => new Response("ok"));',
+      'import { t } from "@trelon/router";\nexport default t.any("/health", ["GET", "HEAD"]).handler(() => new Response("ok"));',
     );
 
     const result = scanRoutes({ routesDir, cwd: tempDir });
@@ -332,7 +332,7 @@ describe("route scanner and AST validation", () => {
 
     writeFileSync(
       join(routesDir, "events.any.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.any("/events").handler(() => new Response("ok"));',
+      'import { t } from "@trelon/router";\nexport default t.any("/events").handler(() => new Response("ok"));',
     );
 
     const result = scanRoutes({ routesDir, cwd: tempDir });
@@ -367,12 +367,12 @@ describe("route scanner and AST validation", () => {
 
     writeFileSync(
       join(routesDir, "admin_.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.layout("/admin/*");',
+      'import { t } from "@trelon/router";\nexport default t.layout("/admin/*");',
     );
 
     writeFileSync(
       join(routesDir, "posts_.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.layout("/posts/*");',
+      'import { t } from "@trelon/router";\nexport default t.layout("/posts/*");',
     );
 
     const result = scanRoutes({ routesDir, cwd: tempDir });
@@ -386,7 +386,7 @@ describe("route scanner and AST validation", () => {
   it("validates breakout route default exports match clean canonical URL patterns", () => {
     // 1. Valid breakout route with clean canonical URL matches without diagnostics
     const validCode =
-      'import { t } from "@taserjs/router";\nexport default t.get("/posts/:id/preview").handler(() => new Response("ok"));';
+      'import { t } from "@trelon/router";\nexport default t.get("/posts/:id/preview").handler(() => new Response("ok"));';
     const validDiags = validateAst("posts_.$id.preview.get.ts", validCode, {
       kind: "route",
       verb: "get",
@@ -396,7 +396,7 @@ describe("route scanner and AST validation", () => {
 
     // 2. Reject breakout route retaining trailing underscore on literal stem
     const invalidLiteralCode =
-      'import { t } from "@taserjs/router";\nexport default t.get("/posts_/:id/preview").handler(() => new Response("ok"));';
+      'import { t } from "@trelon/router";\nexport default t.get("/posts_/:id/preview").handler(() => new Response("ok"));';
     const invalidLiteralDiags = validateAst("posts_.$id.preview.get.ts", invalidLiteralCode, {
       kind: "route",
       verb: "get",
@@ -407,7 +407,7 @@ describe("route scanner and AST validation", () => {
 
     // 3. Reject breakout route retaining trailing underscore on dynamic param
     const invalidParamCode =
-      'import { t } from "@taserjs/router";\nexport default t.get("/posts/:id_/preview").handler(() => new Response("ok"));';
+      'import { t } from "@trelon/router";\nexport default t.get("/posts/:id_/preview").handler(() => new Response("ok"));';
     const invalidParamDiags = validateAst("posts_.$id_.preview.get.ts", invalidParamCode, {
       kind: "route",
       verb: "get",
@@ -418,7 +418,7 @@ describe("route scanner and AST validation", () => {
 
     // 4. Reject breakout route passing raw filesystem tokens like $param
     const invalidFilesystemCode =
-      'import { t } from "@taserjs/router";\nexport default t.get("/posts/$id_/preview").handler(() => new Response("ok"));';
+      'import { t } from "@trelon/router";\nexport default t.get("/posts/$id_/preview").handler(() => new Response("ok"));';
     const invalidFilesystemDiags = validateAst(
       "posts_.$id_.preview.get.ts",
       invalidFilesystemCode,
@@ -429,7 +429,7 @@ describe("route scanner and AST validation", () => {
 
     // 5. Reject root breakout retaining trailing underscore
     const invalidRootCode =
-      'import { t } from "@taserjs/router";\nexport default t.get("/health_").handler(() => new Response("ok"));';
+      'import { t } from "@trelon/router";\nexport default t.get("/health_").handler(() => new Response("ok"));';
     const invalidRootDiags = validateAst("health_.get.ts", invalidRootCode, {
       kind: "route",
       verb: "get",
@@ -446,13 +446,13 @@ describe("route scanner and AST validation", () => {
     // Base route: tasks/$id.complete.patch.ts -> PATCH /tasks/:id/complete
     writeFileSync(
       join(routesDir, "tasks", "$id.complete.patch.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.patch("/tasks/:id/complete").handler(() => new Response("base"));',
+      'import { t } from "@trelon/router";\nexport default t.patch("/tasks/:id/complete").handler(() => new Response("base"));',
     );
 
     // Breakout route: tasks/$id_.complete.patch.ts -> PATCH /tasks/:id/complete
     writeFileSync(
       join(routesDir, "tasks", "$id_.complete.patch.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.patch("/tasks/:id/complete").handler(() => new Response("breakout"));',
+      'import { t } from "@trelon/router";\nexport default t.patch("/tasks/:id/complete").handler(() => new Response("breakout"));',
     );
 
     const result = scanRoutes({ routesDir, cwd: tempDir });

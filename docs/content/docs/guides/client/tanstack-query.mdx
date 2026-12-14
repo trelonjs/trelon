@@ -1,19 +1,19 @@
 ---
 title: TanStack Query
-description: "Turn a Taser.js typed client into TanStack Query keys, queryOptions and mutationOptions with @taserjs/tanstack-query — no hand-written keys, no OpenAPI codegen."
+description: "Turn a Trelon typed client into TanStack Query keys, queryOptions and mutationOptions with @trelon/tanstack-query — no hand-written keys, no OpenAPI codegen."
 icon: Waypoints
 ---
 
 import { Callout } from "fumadocs-ui/components/callout";
 
-`@taserjs/tanstack-query` turns a Taser.js client into TanStack Query helpers. It owns `@taserjs/client` for you — one install, one import — and infers every key, query, and mutation from your `AppManifest`, so a renamed route breaks `tsc` instead of a cache key.
+`@trelon/tanstack-query` turns a Trelon client into TanStack Query helpers. It owns `@trelon/client` for you — one install, one import — and infers every key, query, and mutation from your `AppManifest`, so a renamed route breaks `tsc` instead of a cache key.
 
 ---
 
 ## 1. Install
 
 ```bash
-pnpm add @taserjs/tanstack-query
+pnpm add @trelon/tanstack-query
 ```
 
 ---
@@ -23,9 +23,9 @@ pnpm add @taserjs/tanstack-query
 `createQueryUtils()` builds the client and decorates it in one call:
 
 ```ts title="src/lib/api.ts"
-import { createQueryUtils } from "@taserjs/tanstack-query";
+import { createQueryUtils } from "@trelon/tanstack-query";
 
-import type { AppManifest } from "../.taserjs/routes.gen.js";
+import type { AppManifest } from "../.trelon/routes.gen.js";
 
 export const api = createQueryUtils<AppManifest>({ baseUrl: "/api" });
 ```
@@ -39,17 +39,17 @@ Each `$verb` method stays callable exactly as before; the helpers are attached a
 If you already created a client, pass it as `client` instead of the client options. The two forms are mutually exclusive:
 
 ```ts title="src/lib/api.ts"
-import { createClient } from "@taserjs/client";
-import { createQueryUtils } from "@taserjs/tanstack-query";
+import { createClient } from "@trelon/client";
+import { createQueryUtils } from "@trelon/tanstack-query";
 
-import type { AppManifest } from "../.taserjs/routes.gen.js";
+import type { AppManifest } from "../.trelon/routes.gen.js";
 
 const client = createClient<AppManifest>({
   baseUrl: "/api",
   headers: () => ({ authorization: `Bearer ${token()}` }),
 });
 
-export const api = createQueryUtils({ client, keyPrefix: ["taser"] });
+export const api = createQueryUtils({ client, keyPrefix: ["trelon"] });
 ```
 
 The client is reused, not rebuilt, so its options, interceptors, and identity keep working. Reach for this form when the client is composed elsewhere or shared with non-TanStack callers.
@@ -138,27 +138,25 @@ A few examples:
 | `api.users.$get.queryKey({ query: { page: 1 } })` | `["users", "$get", { query: { page: "1" } }]` |
 | `api.admin.reports.$post.mutationKey()` (default) | `["admin", "reports", "$post"]`               |
 
-Five properties matter for correctness:
+Three properties matter for correctness:
 
-- **Object key order is normalised**, so `{ page: 1, sort: "name" }` and `{ sort: "name", page: 1 }` produce the same key.
-- **Query values are keyed as they reach the URL**, so `{ page: 1 }` and `{ page: "1" }` share a key (both send `?page=1`), while `{ page: null }`, `{ tags: [] }`, and `{ query: {} }` all equal `queryKey()` because the client omits them. `0`, `false`, and `""` are kept, since those do reach the URL.
-- **Path params are keyed in their URL form too**, so `param: { id: 1 }` and `param: { id: "1" }` share one key — both produce `/users/1`.
-- **The verb is part of the key**, so `$get` and `$query` on the same path — two distinct endpoints — never share a cache entry.
-- **Bodies are kept whole**, so `{}`, `[]`, and array positions survive: `[[], 1]` and `[1]` are different keys. An absent body is distinct from `false`, `0`, `null`, and `""`.
+- **Keys follow the URL**: object key order is normalised, query values are keyed as they reach the URL (`{ page: 1 }` ≡ `{ page: "1" }`), and omitted values (`null`, `[]`, `{}`) match `queryKey()` with no input — while `0`, `false`, and `""` are kept.
+- **Params are keyed in URL form**: `param: { id: 1 }` and `param: { id: "1" }` share one key.
+- **Bodies are kept whole**: `[[], 1]` and `[1]` are different keys, and an absent body differs from `false`/`0`/`null`/`""`. The verb is always part of the key, so `$get` and `$query` never collide.
 
 ### Namespacing
 
 Prefix every key when sharing a `QueryClient` with other data sources:
 
 ```ts
-export const api = createQueryUtils<AppManifest>({ baseUrl: "/api", keyPrefix: ["taser"] });
+export const api = createQueryUtils<AppManifest>({ baseUrl: "/api", keyPrefix: ["trelon"] });
 ```
 
 Add per-call scope segments, such as a tenant or workspace id, as the second argument:
 
 ```ts
 api.users.$get.queryKey({}, { scope: [tenantId] });
-// ["taser", "users", "$get", tenantId]
+// ["trelon", "users", "$get", tenantId]
 ```
 
 ### Partial Keys (`key()`)
@@ -174,7 +172,7 @@ api.users.$get.key(); // ["users"]           — same as the leaf's queryKey pre
 api.users._id.$get.key(); // ["users", ["id"]]  — prefixes every bound id
 ```
 
-With `keyPrefix: ["taser"]`, each of those gains the prefix: `api.users._id.$get.key()` yields `["taser", "users", ["id"]]`.
+With `keyPrefix: ["trelon"]`, each of those gains the prefix: `api.users._id.$get.key()` yields `["trelon", "users", ["id"]]`.
 
 A dynamic leaf keeps its segment slot, so `["users", ["id"]]` prefixes `["users", ["id", "u1"], "$get"]` — invalidating it clears every bound `id` under `/users/:id`.
 
@@ -208,30 +206,30 @@ Both `key()` and `mutationKey()` honour `keyPrefix`, so they stay consistent wit
 The typed client never rejects on an HTTP **status**: a `4xx` or `5xx` resolves a `Response` like any other. TanStack, by contrast, treats a resolved value as success — so the adapter converts a non-2xx response into a rejection:
 
 ```ts
-import { TaserQueryError } from "@taserjs/tanstack-query";
+import { TrelonQueryError } from "@trelon/tanstack-query";
 
 useQuery({
   ...api.users._id.$get.queryOptions({ param: { id } }),
   retry: (failureCount, error) => {
     // Do not retry client errors.
-    if (error instanceof TaserQueryError && error.status < 500) return false;
+    if (error instanceof TrelonQueryError && error.status < 500) return false;
     return failureCount < 2;
   },
 });
 ```
 
-`TaserQueryError` exposes the raw `response` and the parsed `body` (the `{ errors: [...] }` envelope from a `422`, for example).
+`TrelonQueryError` exposes the raw `response` and the parsed `body` (the `{ errors: [...] }` envelope from a `422`, for example).
 
-Other failures do not produce a `TaserQueryError`: an offline network error, DNS failure, or aborted request rejects before any `Response` exists, and client-side failures from interceptors, header resolvers, or response body decoding also reject directly. TanStack records that rejection on the query and exposes it as state — `useQuery` has no per-query `onError` in v5, and a `try/catch` around the hook cannot catch an asynchronous rejection. Read the failure off the returned state:
+Other failures reject directly instead: transport errors (offline, DNS, abort) happen before any `Response` exists, and interceptor, header-resolver, and decoder failures reject from the client. Read them off the returned state:
 
 ```tsx
 const { data, error, isError } = useQuery(api.users._id.$get.queryOptions({ param: { id } }));
 
 if (isError) {
-  // `TaserQueryError` means the server returned a non-2xx HTTP response.
+  // `TrelonQueryError` means the server returned a non-2xx HTTP response.
   // Any other error may come from transport, interceptors, or decoding, so it
   // does not establish whether the server received the request.
-  const isHttpError = error instanceof TaserQueryError;
+  const isHttpError = error instanceof TrelonQueryError;
 }
 ```
 
@@ -242,7 +240,7 @@ For one place to handle every failure, use a cache callback or an error boundary
 new QueryClient({
   queryCache: new QueryCache({
     onError: (error, query) => {
-      if (error instanceof TaserQueryError) reportServerError(error, query.queryKey);
+      if (error instanceof TrelonQueryError) reportServerError(error, query.queryKey);
       else reportClientOrTransportError(error);
     },
   }),
@@ -254,7 +252,7 @@ new QueryClient({
 useQuery({ ...api.users._id.$get.queryOptions({ param: { id } }), throwOnError: true });
 ```
 
-The `retry` callback above runs for both kinds, so `error instanceof TaserQueryError` is the check that separates a non-2xx HTTP response from transport, interceptor, or decoding errors.
+Either way, `error instanceof TrelonQueryError` is the check that separates an HTTP failure from a transport or client failure.
 
 <Callout type="warn" title="Response validation is not a production guarantee">
   `.returns()` contracts are enforced by `tsc` everywhere, but the runtime check is hard-disabled
@@ -323,9 +321,9 @@ api.users.$get.queryOptions(
 ## 8. What This Package Does Not Do
 
 - **No React hooks.** `queryOptions` composes with `useQuery` in any framework binding, so a hooks layer would only duplicate it.
-- **No request batching.** Each call is an independent `fetch`, matching `@taserjs/client`.
+- **No request batching.** Each call is an independent `fetch`, matching `@trelon/client`.
 - **No cache-key magic beyond the route.** Keys reflect the URL and validated input; anything else you add belongs in `scope` or the route path.
-- **No re-export of the client API.** `createClient`, `safe`, and the client types stay in `@taserjs/client`. This package only adds query helpers.
+- **No re-export of the client API.** `createClient`, `safe`, and the client types stay in `@trelon/client`. This package only adds query helpers.
 
 ---
 

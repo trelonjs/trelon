@@ -1,0 +1,157 @@
+# OpenAPI (`@trelon/openapi`)
+
+Read when documenting a Trelon API as an OpenAPI 3.1 spec, configuring the OpenAPI plugin, annotating
+routes/layouts/middleware, or serving Scalar API docs.
+
+The plugin generates the spec from the same route manifest the app runs on — no separate spec file
+to keep in sync. Annotations (`openapi()`) supply what types cannot say; everything else is inferred
+from the route chain.
+
+---
+
+## 1. Enable the plugin
+
+Add `@trelon/openapi/plugin` to `trelon.config.ts`. Generation runs with the normal manifest pass
+(`pnpm dev` or `trelon generate`) and writes `openapi.json` plus a generated runtime module into
+`outputDir` (`.trelon` under `serverDir`); the runtime plugin mounts itself in `routes.gen.ts`, so
+`trelon.ts` needs no changes.
+
+```ts title="trelon.config.ts"
+import { defineConfig } from "@trelon/cli";
+import { openapi } from "@trelon/openapi/plugin";
+
+export default defineConfig({
+  plugins: [
+    openapi({
+      title: "My API",
+      version: "1.0.0",
+      securitySchemes: { bearerAuth: { type: "http", scheme: "bearer" } },
+    }),
+  ],
+});
+```
+
+Options that change the output:
+
+- `enabled` defaults to `true`; `false` (or a function returning `false`) deletes `openapi.json` /
+  `openapi.gen.ts` and omits the runtime endpoints. Pass
+  `enabled: process.env.NODE_ENV !== "production"` to keep the spec out of production.
+- `title`, `version`, `description` override the matching `info` fields (defaults `"Trelon API"`,
+  `"1.0.0"`); `info`, `servers`, `security`, `specPath`, `docsPath`, `scalar`, and `tsconfigPath`
+  cover the rest.
+- Paths are prefixed with `basePath` unless every `server.url` already ends with it.
+- `scalar` forwards to Scalar except `url`, pinned to the spec path. Function-valued `scalar`
+  options throw at generation — the generated runtime module is source code, so configure those on
+  `serveOpenApi()` directly.
+
+Subpath exports: `@trelon/openapi` carries the annotation helper, `@trelon/openapi/plugin` the
+config plugin and `generateOpenApi()`, `@trelon/openapi/runtime` the hand-wired `serveOpenApi()`.
+
+---
+
+## 2. Annotate routes, layouts, middleware
+
+Attach `.meta(openapi({ ... }))` from `@trelon/openapi` at the layer that owns the fact: security on
+the shared middleware, tags on the layout, summary/operationId on the route.
+
+```ts title="src/middleware/auth.ts"
+import { openapi } from "@trelon/openapi";
+import { t } from "@trelon/router";
+
+export const requireAuth = t
+  .middleware(async (_cx, next) => next())
+  .meta(openapi({ security: [{ bearerAuth: [] }] }));
+```
+
+```ts title="src/routes/admin/reports.post.ts"
+import { openapi } from "@trelon/openapi";
+import { t } from "@trelon/router";
+
+export default t
+  .post("/admin/reports")
+  .meta(openapi({ summary: "Create report", tags: ["Admin"] }))
+  .use(requireAuth)
+  .handler(async (cx) => {
+    // ...
+  });
+```
+
+- `.meta()` on middleware returns a new instance; the original stays unchanged, so a use-site
+  `.meta()` affects only that route.
+- `openapi.hide()` omits the route, or every route under a layout.
+- `.all.ts` routes are omitted unless the route itself carries `.meta(openapi(...))`; they expand to
+  `GET`, `POST`, `PUT`, `DELETE`, `PATCH`. `.any.ts` routes expand to their configured `methods`,
+  or the same five when empty.
+- `operationId` gains `_<method>` and/or `_<variantIndex>` (0-based) suffixes on multi-method or
+  multi-variant routes.
+- `QUERY` operations are skipped with a warning: OpenAPI 3.1.0 has no `QUERY` method.
+
+### Cascade and merge
+
+Meta collects outer layout middleware → outer layout → inner layout middleware → inner layout →
+route middleware → route, then merges field by field:
+
+- Scalars (`summary`, `description`, `operationId`, `deprecated`, `externalDocs`, `hide`): last
+  writer wins.
+- `tags`, `security`, `servers`: unioned and deduplicated.
+- `responses`: merged per status; `headers`/`links` shallow-merge, `description` overwrites, and
+  providing `schema` replaces `content` (and vice versa).
+- `extensions`: shallow-merged per `x-*` key.
+
+---
+
+## 3. Responses: `.returns()`, inference, automatic errors
+
+Response schemas layer — lower layers fill only statuses higher layers left undefined:
+
+1. **`.returns({ status: schema })`** — output semantics; `204`/`304` emit no `content`.
+2. **TypeScript return analysis** — unwraps handler and middleware `TypedResponse` unions; same-
+   status/media-type branches merge via `anyOf`, `redirect` emits `{ description: "Redirect (<status>)" }`.
+   Plain handler returns fall back to bare `200`; middleware `next()` returns are ignored.
+3. **Automatic `422`** — when any layer defines `.params()`, `.query()`, or `.body()`; references
+   `#/components/schemas/ValidationError`. A user schema holding that name pushes the envelope to
+   `TrelonValidationError`, `TrelonValidationError2`, … A typed `422` unions with the envelope via
+   `anyOf`; `.returns({ 422 })` or a `.meta()` `422` with `schema`/`content` suppresses it.
+4. **`.meta(openapi({ responses }))`** — enriches existing statuses (`description`, `headers`,
+   `links`, and `content` only when missing) and adds new ones. Reach for `.returns()` or typed
+   reply helpers to set body schemas on inferred statuses.
+5. **Automatic `500`** — plain description, when `defineTrelon()` configures `onError`.
+6. **Fallback `200`** — `{ description: "OK" }` when nothing else is known.
+
+---
+
+## 4. Paths, parameters, requestBody
+
+- `:param` → `{param}` (`required: true`); `*` → `{wildcard}` (`required: true`).
+- Trailing `:param?` segments expand to one path variant per prefix (`/posts/:year?/:month?` →
+  `/posts`, `/posts/{year}`, `/posts/{year}/{month}`); a mid-path optional stays present.
+- `.params()`/`.query()` convert with input semantics; inner layers override outer per property,
+  except query `required` stays set when any layer requires the field.
+- `.body(schema, mode)` emits `requestBody` (`required: true`). Plain-object bodies across layers
+  shallow-merge per property (conflicting properties emit `allOf`); otherwise the inner body wins.
+  The earliest layer owns the wire format: `form` → multipart + urlencoded, `urlencoded`,
+  `text` → `text/plain`, `raw` → `application/octet-stream`, default `application/json`.
+
+---
+
+## 5. Serve the docs, or generate directly
+
+With the plugin enabled, the app serves `/.openapi.json` (the spec) and `/.openapi` (Scalar UI)
+under `basePath`; `specPath`/`docsPath`/`scalar` on the plugin options move them.
+
+Hand-wiring: `serveOpenApi(document, { specPath, docsPath, scalar })` from `@trelon/openapi/runtime`
+mounts the same two endpoints; `scalar` takes any `ApiReferenceConfiguration` except `url`.
+
+Programmatic generation: `generateOpenApi({ manifest, trelon, routesGenPath, cwd, ... })` from
+`@trelon/openapi/plugin` resolves to `{ document, tsProgram }` for scripts and CI checks.
+TypeScript response inference runs only when both `routesGenPath` and `cwd` are set; without them,
+responses come from `.returns()`, `.meta()` annotations, and the automatic `422`/`500` rules.
+
+---
+
+## Verify
+
+1. `trelon generate` (or `pnpm dev`) writes `openapi.json` and `openapi.gen.ts` into `outputDir`.
+2. `GET /.openapi.json` returns the document; every operation carries the intended summary, tags,
+   and security.
+3. `GET /.openapi` renders Scalar, and validation failures document the automatic `422` envelope.

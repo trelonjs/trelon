@@ -2,6 +2,7 @@ import { jwt as honoJwt, sign, verify, decode } from "hono/jwt";
 
 import { hono } from "../hono.js";
 import type { MiddlewareDefinition } from "../types.js";
+import { jwtPayloadRefine } from "./jwt-payload.js";
 
 export type HonoJWTOptions = Parameters<typeof honoJwt>[0];
 
@@ -18,10 +19,7 @@ export function jwt<TClaims = Record<string, unknown>>(
     ...rest,
   });
 
-  return hono(honoMw, (c, next) => {
-    const jwtPayload = c.get("jwtPayload") as TClaims;
-    return next({ jwtPayload });
-  });
+  return hono(honoMw, jwtPayloadRefine<TClaims>());
 }
 
 export { sign, verify, decode };

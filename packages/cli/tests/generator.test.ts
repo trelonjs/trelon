@@ -16,7 +16,7 @@ describe("manifest codegen", () => {
   let tempDir: string;
 
   beforeEach(() => {
-    tempDir = mkdtempSync(join(tmpdir(), "taser-gen-test-"));
+    tempDir = mkdtempSync(join(tmpdir(), "trelon-gen-test-"));
   });
 
   afterEach(() => {
@@ -33,31 +33,31 @@ describe("manifest codegen", () => {
     // Root layout
     writeFileSync(
       join(routesDir, "$.tsx"),
-      'import { t } from "@taserjs/router";\nexport default t.layout("/*");',
+      'import { t } from "@trelon/router";\nexport default t.layout("/*");',
     );
 
     // Admin layout (nested)
     writeFileSync(
       join(routesDir, "admin", "$.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.layout("/admin/*");',
+      'import { t } from "@trelon/router";\nexport default t.layout("/admin/*");',
     );
 
     // Root route
     writeFileSync(
       join(routesDir, "index.get.tsx"),
-      'import { t } from "@taserjs/router";\nexport default t.get("/").handler(() => new Response("ok"));',
+      'import { t } from "@trelon/router";\nexport default t.get("/").handler(() => new Response("ok"));',
     );
 
     // Admin root route (segment root)
     writeFileSync(
       join(routesDir, "admin", "index.get.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.get("/admin").handler(() => new Response("admin"));',
+      'import { t } from "@trelon/router";\nexport default t.get("/admin").handler(() => new Response("admin"));',
     );
 
     // Admin child route
     writeFileSync(
       join(routesDir, "admin", "users.$id.get.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.get("/admin/users/:id").handler(() => new Response("admin-user"));',
+      'import { t } from "@trelon/router";\nexport default t.get("/admin/users/:id").handler(() => new Response("admin-user"));',
     );
 
     const config = resolveConfig();
@@ -75,12 +75,12 @@ describe("manifest codegen", () => {
 
     writeFileSync(
       join(routesDir, "_auth.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.layout("/_auth/*");',
+      'import { t } from "@trelon/router";\nexport default t.layout("/_auth/*");',
     );
 
     writeFileSync(
       join(routesDir, "_auth", "login.post.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.post("/login").handler(() => new Response("login"));',
+      'import { t } from "@trelon/router";\nexport default t.post("/login").handler(() => new Response("login"));',
     );
 
     const config = resolveConfig();
@@ -97,7 +97,7 @@ describe("manifest codegen", () => {
 
     writeFileSync(
       join(routesDir, "hello.get.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.get("/hello").handler(() => new Response("hello"));',
+      'import { t } from "@trelon/router";\nexport default t.get("/hello").handler(() => new Response("hello"));',
     );
 
     const config = resolveConfig();
@@ -111,16 +111,16 @@ describe("manifest codegen", () => {
     expect(gen2.manifestWritten).toBe(false);
   });
 
-  it("emits unified routes.gen.ts extracting AppContext from src/taser.ts and compiles inverted app", () => {
+  it("emits unified routes.gen.ts extracting AppContext from src/trelon.ts and compiles inverted app", () => {
     const routesDir = join(tempDir, "src", "routes");
     mkdirSync(routesDir, { recursive: true });
     mkdirSync(join(tempDir, "src"), { recursive: true });
 
-    // Write src/taser.ts
+    // Write src/trelon.ts
     writeFileSync(
-      join(tempDir, "src", "taser.ts"),
-      `import { defineTaser, createContext } from "@taserjs/router";
-export default defineTaser().context(createContext({
+      join(tempDir, "src", "trelon.ts"),
+      `import { defineTrelon, createContext } from "@trelon/router";
+export default defineTrelon().context(createContext({
   boot: async () => ({ db: "db-pool" }),
   request: () => ({ requestId: "req-1" }),
 }));
@@ -130,13 +130,13 @@ export default defineTaser().context(createContext({
     // Root layout with cookies
     writeFileSync(
       join(routesDir, "$.ts"),
-      'import { t } from "@taserjs/router";\nimport { cookie } from "@taserjs/router/middleware/cookie";\nexport default t.layout("/*").use(cookie());',
+      'import { t } from "@trelon/router";\nimport { cookie } from "@trelon/router/middleware/cookie";\nexport default t.layout("/*").use(cookie());',
     );
 
     // Users route
     writeFileSync(
       join(routesDir, "users.get.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.get("/users").handler(() => new Response("users"));',
+      'import { t } from "@trelon/router";\nexport default t.get("/users").handler(() => new Response("users"));',
     );
 
     const config = resolveConfig();
@@ -155,41 +155,41 @@ export default defineTaser().context(createContext({
     mkdirSync(join(tempDir, "src"), { recursive: true });
 
     writeFileSync(
-      join(tempDir, "src", "taser.ts"),
-      'import { defineTaser } from "@taserjs/router";\nexport default defineTaser();',
+      join(tempDir, "src", "trelon.ts"),
+      'import { defineTrelon } from "@trelon/router";\nexport default defineTrelon();',
     );
     writeFileSync(
       join(routesDir, "hello.get.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.get("/hello").handler(() => new Response("hello"));',
+      'import { t } from "@trelon/router";\nexport default t.get("/hello").handler(() => new Response("hello"));',
     );
     writeFileSync(
       join(routesDir, "$.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.layout("/*");',
+      'import { t } from "@trelon/router";\nexport default t.layout("/*");',
     );
 
     const scanResult = scanRoutes({ routesDir, cwd: tempDir });
 
     // 1. extension: true (default -> .js)
     const genDefault = generateManifest(scanResult, resolveConfig({ extension: true }), tempDir);
-    expect(genDefault.content).toContain('import taser from "../taser.js";');
+    expect(genDefault.content).toContain('import trelon from "../trelon.js";');
     expect(genDefault.content).toContain('import layout_0 from "../routes/$.js";');
     expect(genDefault.content).toContain('import route_0 from "../routes/hello.get.js";');
 
     // 2. extension: false (no extension)
     const genNoExt = generateManifest(scanResult, resolveConfig({ extension: false }), tempDir);
-    expect(genNoExt.content).toContain('import taser from "../taser";');
+    expect(genNoExt.content).toContain('import trelon from "../trelon";');
     expect(genNoExt.content).toContain('import layout_0 from "../routes/$";');
     expect(genNoExt.content).toContain('import route_0 from "../routes/hello.get";');
 
     // 3. extension: "mjs"
     const genMjs = generateManifest(scanResult, resolveConfig({ extension: "mjs" }), tempDir);
-    expect(genMjs.content).toContain('import taser from "../taser.mjs";');
+    expect(genMjs.content).toContain('import trelon from "../trelon.mjs";');
     expect(genMjs.content).toContain('import layout_0 from "../routes/$.mjs";');
     expect(genMjs.content).toContain('import route_0 from "../routes/hello.get.mjs";');
 
     // 4. extension: ".ts"
     const genTs = generateManifest(scanResult, resolveConfig({ extension: ".ts" }), tempDir);
-    expect(genTs.content).toContain('import taser from "../taser.ts";');
+    expect(genTs.content).toContain('import trelon from "../trelon.ts";');
     expect(genTs.content).toContain('import layout_0 from "../routes/$.ts";');
     expect(genTs.content).toContain('import route_0 from "../routes/hello.get.ts";');
   });
@@ -234,85 +234,85 @@ export default defineTaser().context(createContext({
     // Root layout (/*)
     writeFileSync(
       join(routesDir, "$.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.layout("/*");',
+      'import { t } from "@trelon/router";\nexport default t.layout("/*");',
     );
 
     // Posts collection layout (/posts/*)
     writeFileSync(
       join(routesDir, "posts.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.layout("/posts/*");',
+      'import { t } from "@trelon/router";\nexport default t.layout("/posts/*");',
     );
 
     // Posts item layout (/posts/:id/*)
     writeFileSync(
       join(routesDir, "posts", "$id.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.layout("/posts/:id/*");',
+      'import { t } from "@trelon/router";\nexport default t.layout("/posts/:id/*");',
     );
 
     // Tasks directory layout (/tasks/*)
     writeFileSync(
       join(routesDir, "tasks", "$.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.layout("/tasks/*");',
+      'import { t } from "@trelon/router";\nexport default t.layout("/tasks/*");',
     );
 
     // Tasks item layout (/tasks/:id/*)
     writeFileSync(
       join(routesDir, "tasks", "$id.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.layout("/tasks/:id/*");',
+      'import { t } from "@trelon/router";\nexport default t.layout("/tasks/:id/*");',
     );
 
     // Pathless group layout (/_auth/*)
     writeFileSync(
       join(routesDir, "_auth.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.layout("/_auth/*");',
+      'import { t } from "@trelon/router";\nexport default t.layout("/_auth/*");',
     );
 
     // 1. Root breakout: health_.get.ts -> empty layouts
     writeFileSync(
       join(routesDir, "health_.get.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.get("/health").handler(() => new Response("ok"));',
+      'import { t } from "@trelon/router";\nexport default t.get("/health").handler(() => new Response("ok"));',
     );
 
     // 2. Root index breakout: index_.get.ts -> empty layouts
     writeFileSync(
       join(routesDir, "index_.get.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.get("/").handler(() => new Response("home"));',
+      'import { t } from "@trelon/router";\nexport default t.get("/").handler(() => new Response("home"));',
     );
 
     // 3. Flat breakout: posts_.$id.preview.get.ts -> skips posts.ts, keeps /*
     writeFileSync(
       join(routesDir, "posts_.$id.preview.get.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.get("/posts/:id/preview").handler(() => new Response("preview"));',
+      'import { t } from "@trelon/router";\nexport default t.get("/posts/:id/preview").handler(() => new Response("preview"));',
     );
 
     // 4. Resource root index breakout (nested directory): posts/index_.get.ts -> skips posts.ts, keeps /*
     writeFileSync(
       join(routesDir, "posts", "index_.get.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.get("/posts").handler(() => new Response("posts"));',
+      'import { t } from "@trelon/router";\nexport default t.get("/posts").handler(() => new Response("posts"));',
     );
 
     // 5. Nested directory stem breakout: tasks/$id_.complete.patch.ts -> skips tasks/$id.ts, keeps /* and /tasks/*
     writeFileSync(
       join(routesDir, "tasks", "$id_.complete.patch.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.patch("/tasks/:id/complete").handler(() => new Response("complete"));',
+      'import { t } from "@trelon/router";\nexport default t.patch("/tasks/:id/complete").handler(() => new Response("complete"));',
     );
 
     // 6. Descendant layout exclusion: posts_.$id.sub.get.ts -> skips posts.ts and posts/$id.ts, keeps /*
     writeFileSync(
       join(routesDir, "posts_.$id.sub.get.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.get("/posts/:id/sub").handler(() => new Response("sub"));',
+      'import { t } from "@trelon/router";\nexport default t.get("/posts/:id/sub").handler(() => new Response("sub"));',
     );
 
     // 7. Pathless group breakout: _auth/posts_.$id.get.ts -> inherits /_auth/* and /*, skips posts.ts
     writeFileSync(
       join(routesDir, "_auth", "posts_.$id.get.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.get("/posts/:id").handler(() => new Response("auth-post"));',
+      'import { t } from "@trelon/router";\nexport default t.get("/posts/:id").handler(() => new Response("auth-post"));',
     );
 
     // 8. Inert breakout: unknown_.$id.get.ts -> inherits /* (safely no-ops)
     writeFileSync(
       join(routesDir, "unknown_.$id.get.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.get("/unknown/:id").handler(() => new Response("inert"));',
+      'import { t } from "@trelon/router";\nexport default t.get("/unknown/:id").handler(() => new Response("inert"));',
     );
 
     const scanResult = scanRoutes({ routesDir, cwd: tempDir });
@@ -373,19 +373,19 @@ export default defineTaser().context(createContext({
     );
   });
 
-  it("scaffolds a minimal taser.ts when the app file is missing and imports it", () => {
+  it("scaffolds a minimal trelon.ts when the app file is missing and imports it", () => {
     const routesDir = join(tempDir, "src", "routes");
     mkdirSync(routesDir, { recursive: true });
     writeFileSync(
       join(routesDir, "hello.get.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.get("/hello").handler(() => new Response("hello"));',
+      'import { t } from "@trelon/router";\nexport default t.get("/hello").handler(() => new Response("hello"));',
     );
 
     const result = executeGenerate({ cwd: tempDir, config: resolveConfig() });
 
-    const appFile = join(tempDir, "src", "taser.ts");
-    expect(readFileSync(appFile, "utf-8")).toContain("defineTaser()");
-    expect(result?.generateResult.content).toContain('import taser from "../taser.js";');
+    const appFile = join(tempDir, "src", "trelon.ts");
+    expect(readFileSync(appFile, "utf-8")).toContain("defineTrelon()");
+    expect(result?.generateResult.content).toContain('import trelon from "../trelon.js";');
 
     writeFileSync(appFile, "export default 'custom';");
     executeGenerate({ cwd: tempDir, config: resolveConfig() });
@@ -394,7 +394,7 @@ export default defineTaser().context(createContext({
 
   it("warns and leaves the manifest alone when the routes directory is missing", () => {
     expect(executeGenerate({ cwd: tempDir, config: resolveConfig() })).toBeNull();
-    expect(existsSync(join(tempDir, "src", ".taserjs"))).toBe(false);
+    expect(existsSync(join(tempDir, "src", ".trelon"))).toBe(false);
   });
 
   it("throws a combined error when the scan has diagnostics", () => {

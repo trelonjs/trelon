@@ -54,8 +54,8 @@ export function hono<
   {},
   HonoTypedResponses<Mw, R>
 > {
-  return createMiddlewareDefinition(async (args, next) => {
-    const c = getOrCreateHonoContext(args.req, args.ctx as Record<string, unknown>);
+  return createMiddlewareDefinition(async (cx, next) => {
+    const c = getOrCreateHonoContext(cx.req, cx.ctx as Record<string, unknown>);
 
     const honoNext: HonoNext = async () => {
       const downstream = (refine ? await refine(c, next) : await next()) as unknown as Response;

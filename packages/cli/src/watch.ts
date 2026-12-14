@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { watch, type FSWatcher } from "chokidar";
 import { relative } from "pathe";
 
-import { resolvePaths, type ResolvedTaserConfig } from "./config.js";
+import { resolvePaths, type ResolvedTrelonConfig } from "./config.js";
 import { isIgnoredPath } from "./paths.js";
 
 export interface WatchRoutesOptions {
@@ -15,7 +15,7 @@ export interface WatchRoutesOptions {
 
 /** Watches the routes directory and the app file, calling `onChange` once per burst of events. */
 export function watchRoutes(
-  config: ResolvedTaserConfig,
+  config: ResolvedTrelonConfig,
   cwd: string,
   onChange: (changedPath: string) => void,
   { debounceMs = 50, poll = false }: WatchRoutesOptions = {},

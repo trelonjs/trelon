@@ -1,23 +1,23 @@
 ---
 title: Deployment
-description: "Run Taser.js standalone or deploy across Node.js, Bun, Deno, Cloudflare Workers, Vercel, AWS Lambda, and Netlify using Nitro presets."
+description: "Run Trelon standalone or deploy across Node.js, Bun, Deno, Cloudflare Workers, Vercel, AWS Lambda, and Netlify using Nitro presets."
 icon: Globe
 ---
 
 import { Callout } from "fumadocs-ui/components/callout";
 import { Tab, Tabs } from "fumadocs-ui/components/tabs";
 
-Taser.js compiles to a standard Web Fetch `app`. You can run it as a pure Vite standalone build or target any cloud platform via **Nitro** presets with zero application code changes.
+Trelon compiles to a standard Web Fetch `app`. You can run it as a pure Vite standalone build or target any cloud platform via **Nitro** presets with zero application code changes.
 
 ---
 
 ## 1. Choose a Deployment Mode
 
-There are three ways to ship a Taser.js server. Pick one per project.
+There are three ways to ship a Trelon server. Pick one per project.
 
 | Mode                    | What it produces                                                                               | Pick the preset with                                 |
 | :---------------------- | :--------------------------------------------------------------------------------------------- | :--------------------------------------------------- |
-| **Vite standalone**     | A self-contained Node entry from `@taserjs/plugin/vite`, no Nitro                              | Omitting `--preset` (or `--preset none`)             |
+| **Vite standalone**     | A self-contained Node entry from `@trelon/plugin/vite`, no Nitro                               | Omitting `--preset` (or `--preset none`)             |
 | **Nitro preset**        | A platform-specific bundle in `.output/`                                                       | `--preset <name>`, e.g. `--preset cloudflare-module` |
 | **Fullstack framework** | The API is mounted as a route inside Next.js, Nuxt, SvelteKit, React Router, or TanStack Start | The framework's own build command                    |
 
@@ -33,13 +33,13 @@ There are three ways to ship a Taser.js server. Pick one per project.
 
 ```bash
 # Nitro on Node.js — the default self-hosted target
-pnpm create taserjs@latest my-api --framework none --preset node-server -y
+pnpm create trelon@latest my-api --framework none --preset node-server -y
 
 # Nitro on Cloudflare Workers
-pnpm create taserjs@latest my-api --framework none --preset cloudflare-module -y
+pnpm create trelon@latest my-api --framework none --preset cloudflare-module -y
 
 # No Nitro: plain Vite standalone build
-pnpm create taserjs@latest my-api --framework none --preset none -y
+pnpm create trelon@latest my-api --framework none --preset none -y
 ```
 
 Available prompt choices are `node-server`, `cloudflare-module`, `vercel`, `netlify`, and `aws-lambda`. `--preset` also accepts any [Nitro preset name](https://nitro.build/deploy).
@@ -119,7 +119,7 @@ export default defineConfig({
 
 ```json title="wrangler.jsonc"
 {
-  "name": "my-taser-api",
+  "name": "my-trelon-api",
   "main": "./.output/server/index.mjs",
   "compatibility_date": "2026-08-01",
   "compatibility_flags": ["nodejs_compat"]
@@ -186,7 +186,7 @@ Prefer the `bun` preset over running `node-server` output on Bun: it targets Bun
 
 ## 6. Fullstack Framework Deployments
 
-When Taser.js is mounted inside a fullstack framework, the framework's adapter owns deployment — do **not** add a standalone `nitro.config.ts`.
+When Trelon is mounted inside a fullstack framework, the framework's adapter owns deployment — do **not** add a standalone `nitro.config.ts`.
 
 | Framework          | Deploy target              | API route file                        |
 | :----------------- | :------------------------- | :------------------------------------ |

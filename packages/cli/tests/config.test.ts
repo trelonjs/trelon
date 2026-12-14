@@ -10,7 +10,7 @@ describe("cli config", () => {
   let tempDir: string;
 
   beforeEach(() => {
-    tempDir = mkdtempSync(join(tmpdir(), "taser-config-test-"));
+    tempDir = mkdtempSync(join(tmpdir(), "trelon-config-test-"));
   });
 
   afterEach(() => {
@@ -26,8 +26,8 @@ describe("cli config", () => {
     expect(resolveConfig()).toEqual({
       serverDir: "src",
       routesDir: "routes",
-      outputDir: ".taserjs",
-      app: "taser.ts",
+      outputDir: ".trelon",
+      app: "trelon.ts",
       importExt: ".js",
       plugins: [],
     });
@@ -48,14 +48,11 @@ describe("cli config", () => {
   });
 
   it.each([
-    ["taserjs.config.ts", "export default { routesDir: 'ts-routes', server: false };"],
-    ["taserjs.config.js", "export default { routesDir: 'ts-routes', server: false };"],
-    ["taserjs.config.mjs", "export default { routesDir: 'ts-routes', server: false };"],
-    ["taserjs.config.cjs", "module.exports = { routesDir: 'ts-routes', server: false };"],
-    [
-      "taserjs.config.ts",
-      "export default async () => ({ routesDir: 'ts-routes', server: false });",
-    ],
+    ["trelon.config.ts", "export default { routesDir: 'ts-routes', server: false };"],
+    ["trelon.config.js", "export default { routesDir: 'ts-routes', server: false };"],
+    ["trelon.config.mjs", "export default { routesDir: 'ts-routes', server: false };"],
+    ["trelon.config.cjs", "module.exports = { routesDir: 'ts-routes', server: false };"],
+    ["trelon.config.ts", "export default async () => ({ routesDir: 'ts-routes', server: false });"],
   ])("loads %s", async (fileName, source) => {
     writeFileSync(join(tempDir, fileName), source, "utf-8");
 
@@ -63,7 +60,7 @@ describe("cli config", () => {
     expect(loaded).toMatchObject({
       routesDir: "ts-routes",
       server: false,
-      outputDir: ".taserjs",
+      outputDir: ".trelon",
       configFile: join(tempDir, fileName),
     });
   });
@@ -75,7 +72,7 @@ describe("cli config", () => {
   });
 
   it("wraps errors thrown while evaluating the config", async () => {
-    writeFileSync(join(tempDir, "taserjs.config.ts"), "throw new Error('boom');", "utf-8");
+    writeFileSync(join(tempDir, "trelon.config.ts"), "throw new Error('boom');", "utf-8");
     await expect(loadConfig(tempDir)).rejects.toThrow(/Failed to load config file .*boom/);
   });
 
@@ -84,9 +81,9 @@ describe("cli config", () => {
       expect(resolvePaths(resolveConfig(), tempDir)).toEqual({
         serverDir: join(tempDir, "src"),
         routesDir: join(tempDir, "src", "routes"),
-        outputDir: join(tempDir, "src", ".taserjs"),
-        appFile: join(tempDir, "src", "taser.ts"),
-        manifestFile: join(tempDir, "src", ".taserjs", "routes.gen.ts"),
+        outputDir: join(tempDir, "src", ".trelon"),
+        appFile: join(tempDir, "src", "trelon.ts"),
+        manifestFile: join(tempDir, "src", ".trelon", "routes.gen.ts"),
       });
     });
 

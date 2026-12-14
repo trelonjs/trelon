@@ -40,14 +40,14 @@ const FLOW_STEPS: FlowStep[] = [
   {
     id: "runtime",
     number: 1,
-    title: "TaserApp Dispatch",
+    title: "TrelonApp Dispatch",
     subtitle: "Generated manifest, Hono-backed app.fetch(Request)",
     icon: Globe,
     tone: "blue",
     description:
-      "@taserjs/plugin and @taserjs/cli emit a static route manifest into routes.gen.ts. createTaserApp() registers composed handlers on a Hono TaserApp once; each request is served via the Web fetch API with no filesystem routing at runtime.",
+      "@trelon/plugin and @trelon/cli emit a static route manifest into routes.gen.ts. createTrelonApp() registers composed handlers on a Hono TrelonApp once; each request is served via the Web fetch API with no filesystem routing at runtime.",
     details: [
-      { label: "Generated Entry", value: "src/.taserjs/routes.gen.ts exports app and AppManifest" },
+      { label: "Generated Entry", value: "src/.trelon/routes.gen.ts exports app and AppManifest" },
       {
         label: "Host Integration",
         value:
@@ -56,27 +56,27 @@ const FLOW_STEPS: FlowStep[] = [
       { label: "Dispatch", value: "await app.fetch(request) → Web Standard Response" },
     ],
     codeSnippet: {
-      filename: "src/.taserjs/routes.gen.ts",
-      code: `// createTaserApp(routeManifest, taser) at build time\nexport const app = /* Hono TaserApp */\n\n// Per request (any host):\nconst response = await app.fetch(request)`,
+      filename: "src/.trelon/routes.gen.ts",
+      code: `// createTrelonApp(routeManifest, trelon) at build time\nexport const app = /* Hono TrelonApp */\n\n// Per request (any host):\nconst response = await app.fetch(request)`,
     },
   },
   {
     id: "context",
     number: 2,
     title: "Application Context (ctx)",
-    subtitle: "defineTaser() + createContext() boot & request services",
+    subtitle: "defineTrelon() + createContext() boot & request services",
     icon: Database,
     tone: "indigo",
     description:
-      "TaserDefinition from defineTaser() attaches createContext() boot singletons (db, logger) and per-request fields (requestId). The runtime merges them into ctx for every composed handler.",
+      "TrelonDefinition from defineTrelon() attaches createContext() boot singletons (db, logger) and per-request fields (requestId). The runtime merges them into ctx for every composed handler.",
     details: [
       { label: "Boot Scope", value: "Evaluated once at startup — pools, clients, config" },
       { label: "Request Scope", value: "Evaluated per request — IDs, tracing, tenancy" },
-      { label: "Services on ctx", value: "ctx.db, ctx.requestId inferred from taser.ts" },
+      { label: "Services on ctx", value: "ctx.db, ctx.requestId inferred from trelon.ts" },
     ],
     codeSnippet: {
-      filename: "src/taser.ts",
-      code: `export const context = createContext({\n  boot: () => ({ db: createDb(), logger: pino() }),\n  request: () => ({ requestId: crypto.randomUUID() }),\n})\n\nexport default defineTaser()\n  .context(context)`,
+      filename: "src/trelon.ts",
+      code: `export const context = createContext({\n  boot: () => ({ db: createDb(), logger: pino() }),\n  request: () => ({ requestId: crypto.randomUUID() }),\n})\n\nexport default defineTrelon()\n  .context(context)`,
     },
   },
   {
@@ -121,7 +121,7 @@ const FLOW_STEPS: FlowStep[] = [
       },
       {
         label: "Error Handling",
-        value: "Structured 422 envelope (bypasses defineTaser().onError())",
+        value: "Structured 422 envelope (bypasses defineTrelon().onError())",
       },
     ],
     codeSnippet: {
@@ -171,7 +171,7 @@ const FLOW_STEPS: FlowStep[] = [
       },
       {
         label: "Client Typing",
-        value: "Status-keyed outputs flow into AppManifest for @taserjs/client",
+        value: "Status-keyed outputs flow into AppManifest for @trelon/client",
       },
     ],
     codeSnippet: {
@@ -195,7 +195,7 @@ const FLOW_STEPS: FlowStep[] = [
     ],
     codeSnippet: {
       filename: "src/client.ts",
-      code: `import { createClient } from "@taserjs/client"\nimport type { AppManifest } from "./.taserjs/routes.gen"\n\nconst client = createClient<AppManifest>({ baseUrl: "/api" })\nconst res = await client.users._id.$get({ param: { id: "usr_1" } })`,
+      code: `import { createClient } from "@trelon/client"\nimport type { AppManifest } from "./.trelon/routes.gen"\n\nconst client = createClient<AppManifest>({ baseUrl: "/api" })\nconst res = await client.users._id.$get({ param: { id: "usr_1" } })`,
     },
   },
 ];
@@ -264,7 +264,7 @@ export function RequestFlowDiagram() {
           </div>
           <div>
             <h4 className="text-sm font-semibold text-fd-foreground">
-              Taser.js Request Execution Pipeline
+              Trelon Request Execution Pipeline
             </h4>
             <p className="text-xs text-fd-muted-foreground">
               Click any stage to inspect lifecycle execution, data flow, and type inference

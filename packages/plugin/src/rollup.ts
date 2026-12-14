@@ -1,5 +1,5 @@
-import { taserPlugin, type TaserPluginOptions } from "./plugin.js";
+import { trelonPlugin, type TrelonPluginOptions } from "./plugin.js";
 
-export const taser = taserPlugin.rollup;
-export default taser;
-export type { TaserPluginOptions };
+export const trelon = trelonPlugin.rollup;
+export default trelon;
+export type { TrelonPluginOptions };

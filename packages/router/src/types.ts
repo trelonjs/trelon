@@ -1,20 +1,24 @@
 import type { StandardSchemaV1 } from "@standard-schema/spec";
-import type { BodyMode, ResponseFormat, TypedResponse, ValidationFacet } from "@taserjs/utils";
+import type { HttpMethodName } from "@trelon/utils";
 import type { RequestHeader } from "hono/utils/headers";
+
+import type { BodyMode } from "./shared/media.js";
+import type { ResponseFormat, TypedResponse } from "./shared/reply.js";
+import type { ValidationFacet } from "./shared/schema.js";
 
 export type { BodyMode, ValidationFacet, RequestHeader };
 export type { StandardSchemaV1 };
 
 export type HeaderKey = RequestHeader | (string & {});
 
-export interface TaserHeaders extends Headers {
+export interface TrelonHeaders extends Headers {
   get(name: HeaderKey): string | null;
   has(name: HeaderKey): boolean;
 }
 
 export type StatusCode = number;
 
-export type TaserMetaEntry = Record<string, unknown>;
+export type TrelonMetaEntry = Record<string, unknown>;
 
 export interface RouteBodySchema {
   readonly schema: StandardSchemaV1;
@@ -28,7 +32,7 @@ export interface RouteSchemas {
   returns?: Record<StatusCode, StandardSchemaV1> | undefined;
 }
 
-export type StandardHttpMethod = "GET" | "POST" | "PUT" | "DELETE" | "PATCH" | "OPTIONS" | "QUERY";
+export type StandardHttpMethod = HttpMethodName;
 
 export type HttpMethod = StandardHttpMethod | "ALL" | "ANY";
 export type HttpNoBodyMethod = "GET";
@@ -83,10 +87,10 @@ export type RouteDefaultParams<TPath extends string = string> = string extends T
   ? DefaultParams
   : Simplify<SplatParams<TPath> & ParamsFromSegments<TPath>>;
 
-export interface TaserRequest<TParams = {}, TQuery = {}, TBody = unknown> {
+export interface TrelonRequest<TParams = {}, TQuery = {}, TBody = unknown> {
   params: Simplify<TParams>;
   query: Simplify<TQuery>;
-  headers: TaserHeaders;
+  headers: TrelonHeaders;
   method: string;
   url: string;
   path: string;
@@ -394,7 +398,7 @@ export type RouteHandlerArgs<
   TState = {},
 > = Simplify<
   {
-    req: Simplify<TaserRequest<TParams, TQuery, TBody>>;
+    req: Simplify<TrelonRequest<TParams, TQuery, TBody>>;
     ctx: InferredAppContext;
     state: Simplify<MergeUnion<TState>>;
   } & TServices
@@ -441,7 +445,7 @@ export type MiddlewareArgs<
   TBody = unknown,
 > = Simplify<
   {
-    req: Simplify<TaserRequest<TParams & { _splat: string }, TQuery, TBody>>;
+    req: Simplify<TrelonRequest<TParams & { _splat: string }, TQuery, TBody>>;
     ctx: InferredAppContext;
     state: Simplify<MergeUnion<TState>>;
   } & TServices
@@ -474,7 +478,7 @@ export interface MiddlewareDefinition<
   readonly layoutId?: string | undefined;
   readonly metadata?: Record<string, unknown> | undefined;
   meta(
-    ...entries: TaserMetaEntry[]
+    ...entries: TrelonMetaEntry[]
   ): MiddlewareDefinition<
     TServices,
     TState,
@@ -746,7 +750,7 @@ export interface ContextOptions<
   TRequest extends Record<string, unknown> = {},
 > {
   boot?: (() => TBoot | Promise<TBoot>) | undefined;
-  request?: ((req: TaserRequest<any, any, any>) => TRequest | Promise<TRequest>) | undefined;
+  request?: ((req: TrelonRequest<any, any, any>) => TRequest | Promise<TRequest>) | undefined;
 }
 
 export interface ContextDefinition<
@@ -757,13 +761,13 @@ export interface ContextDefinition<
 }
 
 export type NotFoundHandler<TContext = {}> = (args: {
-  req: TaserRequest<any, any, any>;
+  req: TrelonRequest<any, any, any>;
   ctx: TContext;
 }) => Response | Promise<Response>;
 
 export type OnErrorHandler = (
   err: unknown,
-  req: TaserRequest<any, any, any>,
+  req: TrelonRequest<any, any, any>,
 ) => Response | Promise<Response>;
 
 export interface ResponseOptions {
@@ -784,7 +788,7 @@ export type InferReturnsResponse<TReturns> = [TReturns] extends [undefined]
         >;
       }[keyof TReturns & number];
 
-export interface TaserAppOptions<TContext = {}> {
+export interface TrelonAppOptions<TContext = {}> {
   basePath?: string | undefined;
   context?: ContextDefinition<any, any> | undefined;
   notFound?: NotFoundHandler<TContext> | undefined;
@@ -792,10 +796,10 @@ export interface TaserAppOptions<TContext = {}> {
   response?: ResponseOptions | undefined;
 }
 
-export interface TaserDefinition<TContext = {}> {
+export interface TrelonDefinition<TContext = {}> {
   readonly _context?: TContext;
   readonly $Infer: {
     Context: TContext;
   };
-  readonly options: TaserAppOptions<TContext>;
+  readonly options: TrelonAppOptions<TContext>;
 }

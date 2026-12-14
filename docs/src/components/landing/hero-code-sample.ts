@@ -44,8 +44,8 @@ export const heroCodeTabs: HeroCodeTab[] = [
 
 /** Human-readable per-tab sources for Shiki. */
 export const heroTabSources: Record<string, string> = {
-  layout: `import { t } from '@taserjs/router'
-import { unauthorized } from '@taserjs/router/reply'
+  layout: `import { t } from '@trelon/router'
+import { unauthorized } from '@trelon/router/reply'
 
 export default t
   .layout('/admin/*')
@@ -57,8 +57,8 @@ export default t
   .use(({ ctx, state }, next) => {
     return next.provide({ audit: ctx.audit.for(state.user.id) })
   })`,
-  guard: `import { middleware } from '@taserjs/router'
-import { forbidden } from '@taserjs/router/reply'
+  guard: `import { middleware } from '@trelon/router'
+import { forbidden } from '@trelon/router/reply'
 
 // Bound to the generated "/admin/*" LayoutTree key.
 // Mounting this on /public/* is a tsc compile error.
@@ -68,8 +68,8 @@ export const requirePaidPlan = middleware('/admin/*', async ({ state }, next) =>
   }
   return next({ plan: state.user.tier })
 })`,
-  route: `import { t } from '@taserjs/router'
-import { created } from '@taserjs/router/reply'
+  route: `import { t } from '@trelon/router'
+import { created } from '@trelon/router/reply'
 import { z } from 'zod'
 import { requirePaidPlan } from '../../middleware/plan'
 
@@ -82,8 +82,8 @@ export default t
     await audit.record('report.created', { title: req.body.title })
     return created({ id: crypto.randomUUID(), by: state.user.id, title: req.body.title })
   })`,
-  client: `import { createClient } from '@taserjs/client'
-import type { AppManifest } from './.taserjs/routes.gen.js'
+  client: `import { createClient } from '@trelon/client'
+import type { AppManifest } from './.trelon/routes.gen.js'
 
 const api = createClient<AppManifest>({ baseUrl: 'http://localhost:3000' })
 

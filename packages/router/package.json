@@ -1,7 +1,7 @@
 {
-  "name": "@taserjs/router",
+  "name": "@trelon/router",
   "version": "0.3.5",
-  "description": "Type-safe route builder and middleware composition for Taser.js",
+  "description": "Type-safe route builder, middleware composition, and Hono server runtime for Trelon",
   "keywords": [
     "express",
     "fastify",
@@ -10,14 +10,14 @@
     "middleware",
     "rest-api",
     "standard-schema",
-    "taserjs",
+    "trelon",
     "type-safe-api",
     "typescript"
   ],
   "license": "ISC",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/taserjs/taserjs.git",
+    "url": "git+https://github.com/trelonjs/trelon.git",
     "directory": "packages/router"
   },
   "files": [
@@ -26,59 +26,41 @@
   ],
   "type": "module",
   "sideEffects": false,
-  "main": "./dist/index.cjs",
+  "main": "./dist/index.js",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "import": {
-        "types": "./dist/index.d.ts",
-        "default": "./dist/index.js"
-      },
-      "require": {
-        "types": "./dist/index.d.cts",
-        "default": "./dist/index.cjs"
-      }
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
     },
     "./middleware": {
-      "import": {
-        "types": "./dist/middleware/index.d.ts",
-        "default": "./dist/middleware/index.js"
-      },
-      "require": {
-        "types": "./dist/middleware/index.d.cts",
-        "default": "./dist/middleware/index.cjs"
-      }
+      "types": "./dist/middleware/index.d.ts",
+      "default": "./dist/middleware/index.js"
     },
     "./middleware/*": {
-      "import": {
-        "types": "./dist/middleware/*.d.ts",
-        "default": "./dist/middleware/*.js"
-      },
-      "require": {
-        "types": "./dist/middleware/*.d.cts",
-        "default": "./dist/middleware/*.cjs"
-      }
+      "types": "./dist/middleware/*.d.ts",
+      "default": "./dist/middleware/*.js"
+    },
+    "./server": {
+      "types": "./dist/server/index.d.ts",
+      "default": "./dist/server/index.js"
+    },
+    "./server/serve": {
+      "types": "./dist/server/serve.d.ts",
+      "default": "./dist/server/serve.js"
+    },
+    "./server/serve/node": {
+      "types": "./dist/server/serve-node.d.ts",
+      "default": "./dist/server/serve-node.js"
     },
     "./reply": {
-      "import": {
-        "types": "./dist/reply.d.ts",
-        "default": "./dist/reply.js"
-      },
-      "require": {
-        "types": "./dist/reply.d.cts",
-        "default": "./dist/reply.cjs"
-      }
+      "types": "./dist/reply.d.ts",
+      "default": "./dist/reply.js"
     },
     "./stream": {
-      "import": {
-        "types": "./dist/stream.d.ts",
-        "default": "./dist/stream.js"
-      },
-      "require": {
-        "types": "./dist/stream.d.cts",
-        "default": "./dist/stream.cjs"
-      }
+      "types": "./dist/stream.d.ts",
+      "default": "./dist/stream.js"
     },
     "./package.json": "./package.json"
   },
@@ -89,17 +71,24 @@
   "scripts": {
     "clean": "rimraf dist",
     "build": "tsdown",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "bench:build": "pnpm --filter @trelon/router... build",
+    "bench": "pnpm bench:build && vitest bench --run",
+    "bench:node": "pnpm bench:build && node --expose-gc bench/harness.ts",
+    "bench:check": "pnpm bench:build && node --expose-gc bench/harness.ts --check",
+    "bench:update": "pnpm bench:build && node --expose-gc bench/harness.ts --update-baseline --rounds 15",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p bench/tsconfig.json && tsc --noEmit -p tests/server/tsconfig.json && attw --pack . --profile esm-only",
     "test": "vitest run",
     "lint": "oxlint .",
     "prepublishOnly": "pnpm run build"
   },
   "dependencies": {
     "@standard-schema/spec": "catalog:",
-    "@taserjs/utils": "workspace:*",
-    "hono": "catalog:"
+    "hono": "catalog:",
+    "srvx": "^1.0.8"
   },
   "devDependencies": {
+    "@arethetypeswrong/cli": "catalog:",
+    "@trelon/utils": "workspace:*",
     "publint": "catalog:",
     "rimraf": "^6.1.4",
     "tsdown": "catalog:",
@@ -107,6 +96,6 @@
     "vitest": "catalog:"
   },
   "engines": {
-    "node": ">=20.19"
+    "node": ">=22.0.0"
   }
 }

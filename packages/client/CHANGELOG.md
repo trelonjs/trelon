@@ -1,4 +1,4 @@
-# @taserjs/client
+# @trelon/client
 
 ## 0.3.5
 
@@ -8,12 +8,12 @@ No changes in this release.
 
 ### Patch Changes
 
-- c397216: Add `@taserjs/tanstack-query`, a TanStack Query adapter for Taser.js clients.
+- c397216: Add `@trelon/tanstack-query`, a TanStack Query adapter for Trelon clients.
 
-  `createQueryUtils()` builds the client and decorates it in one call, so `@taserjs/client` no longer needs to be installed separately — it ships as a dependency:
+  `createQueryUtils()` builds the client and decorates it in one call, so `@trelon/client` no longer needs to be installed separately — it ships as a dependency:
 
   ```ts
-  const api = createQueryUtils<AppManifest>({ baseUrl: "/api", keyPrefix: ["taser"] });
+  const api = createQueryUtils<AppManifest>({ baseUrl: "/api", keyPrefix: ["trelon"] });
   ```
 
   Every `createClient` option (`baseUrl`, `headers`, `fetch`, `onRequest`, `onResponse`) is accepted alongside `keyPrefix`. To decorate a client you already configured, pass it as `client` instead; the two forms are mutually exclusive and the supplied client is reused, not rebuilt.
@@ -26,14 +26,14 @@ No changes in this release.
   - `mutationKey()`, exposing the key `mutationOptions()` derives, for `useIsMutating`.
   - `key()`, a **partial-match** key at any level — root, branch, or leaf — for `invalidateQueries` / `useIsFetching` without hand-written array literals.
   - Deterministic keys — `[...keyPrefix, ...urlSegments, "$verb", [paramName, value], { query }, { body }]` — with object key order normalised, the verb kept as a discriminator, and bodies preserved whole so `{}`, `[]`, and array positions stay distinct.
-  - Non-2xx responses reject with `TaserQueryError`, since the client itself never throws on a status; transport failures (offline, abort) still reject the promise and surface unchanged.
+  - Non-2xx responses reject with `TrelonQueryError`, since the client itself never throws on a status; transport failures (offline, abort) still reject the promise and surface unchanged.
 
   `@tanstack/query-core` is a peer dependency and is never imported at runtime: the returned objects are structural `queryKey` / `queryFn` shapes, so the adapter is framework-agnostic (React, Vue, Solid, Svelte).
 
   Companion changes in this release:
 
   - `ClientResponse.json` is a conditional **property**, so on a `text()` / `blob()` / stream route `res.json` is `never` and the call fails to compile instead of returning `never` from a callable method.
-  - Reply helpers stamp `x-taser-format` on the response, so the route's format survives serialization; `safe()` reads it before falling back to `Content-Type`. A JSON-typed `Blob` and a content-type-less `pipe()` stream now decode correctly.
+  - Reply helpers stamp `x-trelon-format` on the response, so the route's format survives serialization; `safe()` reads it before falling back to `Content-Type`. A JSON-typed `Blob` and a content-type-less `pipe()` stream now decode correctly.
   - `safe()` reads the body as text and only returns `undefined` when **parsing** fails; a failed body read rejects so callers see the transport error.
   - `ok()` / `created()` / `accepted()` / error helpers serialize numbers and booleans as JSON, matching the `json` format they are stamped with.
   - `InferRequestType` / `InferResponseType` accept any response format, so non-JSON routes no longer infer `never`.
@@ -71,9 +71,9 @@ No changes in this release.
 
 - 31995f1: refactor: Clean refactor of the dev tooling (cli, plugin, utils)
 
-  - cli: drop the `formatting` option, always scaffold `taser.ts`, replace `yargs`/`picocolors` with Node built-ins, export `watchRoutes`, ESM-only with a dedicated `dist/bin.js`.
-  - plugin: split into focused modules, one `shouldRegenerate` check, one route watcher shared with the CLI, realpath-aware Vite invalidation (newly added routes are served without a restart), no package root export, remove `withTaser` and `runNextTaserGeneration`.
-  - runtime: add `mountFetchHost` (`@taserjs/runtime/serve`) and `mountNodeHost` (`@taserjs/runtime/serve/node`), and re-export `toNodeHandler`.
+  - cli: drop the `formatting` option, always scaffold `trelon.ts`, replace `yargs`/`picocolors` with Node built-ins, export `watchRoutes`, ESM-only with a dedicated `dist/bin.js`.
+  - plugin: split into focused modules, one `shouldRegenerate` check, one route watcher shared with the CLI, realpath-aware Vite invalidation (newly added routes are served without a restart), no package root export, remove `withTrelon` and `runNextTrelonGeneration`.
+  - runtime: add `mountFetchHost` (`@trelon/runtime/serve`) and `mountNodeHost` (`@trelon/runtime/serve/node`), and re-export `toNodeHandler`.
   - utils: one typed-response core, shared header defaults, shared zero-trace error base, lazy 415 response, remove `validateStandardSchema`.
 
 - f98ff9d: fix (client): remove trailing slash causing 404
@@ -84,7 +84,7 @@ No changes in this release.
 
 - 9b61c25: perf: Runtime performance pass
 
-  - Benchmark: replace the vitest bench with a node harness that runs against the built `dist` and reports paired Taser/Hono ratios, with `bench:node`, `bench:check` (fails on a >25% ratio regression against `bench/baseline.json`) and `bench:update`
+  - Benchmark: replace the vitest bench with a node harness that runs against the built `dist` and reports paired Trelon/Hono ratios, with `bench:node`, `bench:check` (fails on a >25% ratio regression against `bench/baseline.json`) and `bench:update`
   - Cookies: rewrite the cookie jar on top of the request's `Cookie` header and a single flush of `Set-Cookie` headers instead of routing every read and write through Hono's `Context`. `cookies.get()` always reflects the request header and returns a copy. Cookie scenario went from ~2.1x to ~1.35x of Hono
   - Cookies: `cookie()` writes `Set-Cookie` to returned and thrown `Response`s and to the default error response (500, or 422 for validation failures). A custom `onError` owns its own cookies. Documented in the cookies guide
   - Cookies: `hono()` middleware adapter re-adds downstream cookies only when both sides have some, instead of merging on every `next()`
@@ -94,9 +94,9 @@ No changes in this release.
   - Pipeline: remove redundant promise hops from dispatch, `next`, `next.provide` and middleware execution, and build handler arguments only after validation. Middleware routes are 0.3 to 1.0 us faster
   - Context: create the boot promise once and reuse it, with a shared resolved result for apps without a boot
   - Prune dead code: unreachable branches in the pipeline, body parsing, `hono()` response handling and env detection, plus unused internal helpers
-  - Remove unused exports: `mergeResponseCookies` from `@taserjs/utils`, the unused `Extract*FromLayout` and `ExtractServices/StateFromMiddleware` type helpers from `@taserjs/router`, and the unused type re-exports from `@taserjs/runtime`. Internal helpers (`isStandardSchema`, `JsonResponse`, `createReply`, `createTypedResponse`) are removed or made module-private
+  - Remove unused exports: `mergeResponseCookies` from `@trelon/utils`, the unused `Extract*FromLayout` and `ExtractServices/StateFromMiddleware` type helpers from `@trelon/router`, and the unused type re-exports from `@trelon/runtime`. Internal helpers (`isStandardSchema`, `JsonResponse`, `createReply`, `createTypedResponse`) are removed or made module-private
   - Remove `LayoutBuilder.schemas` and `LayoutDefinition.schemas`. Layout schemas already travel as a schema middleware in `middlewares`, so validation behavior is unchanged
-  - Export `executeSchema` from `@taserjs/utils`
+  - Export `executeSchema` from `@trelon/utils`
 
 ## 0.2.6
 
@@ -144,5 +144,5 @@ No changes in this release.
   - Refactored the entire routing system to be more modular and flexible.
   - Renamed packages to be more consistent and descriptive.
   - Segregated ctx and state into request, state, and context facets.
-  - Taser is now a Router-Only package and can have many runtimes.
+  - Trelon is now a Router-Only package and can have many runtimes.
   - It is not trying to be a Backend Framework beyond the scope of the router.

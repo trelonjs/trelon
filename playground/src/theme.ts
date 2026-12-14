@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 
 export type Theme = "dark" | "light";
 
-const STORAGE_KEY = "taser-playground-theme";
+const STORAGE_KEY = "trelon-playground-theme";
 
 function readInitialTheme(): Theme {
   try {

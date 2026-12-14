@@ -121,7 +121,7 @@ html > body[data-scroll-locked] {
 .landing-logo {
   @apply bg-linear-to-b from-orange-500 to-red-500;
   display: inline-block;
-  aspect-ratio: 600 / 227;
+  aspect-ratio: 2838.4 / 1052.6;
   -webkit-mask-image: url("../assets/logo.svg");
   mask-image: url("../assets/logo.svg");
   -webkit-mask-size: contain;

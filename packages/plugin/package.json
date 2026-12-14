@@ -1,7 +1,7 @@
 {
-  "name": "@taserjs/plugin",
+  "name": "@trelon/plugin",
   "version": "0.3.5",
-  "description": "Universal bundler plugin for Taser.js",
+  "description": "Universal bundler plugin for Trelon",
   "keywords": [
     "bundler",
     "file-based-routing",
@@ -9,7 +9,7 @@
     "nitro",
     "rest-api",
     "tanstack-start",
-    "taserjs",
+    "trelon",
     "type-safe-api",
     "typescript",
     "vite-plugin"
@@ -17,7 +17,7 @@
   "license": "ISC",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/taserjs/taserjs.git",
+    "url": "git+https://github.com/trelonjs/trelon.git",
     "directory": "packages/plugin"
   },
   "files": [
@@ -44,19 +44,20 @@
   "scripts": {
     "clean": "rimraf dist",
     "build": "tsdown",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && attw --pack . --profile esm-only",
     "test": "vitest run",
     "lint": "oxlint .",
     "prepublishOnly": "pnpm run build"
   },
   "dependencies": {
-    "@taserjs/cli": "workspace:^",
-    "@taserjs/runtime": "workspace:^",
+    "@trelon/cli": "workspace:^",
+    "@trelon/router": "workspace:^",
     "pathe": "^2.0.3",
     "unplugin": "^3.7.0"
   },
   "devDependencies": {
-    "create-taserjs": "workspace:*",
+    "@arethetypeswrong/cli": "catalog:",
+    "create-trelon": "workspace:*",
     "publint": "catalog:",
     "rimraf": "^6.1.4",
     "tsdown": "catalog:",

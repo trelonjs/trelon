@@ -1,5 +1,5 @@
 import { partialMatchKey } from "@tanstack/query-core";
-import { createClient } from "@taserjs/client";
+import { createClient } from "@trelon/client";
 import { describe, expect, it, vi } from "vitest";
 
 import { createQueryUtils } from "../src/index.js";
@@ -31,10 +31,10 @@ describe("key()", () => {
   });
 
   it("prefixes with keyPrefix", () => {
-    const $ = createQueryUtils({ client: makeClient(), keyPrefix: ["taser"] });
+    const $ = createQueryUtils({ client: makeClient(), keyPrefix: ["trelon"] });
 
-    expect($.users.key()).toEqual(["taser", "users"]);
-    expect($.key()).toEqual(["taser"]);
+    expect($.users.key()).toEqual(["trelon", "users"]);
+    expect($.key()).toEqual(["trelon"]);
   });
 
   it("is a prefix of every full key beneath the branch", () => {
@@ -69,10 +69,10 @@ describe("key()", () => {
   });
 
   it("leaves static branch prefixes unchanged", () => {
-    const $ = createQueryUtils({ client: makeClient(), keyPrefix: ["taser"] });
+    const $ = createQueryUtils({ client: makeClient(), keyPrefix: ["trelon"] });
 
-    expect($.users.key()).toEqual(["taser", "users"]);
-    expect($.key()).toEqual(["taser"]);
+    expect($.users.key()).toEqual(["trelon", "users"]);
+    expect($.key()).toEqual(["trelon"]);
   });
 
   it("keeps a stable function reference on branches", () => {
@@ -134,12 +134,12 @@ describe("mutationKey()", () => {
   });
 
   it("is a prefix of the branch's full keys when prefixed", () => {
-    const $ = createQueryUtils({ client: makeClient(), keyPrefix: ["taser"] });
+    const $ = createQueryUtils({ client: makeClient(), keyPrefix: ["trelon"] });
 
     const prefix = $.users.key();
     const full = $.users.$get.queryKey();
 
-    expect(prefix).toEqual(["taser", "users"]);
+    expect(prefix).toEqual(["trelon", "users"]);
     expect(full.slice(0, prefix.length)).toEqual(prefix);
   });
 

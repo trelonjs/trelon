@@ -1,4 +1,5 @@
-import { isResponseFormat, RESPONSE_FORMAT_HEADER } from "./constants.js";
+import { isResponseFormat, RESPONSE_FORMAT_HEADER, sniffResponseFormat } from "@trelon/utils";
+
 import type { ClientResponseFormat, SuccessStatusCode } from "./types.js";
 
 export type SafeSuccess<TData> = {
@@ -40,16 +41,6 @@ export type SafeData<T> =
       : DecodedData<Data, Format>
     : unknown;
 
-const BINARY_TYPES = [
-  "application/octet-stream",
-  "image/",
-  "audio/",
-  "video/",
-  "font/",
-  "application/pdf",
-  "application/zip",
-];
-
 function detectFormat(response: Response): ClientResponseFormat {
   const header = response.headers.get(RESPONSE_FORMAT_HEADER);
   if (isResponseFormat(header)) return header;
@@ -57,13 +48,7 @@ function detectFormat(response: Response): ClientResponseFormat {
   const stamped = (response as { _format?: ClientResponseFormat })._format;
   if (stamped) return stamped;
 
-  const type = (response.headers.get("content-type") ?? "").toLowerCase();
-  if (type.includes("text/event-stream")) return "stream";
-  if (type.startsWith("text/html")) return "html";
-  if (type.startsWith("text/")) return "text";
-  if (type.startsWith("application/json") || type.includes("+json")) return "json";
-  if (BINARY_TYPES.some((prefix) => type.startsWith(prefix))) return "binary";
-  return "json";
+  return sniffResponseFormat(response.headers.get("content-type"));
 }
 
 async function parseJson(response: Response): Promise<unknown> {

@@ -1,5 +1,5 @@
-import { t } from "@taserjs/router";
-import { json } from "@taserjs/router/reply";
+import { t } from "@trelon/router";
+import { json } from "@trelon/router/reply";
 import z from "zod";
 
 export default t

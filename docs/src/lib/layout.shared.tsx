@@ -1,11 +1,11 @@
 import type { BaseLayoutProps } from "fumadocs-ui/layouts/shared";
-import { BookOpenIcon, BrainIcon, HeartIcon, MapIcon } from "lucide-react";
+import { BookOpenIcon, BrainIcon, HeartIcon, PlayIcon } from "lucide-react";
 
 import { DiscordIcon } from "@/components/icons/discord-icon";
 import { XIcon } from "@/components/icons/x-icon";
 import { Logo } from "@/components/logo";
 
-import { gitConfig } from "./shared";
+import { gitConfig, playgroundUrl } from "./shared";
 
 export function baseOptions(): BaseLayoutProps {
   return {
@@ -25,14 +25,15 @@ export function baseOptions(): BaseLayoutProps {
         active: "nested-url",
       },
       {
+        icon: <PlayIcon />,
+        text: "Playground",
+        url: playgroundUrl,
+        external: true,
+      },
+      {
         icon: <BrainIcon />,
         text: "Motivation",
         url: "/#motivation",
-      },
-      {
-        icon: <MapIcon />,
-        text: "Roadmap",
-        url: "/#roadmap",
       },
       {
         icon: <HeartIcon />,
@@ -52,7 +53,7 @@ export function baseOptions(): BaseLayoutProps {
         label: "X (Twitter)",
         text: "X (Twitter)",
         icon: <XIcon />,
-        url: "https://x.com/taserjs",
+        url: "https://x.com/trelonjs",
         external: true,
       },
     ],

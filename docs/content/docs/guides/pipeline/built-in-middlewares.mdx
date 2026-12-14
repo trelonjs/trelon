@@ -1,20 +1,20 @@
 ---
 title: Built-in Middlewares
-description: "Configure first-party Taser.js middleware for CORS, JWT/JWKS authentication, security headers, CSRF, body limits, ETags, Server-Timing, and compression."
+description: "Configure first-party Trelon middleware for CORS, JWT/JWKS authentication, security headers, CSRF, body limits, ETags, Server-Timing, and compression."
 icon: PackageCheck
 ---
 
-Taser.js ships tree-shakeable, Web-Standard middlewares under `@taserjs/router/*` so you don't have to wrap common HTTP concerns yourself.
+Trelon ships tree-shakeable, Web-Standard middlewares under `@trelon/router/*` so you don't have to wrap common HTTP concerns yourself.
 
 ---
 
-## 1. CORS (`@taserjs/router/middleware/cors`)
+## 1. CORS (`@trelon/router/middleware/cors`)
 
 Mount `cors()` on your root layout (`src/routes/$.ts`) or a specific branch:
 
 ```ts title="src/routes/$.ts"
-import { t } from "@taserjs/router";
-import { cors } from "@taserjs/router/middleware/cors";
+import { t } from "@trelon/router";
+import { cors } from "@trelon/router/middleware/cors";
 
 export default t.layout("/*").use(
   cors({
@@ -31,8 +31,8 @@ export default t.layout("/*").use(
 Both `jwt()` and `jwk()` verify `Authorization: Bearer <token>` and inject the verified claims as `state.jwtPayload`:
 
 ```ts title="src/routes/api.ts"
-import { t } from "@taserjs/router";
-import { jwk } from "@taserjs/router/middleware/jwk";
+import { t } from "@trelon/router";
+import { jwk } from "@trelon/router/middleware/jwk";
 
 type Claims = { sub: string; email: string };
 
@@ -51,26 +51,26 @@ export default t.layout("/api/*").use(
 > Narrowing it to the algorithms your identity provider actually signs with also prevents
 > algorithm-confusion attacks. `jwt()` has the same requirement for its symmetric `alg`.
 
-For symmetric HMAC secrets, import `jwt` from `@taserjs/router/middleware/jwt` and pass `{ secret, alg: "HS256" }`.
+For symmetric HMAC secrets, import `jwt` from `@trelon/router/middleware/jwt` and pass `{ secret, alg: "HS256" }`.
 
 ---
 
 ## 3. Security & Utility Middlewares
 
-| Middleware        | Import Path                                 | Purpose                                                        |
-| :---------------- | :------------------------------------------ | :------------------------------------------------------------- |
-| `cookie()`        | `@taserjs/router/middleware/cookie`         | Injects `cookies` jar service (`next.provide`) & signs cookies |
-| `secureHeaders()` | `@taserjs/router/middleware/secure-headers` | Sets CSP, HSTS, `X-Frame-Options`, etc.                        |
-| `csrf()`          | `@taserjs/router/middleware/csrf`           | Origin/Sec-Fetch-Site CSRF protection                          |
-| `bodyLimit()`     | `@taserjs/router/middleware/body-limit`     | Rejects oversized payloads (413)                               |
-| `etag()`          | `@taserjs/router/middleware/etag`           | Automatic `ETag` + `304 Not Modified`                          |
-| `timing()`        | `@taserjs/router/middleware/timing`         | Emits `Server-Timing` headers                                  |
-| `compress()`      | `@taserjs/router/middleware/compress`       | Gzip / Deflate response compression                            |
+| Middleware        | Import Path                                | Purpose                                                        |
+| :---------------- | :----------------------------------------- | :------------------------------------------------------------- |
+| `cookie()`        | `@trelon/router/middleware/cookie`         | Injects `cookies` jar service (`next.provide`) & signs cookies |
+| `secureHeaders()` | `@trelon/router/middleware/secure-headers` | Sets CSP, HSTS, `X-Frame-Options`, etc.                        |
+| `csrf()`          | `@trelon/router/middleware/csrf`           | Origin/Sec-Fetch-Site CSRF protection                          |
+| `bodyLimit()`     | `@trelon/router/middleware/body-limit`     | Rejects oversized payloads (413)                               |
+| `etag()`          | `@trelon/router/middleware/etag`           | Automatic `ETag` + `304 Not Modified`                          |
+| `timing()`        | `@trelon/router/middleware/timing`         | Emits `Server-Timing` headers                                  |
+| `compress()`      | `@trelon/router/middleware/compress`       | Gzip / Deflate response compression                            |
 
 ```ts title="src/routes/$.ts"
-import { t } from "@taserjs/router";
-import { secureHeaders } from "@taserjs/router/middleware/secure-headers";
-import { bodyLimit } from "@taserjs/router/middleware/body-limit";
+import { t } from "@trelon/router";
+import { secureHeaders } from "@trelon/router/middleware/secure-headers";
+import { bodyLimit } from "@trelon/router/middleware/body-limit";
 
 export default t
   .layout("/*")

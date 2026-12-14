@@ -2,7 +2,7 @@
   "name": "playground",
   "version": "0.0.0",
   "private": true,
-  "description": "Browser-only taserjs playground: edit files, see real types, run requests.",
+  "description": "Browser-only trelon playground: edit files, see real types, run requests.",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -16,8 +16,7 @@
   "dependencies": {
     "@base-ui/react": "^1.9.0",
     "@fontsource/jetbrains-mono": "^5.3.1",
-    "@taserjs/cli": "workspace:*",
-    "@taserjs/runtime": "workspace:*",
+    "@trelon/cli": "workspace:*",
     "esbuild-wasm": "0.28.2",
     "lucide-react": "^1.87.0",
     "lz-string": "1.5.0",
@@ -28,8 +27,8 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
-    "@taserjs/client": "workspace:*",
-    "@taserjs/router": "workspace:*",
+    "@trelon/client": "workspace:*",
+    "@trelon/router": "workspace:*",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
@@ -42,6 +41,6 @@
     "zod": "^4.6.7"
   },
   "engines": {
-    "node": ">=20.19"
+    "node": ">=22.0.0"
   }
 }

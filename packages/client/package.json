@@ -1,7 +1,7 @@
 {
-  "name": "@taserjs/client",
+  "name": "@trelon/client",
   "version": "0.3.5",
-  "description": "Type-safe client-side RPC and fetch proxy for Taser.js",
+  "description": "Type-safe client-side RPC and fetch proxy for Trelon",
   "keywords": [
     "api-client",
     "end-to-end-types",
@@ -9,7 +9,7 @@
     "rest-api",
     "rpc-client",
     "standard-schema",
-    "taserjs",
+    "trelon",
     "type-safe-api",
     "typed-client",
     "typescript"
@@ -17,7 +17,7 @@
   "license": "ISC",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/taserjs/taserjs.git",
+    "url": "git+https://github.com/trelonjs/trelon.git",
     "directory": "packages/client"
   },
   "files": [
@@ -26,29 +26,17 @@
   ],
   "type": "module",
   "sideEffects": false,
-  "main": "./dist/index.cjs",
+  "main": "./dist/index.js",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "import": {
-        "types": "./dist/index.d.ts",
-        "default": "./dist/index.js"
-      },
-      "require": {
-        "types": "./dist/index.d.cts",
-        "default": "./dist/index.cjs"
-      }
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
     },
     "./internal": {
-      "import": {
-        "types": "./dist/url.d.ts",
-        "default": "./dist/url.js"
-      },
-      "require": {
-        "types": "./dist/url.d.cts",
-        "default": "./dist/url.cjs"
-      }
+      "types": "./dist/url.d.ts",
+      "default": "./dist/url.js"
     },
     "./package.json": "./package.json"
   },
@@ -59,7 +47,7 @@
   "scripts": {
     "clean": "rimraf dist",
     "build": "tsdown",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && attw --pack . --profile esm-only",
     "test": "vitest run",
     "lint": "oxlint .",
     "prepublishOnly": "pnpm run build"
@@ -68,10 +56,10 @@
     "@standard-schema/spec": "catalog:"
   },
   "devDependencies": {
+    "@arethetypeswrong/cli": "catalog:",
     "@hono/node-server": "^2.1.11",
-    "@taserjs/router": "workspace:*",
-    "@taserjs/runtime": "workspace:*",
-    "@taserjs/utils": "workspace:*",
+    "@trelon/router": "workspace:*",
+    "@trelon/utils": "workspace:*",
     "publint": "catalog:",
     "rimraf": "^6.1.4",
     "tsdown": "catalog:",
@@ -79,6 +67,6 @@
     "vitest": "catalog:"
   },
   "engines": {
-    "node": ">=20.19"
+    "node": ">=22.0.0"
   }
 }

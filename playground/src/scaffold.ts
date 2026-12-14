@@ -5,7 +5,7 @@ import {
   layoutStub,
   parseFilePath,
   routeStub,
-} from "@taserjs/cli/codegen";
+} from "@trelon/cli/codegen";
 
 export interface TreeNode {
   name: string;
@@ -80,7 +80,7 @@ export function scaffoldFor(absPath: string): { path: string; content: string } 
 
 /** Classifies a VFS file path for explorer badges and status bar route info. */
 export function getFileMeta(absPath: string): FileMeta {
-  if (absPath === "/taser.ts") return { kind: "config" };
+  if (absPath === "/trelon.ts") return { kind: "config" };
   if (!absPath.startsWith("/routes/")) return { kind: "other" };
 
   const routesRel = absPath.slice("/routes/".length);

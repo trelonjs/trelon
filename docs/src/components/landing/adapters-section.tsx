@@ -25,7 +25,7 @@ const integrations: {
 }[] = [
   {
     name: "Vite Plugin",
-    description: "Virtual route modules, routes.gen.ts, and instant HMR via @taserjs/plugin/vite.",
+    description: "Virtual route modules, routes.gen.ts, and instant HMR via @trelon/plugin/vite.",
     icon: <Zap />,
     iconTone: "amber",
     href: "/docs/reference/plugin",
@@ -39,7 +39,7 @@ const integrations: {
   },
   {
     name: "Next.js",
-    description: "Embed inside App Router with @taserjs/plugin/next.",
+    description: "Embed inside App Router with @trelon/plugin/next.",
     icon: <Layers />,
     iconTone: "violet",
     href: "/docs/ecosystem/frameworks/nextjs",
@@ -53,7 +53,7 @@ const integrations: {
   },
   {
     name: "SvelteKit",
-    description: "Forward /api to Taser.js from a +server.ts endpoint.",
+    description: "Forward /api to Trelon from a +server.ts endpoint.",
     icon: <Layers />,
     iconTone: "rose",
     href: "/docs/ecosystem/frameworks/sveltekit",

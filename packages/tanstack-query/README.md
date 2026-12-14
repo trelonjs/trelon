@@ -1,21 +1,21 @@
-# @taserjs/tanstack-query
+# @trelon/tanstack-query
 
-TanStack Query adapter for Taser.js: infer query keys, `queryOptions` and `mutationOptions` from your `AppManifest`.
+TanStack Query adapter for Trelon: infer query keys, `queryOptions` and `mutationOptions` from your `AppManifest`.
 
 ## Installation
 
 ```bash
-npm install @taserjs/tanstack-query
+npm install @trelon/tanstack-query
 # or
-pnpm add @taserjs/tanstack-query
+pnpm add @trelon/tanstack-query
 ```
 
 ## Usage
 
 ```ts
-import { createQueryUtils } from "@taserjs/tanstack-query";
+import { createQueryUtils } from "@trelon/tanstack-query";
 
-import type { AppManifest } from "../.taserjs/routes.gen.js";
+import type { AppManifest } from "../.trelon/routes.gen.js";
 
 export const api = createQueryUtils<AppManifest>({ baseUrl: "/api" });
 ```
@@ -32,8 +32,8 @@ To decorate a client you already created, pass it as `client` instead of the cli
 
 ## Documentation
 
-Guides and API reference: [taserjs.dev](https://taserjs.dev/docs/guides/client/tanstack-query)
+Guides and API reference: [trelon.dev](https://trelon.dev/docs/guides/client/tanstack-query)
 
 ## License
 
-[ISC](https://github.com/taserjs/taserjs/blob/main/LICENSE)
+[ISC](https://github.com/trelonjs/trelon/blob/main/LICENSE)

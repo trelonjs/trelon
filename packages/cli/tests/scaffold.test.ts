@@ -24,23 +24,21 @@ describe("route & layout scaffolding", () => {
     it("generates a route stub", () => {
       const code = routeStub("get", "/users/:id");
 
-      expect(code).toContain('import { t } from "@taserjs/router";');
-      expect(code).toContain('import { json } from "@taserjs/router/reply";');
-      expect(code).toContain('export default t.get("/users/:id").handler(async () => {');
-      expect(code).toContain('  return json({ message: "Hello from /users/:id" });');
+      expect(code).toContain('import { t } from "@trelon/router";');
+      expect(code).toContain('import { json } from "@trelon/router/reply";');
+      expect(code).toContain('export default t.get("/users/:id").handler(async ({ req }) => {');
+      expect(code).toContain("  return json({ message: `Hello from ${req.path}` });");
     });
 
     it("generates a t.any stub with a default methods array", () => {
       expect(routeStub("any", "/hook")).toContain('t.any("/hook", ["GET", "POST"])');
     });
 
-    it("generates a layout stub with destructured args ready to use", () => {
+    it("generates a layout stub with req ready to use", () => {
       const code = layoutStub("/admin/*");
 
-      expect(code).toContain(
-        'export default t.layout("/admin/*").use(async ({ req, ctx, state }, next) => {',
-      );
-      expect(code).toContain("  return await next();");
+      expect(code).toContain('export default t.layout("/admin/*").use(async ({ req }, next) => {');
+      expect(code).toContain("  return await next({ segment: req.params._splat });");
     });
   });
 
@@ -63,8 +61,10 @@ describe("route & layout scaffolding", () => {
       expect(result.routes[0]?.method).toBe("GET");
 
       const writtenContent = readFileSync(routeFile, "utf-8");
-      expect(writtenContent).toContain('export default t.get("/users/:id").handler(async () => {');
-      expect(writtenContent).toContain('import { json } from "@taserjs/router/reply";');
+      expect(writtenContent).toContain(
+        'export default t.get("/users/:id").handler(async ({ req }) => {',
+      );
+      expect(writtenContent).toContain('import { json } from "@trelon/router/reply";');
     });
 
     it("populates empty layout file on disk when scaffold: true", () => {
@@ -85,7 +85,7 @@ describe("route & layout scaffolding", () => {
 
       const writtenContent = readFileSync(layoutFile, "utf-8");
       expect(writtenContent).toContain(
-        'export default t.layout("/admin/*").use(async ({ req, ctx, state }, next) => {',
+        'export default t.layout("/admin/*").use(async ({ req }, next) => {',
       );
     });
 
@@ -104,7 +104,7 @@ describe("route & layout scaffolding", () => {
       expect(result.routes[0]?.canonicalPath).toBe("/");
 
       const writtenContent = readFileSync(routeFile, "utf-8");
-      expect(writtenContent).toContain('export default t.get("/").handler(async () => {');
+      expect(writtenContent).toContain('export default t.get("/").handler(async ({ req }) => {');
     });
 
     it("does not overwrite non-empty files (e.g. comments or existing handlers)", () => {

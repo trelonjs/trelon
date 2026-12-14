@@ -1,5 +1,5 @@
 /**
- * Hand-written stand-in for `src/.taserjs/routes.gen.ts`.
+ * Hand-written stand-in for `src/.trelon/routes.gen.ts`.
  *
  * Mirrors the generator's output shape, including the `declare module`
  * augmentation. That augmentation is what makes the router's builders carry
@@ -44,7 +44,7 @@ export type RouteByPathMethod = {
   "/text": { GET: { layouts: readonly [] } };
 };
 
-declare module "@taserjs/router" {
+declare module "@trelon/router" {
   interface RouterRegister {
     RoutePath: RoutePath;
     LayoutTree: LayoutTree;

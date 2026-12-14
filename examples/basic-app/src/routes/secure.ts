@@ -1,5 +1,5 @@
-import { t } from "@taserjs/router";
-import { jwk } from "@taserjs/router/middleware/jwk";
+import { t } from "@trelon/router";
+import { jwk } from "@trelon/router/middleware/jwk";
 
 /**
  * JWKS-guarded branch.

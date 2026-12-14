@@ -1,11 +1,11 @@
-import { createClient, type ClientResponse, type InferRequestType } from "@taserjs/client";
+import { createClient, type ClientResponse, type InferRequestType } from "@trelon/client";
 import { describe, expectTypeOf, it } from "vitest";
 
 import {
   createQueryUtils,
   type AdapterOutput,
   type AdapterQueryOutput,
-  type TaserQueryOptions,
+  type TrelonQueryOptions,
 } from "../src/index.js";
 import type { AppManifest } from "./fixture/routes.gen.js";
 
@@ -44,7 +44,7 @@ describe("queryOptions payloads", () => {
     type Payload = Awaited<ReturnType<typeof options.queryFn>>;
 
     expectTypeOf<Payload>().toEqualTypeOf<{ users: { id: number; name: string }[] }>();
-    expectTypeOf(options).toMatchTypeOf<TaserQueryOptions<Payload>>();
+    expectTypeOf(options).toMatchTypeOf<TrelonQueryOptions<Payload>>();
   });
 
   it("stays available on a non-JSON route", () => {

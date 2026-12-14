@@ -7,7 +7,7 @@ icon: Ruler
 import { Callout } from "fumadocs-ui/components/callout";
 import { Card, Cards } from "fumadocs-ui/components/card";
 
-Route shape is a filesystem decision in Taser.js, so a sloppy URL becomes a sloppy file tree and the
+Route shape is a filesystem decision in Trelon, so a sloppy URL becomes a sloppy file tree and the
 reverse. Run this design pass **before** you create the first file: what the URL names, what each layer
 owns, and when splitting stops helping.
 
@@ -80,8 +80,8 @@ A pre-check is middleware. Keep each one **atomic**: one decision, one short-cir
 forwarded downstream.
 
 ```ts title="src/routes/admin/reports.post.ts"
-import { t } from "@taserjs/router";
-import { created } from "@taserjs/router/reply";
+import { t } from "@trelon/router";
+import { created } from "@trelon/router/reply";
 import { z } from "zod";
 
 import { requirePaidPlan } from "../../middleware/plan.js";
@@ -109,12 +109,12 @@ decisions lives in a named layer above it.
 `.use()` must come **before** `.body()`, `.params()`, `.query()`, and `.returns()` — the builder type
 locks `.use()` out once a schema is attached. Write the chain in that order and `tsc` enforces the rest.
 
-| Situation                                           | Use                                                     |
-| :-------------------------------------------------- | :------------------------------------------------------ |
-| One endpoint needs the check                        | An inline `.use(async (args, next) => …)` on that route |
-| Two endpoints need the same security-relevant check | A `middleware()` unit in `middleware/`                  |
-| Every endpoint in a branch needs it                 | A layout — `admin.ts`, mounted once                     |
-| The rule is domain logic, not access                | A service function                                      |
+| Situation                                           | Use                                                   |
+| :-------------------------------------------------- | :---------------------------------------------------- |
+| One endpoint needs the check                        | An inline `.use(async (cx, next) => …)` on that route |
+| Two endpoints need the same security-relevant check | A `middleware()` unit in `middleware/`                |
+| Every endpoint in a branch needs it                 | A layout — `admin.ts`, mounted once                   |
+| The rule is domain logic, not access                | A service function                                    |
 
 <Callout type="info" title="A guard that reads a route param must declare it">
   `middleware("/admin/*", …)` is typed against the layout branch, where `req.params` holds only
@@ -147,20 +147,10 @@ Three tools, three distinct triggers:
 | Routes share a guard but no URL prefix             | Pathless group — `_authenticated.ts` (`t.layout("/_authenticated/*")`) |
 | One endpoint under a guarded prefix must stay open | Breakout — underscore the **directory** whose layout you skip          |
 
-The breakout underscore goes on the segment whose layout you skip, and the URL keeps its text:
-
-```ts title="src/routes/admin_/health.get.ts"
-import { t } from "@taserjs/router";
-import { ok } from "@taserjs/router/reply";
-
-// Runs without the admin.ts guard, still answering at /admin/health
-export default t.get("/admin/health").handler(() => ok({ status: "ok" }));
-```
-
-Putting the underscore on a **route filename** instead (`admin/health_.get.ts`) targets a `health`
-layout, which does not exist — the route keeps every ancestor layout and the breakout silently does
-nothing. That failure is quiet, so verify it: regenerate and read the route's `layouts` array in
-`routes.gen.ts`. A breakout that works shows the skipped layout missing from that list.
+The underscore goes on the segment whose layout you skip, and the URL keeps its text. Putting it on a
+**route filename** instead targets a layout that usually doesn't exist — the breakout silently does
+nothing, so verify the route's `layouts` array after generating. Mechanics and verified chains:
+[Layouts](/docs/guides/pipeline/layouts).
 
 ---
 

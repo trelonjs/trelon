@@ -1,7 +1,7 @@
 name: Scaffold E2E
 
-# Runs create-taserjs against the real framework generators (@latest) to catch generator drift
-# that the fixture-based unit tests cannot see. Scheduled runs use the published @taserjs release;
+# Runs create-trelon against the real framework generators (@latest) to catch generator drift
+# that the fixture-based unit tests cannot see. Scheduled runs use the published @trelon release;
 # dispatch with `deps: workspace` to test the packages built from this checkout instead.
 on:
   schedule:
@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       deps:
-        description: "Taser.js packages to test"
+        description: "Trelon packages to test"
         type: choice
         options:
           - release
@@ -25,7 +25,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      TASER_E2E_DEPS: ${{ inputs.deps || 'release' }}
+      TRELON_E2E_DEPS: ${{ inputs.deps || 'release' }}
     steps:
       - name: Checkout Repo
         uses: actions/checkout@v4
@@ -44,13 +44,13 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Build packages
-        if: env.TASER_E2E_DEPS == 'workspace'
+        if: env.TRELON_E2E_DEPS == 'workspace'
         run: pnpm build-packages
 
       - name: Scaffold and build (workspace packages)
-        if: env.TASER_E2E_DEPS == 'workspace'
-        run: pnpm --filter create-taserjs e2e
+        if: env.TRELON_E2E_DEPS == 'workspace'
+        run: pnpm --filter create-trelon e2e
 
       - name: Scaffold and build (npm release)
-        if: env.TASER_E2E_DEPS == 'release'
-        run: pnpm --filter create-taserjs e2e -- --release
+        if: env.TRELON_E2E_DEPS == 'release'
+        run: pnpm --filter create-trelon e2e -- --release

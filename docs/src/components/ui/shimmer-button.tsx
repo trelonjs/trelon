@@ -7,7 +7,7 @@ export interface ShimmerButtonProps extends AnchorHTMLAttributes<HTMLAnchorEleme
 }
 
 /**
- * Animated perimeter-shimmer CTA link styled in Taser.js's warm orange accent.
+ * Animated perimeter-shimmer CTA link styled in Trelon's warm orange accent.
  */
 export function ShimmerButton({ children, className, ...props }: ShimmerButtonProps) {
   return (

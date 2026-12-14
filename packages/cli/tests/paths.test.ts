@@ -49,10 +49,10 @@ describe("paths", () => {
   });
 
   it.each([
-    ["/app/src/.taserjs", "/app/src/routes/a.get.ts", ".js", "../routes/a.get.js"],
-    ["/app/src/.taserjs", "/app/src/taser.ts", "", "../taser"],
-    ["/app/src/.taserjs", "/app/src/.taserjs/serve.ts", ".mjs", "./serve.mjs"],
-    ["C:\\app\\src\\.taserjs", "C:\\app\\src\\routes\\$.tsx", ".js", "../routes/$.js"],
+    ["/app/src/.trelon", "/app/src/routes/a.get.ts", ".js", "../routes/a.get.js"],
+    ["/app/src/.trelon", "/app/src/trelon.ts", "", "../trelon"],
+    ["/app/src/.trelon", "/app/src/.trelon/serve.ts", ".mjs", "./serve.mjs"],
+    ["C:\\app\\src\\.trelon", "C:\\app\\src\\routes\\$.tsx", ".js", "../routes/$.js"],
   ])("formatRelativeImport(%j, %j, %j)", (fromDir, target, ext, expected) => {
     expect(formatRelativeImport(fromDir, target, ext)).toBe(expected);
   });

@@ -23,7 +23,7 @@ const TSC_TEST_TIMEOUT_MS = 120_000;
 
 // The manifest always imports the app file, so projects without a custom one get the stub.
 function generateInto(scan: ScanResult, cwd: string) {
-  const appFile = join(cwd, "src", "taser.ts");
+  const appFile = join(cwd, "src", "trelon.ts");
   if (!existsSync(appFile)) writeFileSync(appFile, APP_STUB);
   return generateManifest(scan, resolveConfig(), cwd);
 }
@@ -32,7 +32,7 @@ function generateInto(scan: ScanResult, cwd: string) {
 const test = it.extend<{ tempDir: string }>({
   // oxlint-disable-next-line no-empty-pattern
   tempDir: async ({}, use) => {
-    const tempDir = mkdtempSync(join(tmpdir(), "taser-tsc-test-"));
+    const tempDir = mkdtempSync(join(tmpdir(), "trelon-tsc-test-"));
     await use(tempDir);
     try {
       rmSync(tempDir, { recursive: true, force: true });
@@ -45,7 +45,6 @@ describe.concurrent(
   { timeout: TSC_TEST_TIMEOUT_MS },
   () => {
     const routerDir = resolve(__dirname, "../../router/src");
-    const runtimeDir = resolve(__dirname, "../../runtime/src");
     const utilsDir = resolve(__dirname, "../../utils/src");
 
     function setupTsConfig(dir: string): void {
@@ -63,18 +62,17 @@ describe.concurrent(
             skipLibCheck: true,
             types: [],
             paths: {
-              "@taserjs/router": [routerDir + "/index.ts"],
-              "@taserjs/router/middleware/*": [routerDir + "/middleware/*.ts"],
-              "@taserjs/router/*": [routerDir + "/*.ts"],
-              "@taserjs/runtime": [runtimeDir + "/index.ts"],
-              "@taserjs/runtime/serve": [runtimeDir + "/serve.ts"],
-              "@taserjs/runtime/serve/node": [runtimeDir + "/serve-node.ts"],
-              "@taserjs/runtime/*": [runtimeDir + "/*.ts"],
-              "@taserjs/utils": [utilsDir + "/index.ts"],
-              "@taserjs/utils/*": [utilsDir + "/*.ts"],
+              "@trelon/router": [routerDir + "/index.ts"],
+              "@trelon/router/middleware/*": [routerDir + "/middleware/*.ts"],
+              "@trelon/router/*": [routerDir + "/*.ts"],
+              "@trelon/router/server": [routerDir + "/server/index.ts"],
+              "@trelon/router/server/serve": [routerDir + "/server/serve.ts"],
+              "@trelon/router/server/serve/node": [routerDir + "/server/serve-node.ts"],
+              "@trelon/utils": [utilsDir + "/index.ts"],
+              "@trelon/utils/*": [utilsDir + "/*.ts"],
             },
           },
-          include: ["src/**/*", "src/.taserjs/**/*"],
+          include: ["src/**/*", "src/.trelon/**/*"],
         }),
       );
     }
@@ -99,11 +97,11 @@ describe.concurrent(
       const routesDir = join(tempDir, "src", "routes");
       mkdirSync(join(routesDir, "admin"), { recursive: true });
 
-      // 1. src/taser.ts with defineTaser and context
+      // 1. src/trelon.ts with defineTrelon and context
       writeFileSync(
-        join(tempDir, "src", "taser.ts"),
-        `import { createContext, defineTaser } from "@taserjs/router";
-export default defineTaser().context(createContext({
+        join(tempDir, "src", "trelon.ts"),
+        `import { createContext, defineTrelon } from "@trelon/router";
+export default defineTrelon().context(createContext({
   boot: async () => ({ db: { findUser: (id: string) => ({ id, name: "Alice" }) } }),
   request: (req) => ({ requestId: "req-123" }),
 }));
@@ -113,8 +111,8 @@ export default defineTaser().context(createContext({
       // 2. Root layout with cookie(): src/routes/$.ts
       writeFileSync(
         join(routesDir, "$.ts"),
-        `import { t } from "@taserjs/router";
-import { cookie } from "@taserjs/router/middleware/cookie";
+        `import { t } from "@trelon/router";
+import { cookie } from "@trelon/router/middleware/cookie";
 export default t.layout("/*").use(cookie());
 `,
       );
@@ -122,7 +120,7 @@ export default t.layout("/*").use(cookie());
       // 3. Valid route: src/routes/admin/users.$id.get.ts
       writeFileSync(
         join(routesDir, "admin", "users.$id.get.ts"),
-        `import { t } from "@taserjs/router";
+        `import { t } from "@trelon/router";
 export default t.get("/admin/users/:id").handler(async ({ req, ctx, state, cookies }) => {
   const userId: string = req.params.id;
   const user = ctx.db.findUser(userId);
@@ -153,7 +151,7 @@ export default t.get("/admin/users/:id").handler(async ({ req, ctx, state, cooki
 
       writeFileSync(
         join(routesDir, "valid.get.ts"),
-        `import { t } from "@taserjs/router";
+        `import { t } from "@trelon/router";
 export default t.get("/valid").handler(() => new Response("ok"));
 `,
       );
@@ -163,7 +161,7 @@ export default t.get("/valid").handler(() => new Response("ok"));
       // Add a file with an invalid/misspelled route path
       writeFileSync(
         join(tempDir, "src", "bad-route.ts"),
-        `import { t } from "@taserjs/router";
+        `import { t } from "@trelon/router";
 t.get("/invalid/misspelled");
 `,
       );
@@ -185,8 +183,8 @@ t.get("/invalid/misspelled");
       // Scoped admin layout with cookie(): src/routes/admin.ts
       writeFileSync(
         join(routesDir, "admin.ts"),
-        `import { t } from "@taserjs/router";
-import { cookie } from "@taserjs/router/middleware/cookie";
+        `import { t } from "@trelon/router";
+import { cookie } from "@trelon/router/middleware/cookie";
 export default t.layout("/admin/*").use(cookie());
 `,
       );
@@ -194,7 +192,7 @@ export default t.layout("/admin/*").use(cookie());
       // Admin route inheriting cookies: src/routes/admin/dashboard.get.ts
       writeFileSync(
         join(routesDir, "admin", "dashboard.get.ts"),
-        `import { t } from "@taserjs/router";
+        `import { t } from "@trelon/router";
 export default t.get("/admin/dashboard").handler(async ({ cookies }) => {
   const session = cookies.get("admin_session");
   return new Response(session ?? "");
@@ -205,7 +203,7 @@ export default t.get("/admin/dashboard").handler(async ({ cookies }) => {
       // Public route WITHOUT upstream cookie middleware: src/routes/public/about.get.ts
       writeFileSync(
         join(routesDir, "public", "about.get.ts"),
-        `import { t } from "@taserjs/router";
+        `import { t } from "@trelon/router";
 export default t.get("/public/about").handler(async ({ req, ctx, state }) => {
   return new Response("about");
 });
@@ -224,7 +222,7 @@ export default t.get("/public/about").handler(async ({ req, ctx, state }) => {
       // Now update public route to illegally destructure { cookies }
       writeFileSync(
         join(routesDir, "public", "about.get.ts"),
-        `import { t } from "@taserjs/router";
+        `import { t } from "@trelon/router";
 export default t.get("/public/about").handler(async ({ req, cookies }) => {
   return new Response("about");
 });
@@ -245,7 +243,7 @@ export default t.get("/public/about").handler(async ({ req, cookies }) => {
 
       writeFileSync(
         join(routesDir, "items", "$id.get.ts"),
-        `import { t } from "@taserjs/router";
+        `import { t } from "@trelon/router";
 export default t.get("/items/:id").handler(async ({ req }) => {
   const idStr: string = req.params.id;
   return new Response(idStr);
@@ -261,7 +259,7 @@ export default t.get("/items/:id").handler(async ({ req }) => {
       // Treating string param as number fails compile
       writeFileSync(
         join(routesDir, "items", "$id.get.ts"),
-        `import { t } from "@taserjs/router";
+        `import { t } from "@trelon/router";
 export default t.get("/items/:id").handler(async ({ req }) => {
   const idNum: number = req.params.id;
   return new Response(String(idNum));
@@ -285,7 +283,7 @@ export default t.get("/items/:id").handler(async ({ req }) => {
       // Single optional param: src/routes/posts/{-$category}.get.ts -> /posts/:category?
       writeFileSync(
         join(routesDir, "posts", "{-$category}.get.ts"),
-        `import { t } from "@taserjs/router";
+        `import { t } from "@trelon/router";
 export default t.get("/posts/:category?").handler(async ({ req }) => {
   const category: string | undefined = req.params.category;
   return new Response(category ?? "all");
@@ -296,7 +294,7 @@ export default t.get("/posts/:category?").handler(async ({ req }) => {
       // Multiple optional params: src/routes/posts/{-$category}/{-$slug}.get.ts -> /posts/:category?/:slug?
       writeFileSync(
         join(routesDir, "posts", "{-$category}", "{-$slug}.get.ts"),
-        `import { t } from "@taserjs/router";
+        `import { t } from "@trelon/router";
 export default t.get("/posts/:category?/:slug?").handler(async ({ req }) => {
   const category: string | undefined = req.params.category;
   const slug: string | undefined = req.params.slug;
@@ -318,7 +316,7 @@ export default t.get("/posts/:category?/:slug?").handler(async ({ req }) => {
       // Assigning req.params.category directly to number fails compile
       writeFileSync(
         join(routesDir, "posts", "{-$category}.get.ts"),
-        `import { t } from "@taserjs/router";
+        `import { t } from "@trelon/router";
 export default t.get("/posts/:category?").handler(async ({ req }) => {
   const categoryNum: number = req.params.category;
   return new Response(String(categoryNum));
@@ -366,8 +364,8 @@ export const querySchema = {
       // 1. Root layout with state: src/routes/$.ts
       writeFileSync(
         join(routesDir, "$.ts"),
-        `import { t } from "@taserjs/router";
-export default t.layout("/*").use(async (_args, next) => {
+        `import { t } from "@trelon/router";
+export default t.layout("/*").use(async (_cx, next) => {
   return await next({ appEnv: "production" });
 });
 `,
@@ -376,7 +374,7 @@ export default t.layout("/*").use(async (_args, next) => {
       // 2. Auth layout inheriting root and adding token state and query schema: src/routes/_auth.ts
       writeFileSync(
         join(routesDir, "_auth.ts"),
-        `import { t } from "@taserjs/router";
+        `import { t } from "@trelon/router";
 import { querySchema } from "../schema.js";
 export default t.layout("/_auth/*")
   .query(querySchema)
@@ -391,7 +389,7 @@ export default t.layout("/_auth/*")
       // 3. Child layout with params schema: src/routes/_auth/items/$id.ts
       writeFileSync(
         join(routesDir, "_auth", "items", "$id.ts"),
-        `import { t } from "@taserjs/router";
+        `import { t } from "@trelon/router";
 import { numSchema } from "../../../schema.js";
 export default t.layout("/_auth/items/:id/*")
   .params(numSchema)
@@ -407,7 +405,7 @@ export default t.layout("/_auth/items/:id/*")
       // 4. Downstream route inheriting params, query, and cascading state: src/routes/_auth/items/$id/index.get.ts
       writeFileSync(
         join(routesDir, "_auth", "items", "$id", "index.get.ts"),
-        `import { t } from "@taserjs/router";
+        `import { t } from "@trelon/router";
 export default t.get("/items/:id").handler(async ({ req, state }) => {
   const id: number = req.params.id;
   const filter: string = req.query.filter;
@@ -430,7 +428,7 @@ export default t.get("/items/:id").handler(async ({ req, state }) => {
       // 5. Undeclared state property fails compile
       writeFileSync(
         join(routesDir, "_auth", "items", "$id", "index.get.ts"),
-        `import { t } from "@taserjs/router";
+        `import { t } from "@trelon/router";
 export default t.get("/items/:id").handler(async ({ state }) => {
   // @ts-expect-error undeclared property
   const invalid = state.nonExistent;
@@ -449,7 +447,7 @@ export default t.get("/items/:id").handler(async ({ state }) => {
       // Remove @ts-expect-error -> must fail compile
       writeFileSync(
         join(routesDir, "_auth", "items", "$id", "index.get.ts"),
-        `import { t } from "@taserjs/router";
+        `import { t } from "@trelon/router";
 export default t.get("/items/:id").handler(async ({ state }) => {
   const invalid = state.nonExistent;
   return new Response("ok");
@@ -486,11 +484,11 @@ export default t.get("/items/:id").handler(async ({ state }) => {
       // 1. Valid: .use() before .params()
       writeFileSync(
         join(routesDir, "valid.get.ts"),
-        `import { t } from "@taserjs/router";
+        `import { t } from "@trelon/router";
 import { schema } from "../schema.js";
 export default t
   .get("/valid")
-  .use(async (_args, next) => next())
+  .use(async (_cx, next) => next())
   .params(schema)
   .handler(() => new Response("ok"));
 `,
@@ -504,12 +502,12 @@ export default t
       // 2. Invalid: .use() after .params()
       writeFileSync(
         join(routesDir, "invalid.get.ts"),
-        `import { t } from "@taserjs/router";
+        `import { t } from "@trelon/router";
 import { schema } from "../schema.js";
 export default t
   .get("/invalid")
   .params(schema)
-  .use(async (_args, next) => next())
+  .use(async (_cx, next) => next())
   .handler(() => new Response("ok"));
 `,
       );
@@ -525,12 +523,12 @@ export default t
       // 3. Invalid: .use() after .body()
       writeFileSync(
         join(routesDir, "invalid.get.ts"),
-        `import { t } from "@taserjs/router";
+        `import { t } from "@trelon/router";
 import { schema } from "../schema.js";
 export default t
   .get("/invalid")
   .body(schema)
-  .use(async (_args, next) => next())
+  .use(async (_cx, next) => next())
   .handler(() => new Response("ok"));
 `,
       );
@@ -543,12 +541,12 @@ export default t
       // 4. Invalid: .use() after .query()
       writeFileSync(
         join(routesDir, "invalid.get.ts"),
-        `import { t } from "@taserjs/router";
+        `import { t } from "@trelon/router";
 import { schema } from "../schema.js";
 export default t
   .get("/invalid")
   .query(schema)
-  .use(async (_args, next) => next())
+  .use(async (_cx, next) => next())
   .handler(() => new Response("ok"));
 `,
       );
@@ -561,12 +559,12 @@ export default t
       // 5. Invalid: .use() after .returns()
       writeFileSync(
         join(routesDir, "invalid.get.ts"),
-        `import { t } from "@taserjs/router";
+        `import { t } from "@trelon/router";
 import { schema } from "../schema.js";
 export default t
   .get("/invalid")
   .returns({ 200: schema })
-  .use(async (_args, next) => next())
+  .use(async (_cx, next) => next())
   .handler(() => new Response("ok"));
 `,
       );
@@ -589,8 +587,8 @@ export default t
       // 1. Root layout (/*) providing rootService and rootState
       writeFileSync(
         join(routesDir, "$.ts"),
-        `import { t } from "@taserjs/router";
-export default t.layout("/*").use(async (_args, next) => {
+        `import { t } from "@trelon/router";
+export default t.layout("/*").use(async (_cx, next) => {
   return await next.provide({ rootService: "root-svc" }, { rootState: true });
 });
 `,
@@ -599,8 +597,8 @@ export default t.layout("/*").use(async (_args, next) => {
       // 2. Posts layout (/posts/*) providing postsService and postsState
       writeFileSync(
         join(routesDir, "posts.ts"),
-        `import { t } from "@taserjs/router";
-export default t.layout("/posts/*").use(async (_args, next) => {
+        `import { t } from "@trelon/router";
+export default t.layout("/posts/*").use(async (_cx, next) => {
   return await next.provide({ postsService: "posts-svc" }, { postsState: true });
 });
 `,
@@ -609,7 +607,7 @@ export default t.layout("/posts/*").use(async (_args, next) => {
       // 3. Base route: src/routes/posts/$id.get.ts -> /posts/:id (inherits /* and /posts/*)
       writeFileSync(
         join(routesDir, "posts", "$id.get.ts"),
-        `import { t } from "@taserjs/router";
+        `import { t } from "@trelon/router";
 export default t.get("/posts/:id").handler(async ({ req, state, rootService, postsService }) => {
   const id: string = req.params.id;
   const rootServiceValue: string = rootService;
@@ -625,16 +623,16 @@ export default t.get("/posts/:id").handler(async ({ req, state, rootService, pos
       // Bypasses /posts/*, retains /* -> has rootService and rootState, but NOT postsService / postsState
       writeFileSync(
         join(routesDir, "posts_.$id.preview.get.ts"),
-        `import { t } from "@taserjs/router";
-export default t.get("/posts/:id/preview").handler(async (args) => {
-  const id: string = args.req.params.id;
-  const rootServiceValue: string = args.rootService;
-  const rootStateValue: boolean = args.state.rootState;
+        `import { t } from "@trelon/router";
+export default t.get("/posts/:id/preview").handler(async (cx) => {
+  const id: string = cx.req.params.id;
+  const rootServiceValue: string = cx.rootService;
+  const rootStateValue: boolean = cx.state.rootState;
 
   // @ts-expect-error postsService is bypassed on breakout route
-  const _bypassedPostsService = args.postsService;
+  const _bypassedPostsService = cx.postsService;
   // @ts-expect-error postsState is bypassed on breakout route
-  const _bypassedPostsState = args.state.postsState;
+  const _bypassedPostsState = cx.state.postsState;
 
   return new Response(\`\${id}-\${rootServiceValue}\`);
 });
@@ -645,8 +643,8 @@ export default t.get("/posts/:id/preview").handler(async (args) => {
       // Bypasses /* completely -> has NO layout services or layout state
       writeFileSync(
         join(routesDir, "health_.get.ts"),
-        `import { t } from "@taserjs/router";
-import type { RouteByPathMethod } from "../.taserjs/routes.gen.js";
+        `import { t } from "@trelon/router";
+import type { RouteByPathMethod } from "../.trelon/routes.gen.js";
 
 type HealthLayouts = RouteByPathMethod["/health"]["GET"]["layouts"];
 type AssertEmpty = HealthLayouts extends readonly [] ? true : false;
@@ -660,11 +658,11 @@ type BaseLayouts = RouteByPathMethod["/posts/:id"]["GET"]["layouts"];
 type AssertBoth = BaseLayouts extends readonly ["/*", "/posts/*"] ? true : false;
 const _assertBoth: AssertBoth = true;
 
-export default t.get("/health").handler(async (args) => {
+export default t.get("/health").handler(async (cx) => {
   // @ts-expect-error rootService is bypassed on root breakout route
-  const _bypassedRootService = args.rootService;
+  const _bypassedRootService = cx.rootService;
   // @ts-expect-error rootState is bypassed on root breakout route
-  const _bypassedRootState = args.state.rootState;
+  const _bypassedRootState = cx.state.rootState;
 
   return new Response("health");
 });
@@ -684,7 +682,7 @@ export default t.get("/health").handler(async (args) => {
       // 6. Verify that accessing bypassed layout state without @ts-expect-error fails compilation
       writeFileSync(
         join(routesDir, "posts_.$id.preview.get.ts"),
-        `import { t } from "@taserjs/router";
+        `import { t } from "@trelon/router";
 export default t.get("/posts/:id/preview").handler(async ({ state }) => {
   const invalid = state.postsState;
   return new Response("err");
@@ -698,7 +696,7 @@ export default t.get("/posts/:id/preview").handler(async ({ state }) => {
       // 7. Verify that accessing root layout state from root breakout route fails compilation
       writeFileSync(
         join(routesDir, "posts_.$id.preview.get.ts"),
-        `import { t } from "@taserjs/router";
+        `import { t } from "@trelon/router";
 export default t.get("/posts/:id/preview").handler(async ({ state }) => {
   return new Response("ok");
 });
@@ -706,7 +704,7 @@ export default t.get("/posts/:id/preview").handler(async ({ state }) => {
       );
       writeFileSync(
         join(routesDir, "health_.get.ts"),
-        `import { t } from "@taserjs/router";
+        `import { t } from "@trelon/router";
 export default t.get("/health").handler(async ({ state }) => {
   const invalid = state.rootState;
   return new Response("err");

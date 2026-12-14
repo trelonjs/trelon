@@ -12,6 +12,11 @@ export function isDynamicSegment(segment: string): boolean {
   return segment === "*" || segment.startsWith(":") || segment.startsWith("_");
 }
 
+/** The param name a dynamic segment binds: `*`/`_splat` share `_splat`, `:id`/`_id` both give `id`. */
+export function clientSegmentParam(segment: string): string {
+  return segment === "*" || segment === "_splat" ? "_splat" : segment.slice(1);
+}
+
 export function decodeClientSegment(segment: string): string {
   if (isDynamicSegment(segment)) return segment;
   if (segment.startsWith("$")) return `.${segment.slice(1).replaceAll("_", "-")}`;

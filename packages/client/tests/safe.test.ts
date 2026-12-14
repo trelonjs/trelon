@@ -1,30 +1,19 @@
-import type { StandardSchemaV1 } from "@standard-schema/spec";
-import { t } from "@taserjs/router";
-import { json, noContent, ok, text } from "@taserjs/router/reply";
-import { blob, buffer, pipe } from "@taserjs/router/stream";
+import { t } from "@trelon/router";
+import { json, noContent, ok, text } from "@trelon/router/reply";
+import { blob, buffer, pipe } from "@trelon/router/stream";
 import { describe, expect, it, vi } from "vitest";
 
 import { createClient } from "../src/index.js";
 import { safe } from "../src/safe.js";
-
-function schema<TInput, TOutput = TInput>(): StandardSchemaV1<TInput, TOutput> {
-  return {
-    "~standard": {
-      version: 1,
-      vendor: "test",
-      validate: () => ({ value: undefined as unknown as TOutput }),
-      types: {
-        input: undefined as unknown as TInput,
-        output: undefined as unknown as TOutput,
-      },
-    },
-  };
-}
+import { mockSchema } from "./helpers.js";
 
 const userRoute = t
   .get("/users/:id")
-  .params(schema<{ id: string }>())
-  .returns({ 200: schema<{ id: string; email: string }>(), 404: schema<{ message: string }>() })
+  .params(mockSchema<{ id: string }>())
+  .returns({
+    200: mockSchema<{ id: string; email: string }>(),
+    404: mockSchema<{ message: string }>(),
+  })
   .handler(async () => json({ id: "u1", email: "a@b.c" }));
 
 const plainRoute = t.get("/plain").handler(async () => json({ ok: true }));
@@ -64,7 +53,7 @@ const jsonResponse = (body: unknown, status = 200) =>
 
 /**
  * Rebuilds a reply helper's response as a plain `Response`, which drops the `_format` expando a
- * helper attaches. Only the `x-taser-format` header survives, so these fixtures exercise the
+ * helper attaches. Only the `x-trelon-format` header survives, so these fixtures exercise the
  * header-based decoding path rather than the in-process expando a real network call never has.
  */
 const overTheWire = (res: Response): Response =>

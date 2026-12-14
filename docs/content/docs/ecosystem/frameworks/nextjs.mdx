@@ -1,48 +1,48 @@
 ---
 title: Next.js App Router
-description: "Mount a file-based Taser.js REST API under /api in Next.js 15+ App Router using @taserjs/plugin/next."
+description: "Mount a file-based Trelon REST API under /api in Next.js 15+ App Router using @trelon/plugin/next."
 icon: Box
 ---
 
-Use **Next.js App Router** for React Server Components and UI while delegating `/api/*` to Taser.js for cascading layout auth, Standard Schema validation, and a typed `@taserjs/client`.
+Use **Next.js App Router** for React Server Components and UI while delegating `/api/*` to Trelon for cascading layout auth, Standard Schema validation, and a typed `@trelon/client`.
 
 ---
 
 ## 1. Scaffold
 
 ```bash
-pnpm create taserjs@latest my-app --framework nextjs -y
+pnpm create trelon@latest my-app --framework nextjs -y
 ```
 
 ---
 
 ## 2. Manual Wiring
 
-1. **Wrap `next.config.ts` with `createTaser()` from `@taserjs/plugin/next`:**
+1. **Wrap `next.config.ts` with `createTrelon()` from `@trelon/plugin/next`:**
 
 ```ts title="next.config.ts"
 import type { NextConfig } from "next";
-import { createTaser } from "@taserjs/plugin/next";
+import { createTrelon } from "@trelon/plugin/next";
 
-const withTaser = createTaser();
+const withTrelon = createTrelon();
 const nextConfig: NextConfig = {};
 
-export default withTaser(nextConfig);
+export default withTrelon(nextConfig);
 ```
 
-2. **Set `basePath("/api")` in `src/server/taser.ts`:**
+2. **Set `basePath("/api")` in `src/server/trelon.ts`:**
 
-```ts title="src/server/taser.ts"
-import { defineTaser } from "@taserjs/router";
+```ts title="src/server/trelon.ts"
+import { defineTrelon } from "@trelon/router";
 import { context } from "./context.js";
 
-export default defineTaser().basePath("/api").context(context);
+export default defineTrelon().basePath("/api").context(context);
 ```
 
 3. **Mount the App Router catch-all at `src/app/api/[[...slug]]/route.ts`:**
 
 ```ts title="src/app/api/[[...slug]]/route.ts"
-import { app } from "@/server/.taserjs/routes.gen";
+import { app } from "@/server/.trelon/routes.gen";
 
 const handler = (req: Request) => app.fetch(req);
 
@@ -59,8 +59,8 @@ export const OPTIONS = handler;
 ## 3. Calling the Typed Client
 
 ```ts title="src/client.ts"
-import { createClient } from "@taserjs/client";
-import type { AppManifest } from "@/server/.taserjs/routes.gen";
+import { createClient } from "@trelon/client";
+import type { AppManifest } from "@/server/.trelon/routes.gen";
 
 export const api = createClient<AppManifest>({ baseUrl: "/api" });
 ```

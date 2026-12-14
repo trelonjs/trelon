@@ -9,7 +9,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 
-import { resolveConfig, resolvePaths } from "@taserjs/cli";
+import { resolveConfig, resolvePaths } from "@trelon/cli";
 import { join } from "pathe";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -18,22 +18,22 @@ import {
   nitroStandaloneAppSource,
   relativeHostImport,
   serveShimSource,
-} from "../src/codegen.js";
+} from "../src/entries.js";
 import { detectHostServer } from "../src/host.js";
-import { detectFullStack, isServerMode, shouldRegenerate, taserPlugin } from "../src/plugin.js";
+import { detectFullStack, isServerMode, shouldRegenerate, trelonPlugin } from "../src/plugin.js";
 
 const ROUTE_SOURCE = (path: string) =>
-  `import { t } from "@taserjs/router";\nexport default t.get("${path}").handler(() => Response.json({ ok: true }));`;
+  `import { t } from "@trelon/router";\nexport default t.get("${path}").handler(() => Response.json({ ok: true }));`;
 
-describe("@taserjs/plugin core", () => {
+describe("@trelon/plugin core", () => {
   let tempDir: string;
   let routesDir: string;
   let outputDir: string;
 
   beforeEach(() => {
-    tempDir = mkdtempSync(join(tmpdir(), "taser-plugin-test-"));
+    tempDir = mkdtempSync(join(tmpdir(), "trelon-plugin-test-"));
     routesDir = join(tempDir, "src", "routes");
-    outputDir = join(tempDir, "src", ".taserjs");
+    outputDir = join(tempDir, "src", ".trelon");
     mkdirSync(routesDir, { recursive: true });
   });
 
@@ -42,7 +42,7 @@ describe("@taserjs/plugin core", () => {
   });
 
   const createPlugin = (options: Record<string, unknown> = {}, framework = "rollup") => {
-    const raw = taserPlugin.raw({ cwd: tempDir, ...options }, { framework } as any);
+    const raw = trelonPlugin.raw({ cwd: tempDir, ...options }, { framework } as any);
     return (Array.isArray(raw) ? raw[0] : raw) as any;
   };
   const buildStart = (plugin: any) => plugin.buildStart.call({});
@@ -52,7 +52,7 @@ describe("@taserjs/plugin core", () => {
 
   it("exposes a factory for every supported bundler", () => {
     for (const bundler of ["vite", "rollup", "webpack", "rspack", "esbuild"] as const) {
-      expect(typeof taserPlugin[bundler]).toBe("function");
+      expect(typeof trelonPlugin[bundler]).toBe("function");
     }
   });
 
@@ -94,13 +94,13 @@ describe("@taserjs/plugin core", () => {
 
     await buildStart(createPlugin());
     expect(readFileSync(shim, "utf-8")).toContain(
-      'import { app as taserApp } from "./routes.gen.js";',
+      'import { app as trelonApp } from "./routes.gen.js";',
     );
 
-    writeFileSync(join(tempDir, "taserjs.config.ts"), "export default { extension: false };");
+    writeFileSync(join(tempDir, "trelon.config.ts"), "export default { extension: false };");
     await buildStart(createPlugin());
     expect(readFileSync(shim, "utf-8")).toContain(
-      'import { app as taserApp } from "./routes.gen";',
+      'import { app as trelonApp } from "./routes.gen";',
     );
   });
 
@@ -113,13 +113,14 @@ describe("@taserjs/plugin core", () => {
   });
 
   describe("server mode", () => {
-    const taserConfig = (server?: boolean) => resolveConfig(server === undefined ? {} : { server });
+    const trelonConfig = (server?: boolean) =>
+      resolveConfig(server === undefined ? {} : { server });
 
     it.each([
-      [{ server: true }, taserConfig(false), true],
-      [{ server: false }, taserConfig(true), false],
-      [{}, taserConfig(false), false],
-      [{}, taserConfig(true), true],
+      [{ server: true }, trelonConfig(false), true],
+      [{ server: false }, trelonConfig(true), false],
+      [{}, trelonConfig(false), false],
+      [{}, trelonConfig(true), true],
     ])("isServerMode precedence: option %j, config %#", (options, config, expected) => {
       expect(
         isServerMode({ options, config, viteConfig: { plugins: [{ name: "nitro:init" }] } }),
@@ -128,7 +129,7 @@ describe("@taserjs/plugin core", () => {
 
     it("falls back to the absence of a full-stack framework", () => {
       const options = {};
-      const config = taserConfig();
+      const config = trelonConfig();
       expect(isServerMode({ options, config })).toBe(true);
       expect(isServerMode({ options, config, viteConfig: { plugins: [] } })).toBe(true);
       expect(
@@ -158,11 +159,11 @@ describe("@taserjs/plugin core", () => {
     it.each([
       ["the server option", { server: false }, undefined, []],
       ["a full-stack framework plugin", {}, undefined, [{ name: "nitro:init" }]],
-      ["taserjs.config", {}, "export default { server: false };", []],
+      ["trelon.config", {}, "export default { server: false };", []],
     ])(
       "emits no shim and no build config when disabled by %s",
       async (_name, options, configSource, plugins) => {
-        if (configSource) writeFileSync(join(tempDir, "taserjs.config.ts"), configSource);
+        if (configSource) writeFileSync(join(tempDir, "trelon.config.ts"), configSource);
         const plugin = createPlugin(options, "vite");
 
         expect(await viteConfig(plugin, { plugins })).toBeUndefined();
@@ -201,8 +202,8 @@ describe("@taserjs/plugin core", () => {
     it.each([
       ["/work/app/src/routes/users.get.ts", true],
       ["/work/app/src/routes/deep/er/$.ts", true],
-      ["/work/app/src/taser.ts", true],
-      ["/work/app/src/.taserjs/routes.gen.ts", false],
+      ["/work/app/src/trelon.ts", true],
+      ["/work/app/src/.trelon/routes.gen.ts", false],
       ["/work/app/src/db.ts", false],
       ["/work/app/src/routes-other/x.ts", false],
     ])("%s -> %s", (file, expected) => {
@@ -216,7 +217,7 @@ describe("@taserjs/plugin core", () => {
         shouldRegenerate("C:\\Users\\alice\\project\\src\\routes\\users\\$id.get.ts", windowsPaths),
       ).toBe(true);
       expect(
-        shouldRegenerate("C:\\Users\\alice\\project\\src\\.taserjs\\routes.gen.ts", windowsPaths),
+        shouldRegenerate("C:\\Users\\alice\\project\\src\\.trelon\\routes.gen.ts", windowsPaths),
       ).toBe(false);
       expect(
         shouldRegenerate("D:\\Users\\alice\\project\\src\\routes\\users.get.ts", windowsPaths),
@@ -280,8 +281,8 @@ describe("@taserjs/plugin core", () => {
     it("serve shim without a host just serves the app", () => {
       const code = serveShimSource(manifest);
 
-      expect(code).toContain('import { FastResponse, serve } from "@taserjs/runtime/serve";');
-      expect(code).toContain("serve(taserApp);");
+      expect(code).toContain('import { FastResponse, serve } from "@trelon/router/server/serve";');
+      expect(code).toContain("serve(trelonApp);");
       expect(code).not.toContain("mount");
     });
 
@@ -293,9 +294,9 @@ describe("@taserjs/plugin core", () => {
       );
       const code = serveShimSource(manifest, host);
 
-      expect(code).toContain('import { mountNodeHost } from "@taserjs/runtime/serve/node";');
+      expect(code).toContain('import { mountNodeHost } from "@trelon/router/server/serve/node";');
       expect(code).toContain('import hostEntry from "../server.node.js";');
-      expect(code).toContain("mountNodeHost(taserApp, hostEntry);");
+      expect(code).toContain("mountNodeHost(trelonApp, hostEntry);");
     });
 
     it("serve shim mounts a fetch host without importing node-only code", () => {
@@ -306,7 +307,7 @@ describe("@taserjs/plugin core", () => {
       );
       const code = serveShimSource(manifest, host);
 
-      expect(code).toContain("mountFetchHost(taserApp, hostEntry);");
+      expect(code).toContain("mountFetchHost(trelonApp, hostEntry);");
       expect(code).not.toContain("serve/node");
     });
 
@@ -314,14 +315,14 @@ describe("@taserjs/plugin core", () => {
       ["standalone app", nitroStandaloneAppSource],
       ["handler", nitroHandlerSource],
     ])("nitro %s normalizes Windows-style paths and mounts the host", (_name, render) => {
-      const code = render("C:\\Users\\alice\\project\\src\\.taserjs\\routes.gen.ts", {
+      const code = render("C:\\Users\\alice\\project\\src\\.trelon\\routes.gen.ts", {
         type: "fetch",
         specifier: "C:\\Users\\alice\\project\\src\\server.ts",
       });
 
-      expect(code).toContain('from "C:/Users/alice/project/src/.taserjs/routes.gen.ts"');
+      expect(code).toContain('from "C:/Users/alice/project/src/.trelon/routes.gen.ts"');
       expect(code).toContain('import hostEntry from "C:/Users/alice/project/src/server.ts";');
-      expect(code).toContain("mountFetchHost(taserApp, hostEntry);");
+      expect(code).toContain("mountFetchHost(trelonApp, hostEntry);");
       expect(code).not.toContain("\\");
     });
   });

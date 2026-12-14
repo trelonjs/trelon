@@ -7,7 +7,7 @@ const { data, loading, error, refetch } = useApi(() => api.$get());
 </script>
 
 <template>
-  <h1>Vue Router + Taser.js</h1>
+  <h1>Vue Router + Trelon</h1>
   <p v-if="loading">Loading...</p>
   <p v-else-if="error">Request failed</p>
   <p v-else-if="data">{{ data.message }}</p>

@@ -4,22 +4,21 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "clean": "rimraf dist .taserjs",
-    "pretypecheck": "taser generate",
+    "clean": "rimraf dist .trelon",
+    "pretypecheck": "trelon generate",
     "dev": "vite",
     "build": "vite build",
     "start": "bun dist/serve.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@taserjs/client": "workspace:*",
-    "@taserjs/router": "workspace:*",
-    "@taserjs/runtime": "workspace:*",
+    "@trelon/client": "workspace:*",
+    "@trelon/router": "workspace:*",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@taserjs/cli": "workspace:*",
-    "@taserjs/plugin": "workspace:*",
+    "@trelon/cli": "workspace:*",
+    "@trelon/plugin": "workspace:*",
     "@types/bun": "^1.4.5",
     "rimraf": "^6.1.4",
     "typescript": "~6.0.3",

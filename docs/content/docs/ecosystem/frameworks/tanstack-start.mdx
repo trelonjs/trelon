@@ -1,49 +1,49 @@
 ---
 title: TanStack Start
-description: "Mount a file-based Taser.js REST API under /api in TanStack Start, with typed client calls in loaders and TanStack Query."
+description: "Mount a file-based Trelon REST API under /api in TanStack Start, with typed client calls in loaders and TanStack Query."
 icon: Layers
 ---
 
-Pair **TanStack Start** (SSR + `createServerFn` RPC) with a dedicated **Taser.js** REST API under `/api` when you want clean HTTP endpoints, cascading auth layouts, and a typed client for external consumers or mobile apps.
+Pair **TanStack Start** (SSR + `createServerFn` RPC) with a dedicated **Trelon** REST API under `/api` when you want clean HTTP endpoints, cascading auth layouts, and a typed client for external consumers or mobile apps.
 
 ---
 
 ## 1. Scaffold
 
 ```bash
-pnpm create taserjs@latest my-app --framework tanstack-start -y
+pnpm create trelon@latest my-app --framework tanstack-start -y
 ```
 
 ---
 
 ## 2. Manual Wiring
 
-1. **Add `taser()` to `vite.config.ts`** alongside `tanstackStart()`:
+1. **Add `trelon()` to `vite.config.ts`** alongside `tanstackStart()`:
 
 ```ts title="vite.config.ts"
 import { defineConfig } from "vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
-import { taser } from "@taserjs/plugin/vite";
+import { trelon } from "@trelon/plugin/vite";
 
 export default defineConfig({
-  plugins: [taser(), tanstackStart()],
+  plugins: [trelon(), tanstackStart()],
 });
 ```
 
-2. **Set `basePath("/api")` in `src/server/taser.ts`:**
+2. **Set `basePath("/api")` in `src/server/trelon.ts`:**
 
-```ts title="src/server/taser.ts"
-import { defineTaser } from "@taserjs/router";
+```ts title="src/server/trelon.ts"
+import { defineTrelon } from "@trelon/router";
 import { context } from "./context.js";
 
-export default defineTaser().basePath("/api").context(context);
+export default defineTrelon().basePath("/api").context(context);
 ```
 
 3. **Mount the catch-all route in `src/routes/api/$.tsx`:**
 
 ```tsx title="src/routes/api/$.tsx"
 import { createFileRoute } from "@tanstack/react-router";
-import { app } from "../../server/.taserjs/routes.gen.js";
+import { app } from "../../server/.trelon/routes.gen.js";
 
 export const Route = createFileRoute("/api/$")({
   server: {
@@ -58,11 +58,11 @@ export const Route = createFileRoute("/api/$")({
 
 ## 3. Calling the Typed Client
 
-Create `src/api.ts` using `AppManifest` from `src/server/.taserjs/routes.gen.ts`:
+Create `src/api.ts` using `AppManifest` from `src/server/.trelon/routes.gen.ts`:
 
 ```ts title="src/api.ts"
-import { createClient } from "@taserjs/client";
-import type { AppManifest } from "./server/.taserjs/routes.gen.js";
+import { createClient } from "@trelon/client";
+import type { AppManifest } from "./server/.trelon/routes.gen.js";
 
 export const api = createClient<AppManifest>({ baseUrl: "/api" });
 ```

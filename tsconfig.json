@@ -2,13 +2,12 @@
   "extends": "./tsconfig.base.json",
   "files": [],
   "references": [
-    { "path": "./packages/runtime" },
     { "path": "./packages/router" },
     { "path": "./packages/cli" },
     { "path": "./packages/plugin" },
     { "path": "./packages/utils" },
     { "path": "./packages/client" },
     { "path": "./packages/tanstack-query" },
-    { "path": "./packages/create-taserjs" }
+    { "path": "./packages/create-trelon" }
   ]
 }

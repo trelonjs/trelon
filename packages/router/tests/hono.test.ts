@@ -4,9 +4,9 @@ import { cors } from "hono/cors";
 import { describe, it, expect } from "vitest";
 
 import { t } from "../src/index.js";
-import type { TaserRequest } from "../src/index.js";
+import type { TrelonRequest } from "../src/index.js";
 
-function createDummyRequest(url = "http://localhost/test", method = "GET"): TaserRequest {
+function createDummyRequest(url = "http://localhost/test", method = "GET"): TrelonRequest {
   const raw = new Request(url, { method });
   return {
     params: {},

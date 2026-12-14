@@ -1,4 +1,4 @@
-import { t } from "@taserjs/router";
+import { t } from "@trelon/router";
 import z from "zod";
 
 export default t

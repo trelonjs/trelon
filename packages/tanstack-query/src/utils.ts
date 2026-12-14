@@ -1,4 +1,4 @@
-import { createClient } from "@taserjs/client";
+import { createClient } from "@trelon/client";
 import type {
   Client,
   ClientRequestOptions,
@@ -7,8 +7,8 @@ import type {
   CreateClientOptions,
   InferRequestType,
   SafeData,
-} from "@taserjs/client";
-import { isClientMethod } from "@taserjs/client/internal";
+} from "@trelon/client";
+import { isClientMethod } from "@trelon/client/internal";
 
 import {
   buildBranchKey,
@@ -17,8 +17,8 @@ import {
   createQueryFn,
   type ClientInput,
   type QueryValue,
-  type TaserMutationOptions,
-  type TaserQueryOptions,
+  type TrelonMutationOptions,
+  type TrelonQueryOptions,
 } from "./runtime.js";
 
 const QUERY_VERBS = ["$get", "$query"] as const;
@@ -64,13 +64,13 @@ export type MutationCallOptions<TVariables = ClientInput> = {
 
 export type QueryLeaf<F> = {
   queryKey: (...args: QueryArgs<F>) => readonly unknown[];
-  queryOptions: (...args: QueryArgs<F>) => TaserQueryOptions<AdapterQueryOutput<F>>;
+  queryOptions: (...args: QueryArgs<F>) => TrelonQueryOptions<AdapterQueryOutput<F>>;
 };
 
 export type MutationLeaf<F> = {
   mutationOptions: <TVariables = AdapterInput<F>>(
     ...args: MutationArgs<TVariables>
-  ) => TaserMutationOptions<AdapterOutput<F>, TVariables>;
+  ) => TrelonMutationOptions<AdapterOutput<F>, TVariables>;
   mutationKey: (options?: Pick<MutationCallOptions, "mutationKey">) => readonly unknown[];
 };
 

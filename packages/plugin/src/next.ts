@@ -3,13 +3,13 @@ import {
   loadConfig,
   watchRoutes,
   type ManifestRunner,
-  type ResolvedTaserConfig,
-} from "@taserjs/cli";
+  type ResolvedTrelonConfig,
+} from "@trelon/cli";
 import { resolve } from "pathe";
 
-import { taserPlugin } from "./plugin.js";
+import { trelonPlugin } from "./plugin.js";
 
-export interface NextTaserOptions {
+export interface NextTrelonOptions {
   cwd?: string | undefined;
   config?: string | undefined;
 }
@@ -20,12 +20,12 @@ let manifestRunner: ManifestRunner | undefined;
 
 async function generateLoggingErrors(
   runner: ManifestRunner,
-  options: { cwd: string; config: ResolvedTaserConfig; scaffold?: boolean; watch?: boolean },
+  options: { cwd: string; config: ResolvedTrelonConfig; scaffold?: boolean; watch?: boolean },
 ): Promise<void> {
   try {
     await runner.run(options);
   } catch (error) {
-    console.error(`[taserjs/next] Route generation error: ${(error as Error).message}`);
+    console.error(`[trelon/next] Route generation error: ${(error as Error).message}`);
   }
 }
 
@@ -51,7 +51,7 @@ async function generateAndWatch(cwd: string, configFile: string | undefined): Pr
   );
 }
 
-export async function closeTaserWatcher(): Promise<void> {
+export async function closeTrelonWatcher(): Promise<void> {
   const watcher = routesWatcher;
   routesWatcher = undefined;
   manifestRunner?.dispose();
@@ -66,7 +66,7 @@ export async function closeTaserWatcher(): Promise<void> {
  * The webpack plugin additionally guarantees the manifest exists before webpack compiles,
  * which the asynchronous generation at config load cannot promise.
  */
-export function createTaser(options: NextTaserOptions = {}) {
+export function createTrelon(options: NextTrelonOptions = {}) {
   /** Next also accepts `(phase, { defaultConfig }) => config`, sync or async. */
   type NextConfigFunction<TNextConfig> = (
     phase: string,
@@ -74,27 +74,27 @@ export function createTaser(options: NextTaserOptions = {}) {
   ) => TNextConfig | Promise<TNextConfig>;
 
   // The function overload comes first: a function is also assignable to `Record<string, any>`.
-  function withTaser<TNextConfig extends Record<string, any>>(
+  function withTrelon<TNextConfig extends Record<string, any>>(
     nextConfig: NextConfigFunction<TNextConfig>,
   ): NextConfigFunction<TNextConfig>;
-  function withTaser<TNextConfig extends Record<string, any>>(
+  function withTrelon<TNextConfig extends Record<string, any>>(
     nextConfig?: TNextConfig,
   ): TNextConfig;
-  function withTaser<TNextConfig extends Record<string, any>>(
+  function withTrelon<TNextConfig extends Record<string, any>>(
     nextConfig: TNextConfig | NextConfigFunction<TNextConfig> = {} as TNextConfig,
   ): TNextConfig | NextConfigFunction<TNextConfig> {
     const cwd = options.cwd ? resolve(options.cwd) : process.cwd();
     const pluginOptions = { cwd, ...(options.config ? { config: options.config } : {}) };
 
     generateAndWatch(cwd, options.config).catch((error: Error) => {
-      console.error(`[taserjs/next] Route generation error: ${error.message}`);
+      console.error(`[trelon/next] Route generation error: ${error.message}`);
     });
 
     const enhance = (userConfig: TNextConfig): TNextConfig => ({
       ...userConfig,
       turbopack: userConfig.turbopack ?? {},
       webpack(config: any, webpackOptions: any) {
-        config.plugins = [...(config.plugins ?? []), taserPlugin.webpack(pluginOptions)];
+        config.plugins = [...(config.plugins ?? []), trelonPlugin.webpack(pluginOptions)];
         return userConfig.webpack?.(config, webpackOptions) ?? config;
       },
     });
@@ -104,7 +104,7 @@ export function createTaser(options: NextTaserOptions = {}) {
       : enhance(nextConfig);
   }
 
-  return withTaser;
+  return withTrelon;
 }
 
-export default createTaser;
+export default createTrelon;

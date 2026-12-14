@@ -1,19 +1,19 @@
-# @taserjs/utils
+# @trelon/utils
 
-Shared primitives and Standard Schema validators for Taser.js.
+Shared route-path and response-format primitives for Trelon.
 
 ## Installation
 
 ```bash
-npm install @taserjs/utils
+npm install @trelon/utils
 # or
-pnpm add @taserjs/utils
+pnpm add @trelon/utils
 ```
 
 ## Documentation
 
-Guides and API reference: [taserjs.dev](https://taserjs.dev)
+Guides and API reference: [trelon.dev](https://trelon.dev)
 
 ## License
 
-[ISC](https://github.com/taserjs/taserjs/blob/main/LICENSE)
+[ISC](https://github.com/trelonjs/trelon/blob/main/LICENSE)

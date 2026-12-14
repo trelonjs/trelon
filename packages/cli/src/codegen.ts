@@ -4,10 +4,10 @@ export {
   defineConfig,
   resolveConfig,
   resolvePaths,
-  type ResolvedTaserConfig,
-  type TaserConfig,
-  type TaserConfigExport,
-  type TaserPaths,
+  type ResolvedTrelonConfig,
+  type TrelonConfig,
+  type TrelonConfigExport,
+  type TrelonPaths,
 } from "./config-shared.js";
 export { renderManifest } from "./render.js";
 export type {

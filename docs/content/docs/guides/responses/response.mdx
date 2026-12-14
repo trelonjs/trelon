@@ -6,19 +6,19 @@ icon: Send
 
 import { Callout } from "fumadocs-ui/components/callout";
 
-Every Taser.js handler returns a standard Web `Response`. Tree-shakeable helpers under `@taserjs/router/reply` and `@taserjs/router/stream` make that concise while preserving exact status literals — which is what lets `.returns()` and `@taserjs/client` infer precise payloads.
+Every Trelon handler returns a standard Web `Response`. Tree-shakeable helpers under `@trelon/router/reply` and `@trelon/router/stream` make that concise while preserving exact status literals — which is what lets `.returns()` and `@trelon/client` infer precise payloads.
 
 This page covers what a handler sends back. Transforming a response _after_ it leaves a handler is covered in [Onion Transforms](/docs/guides/responses/onion-transforms).
 
 ---
 
-## 1. Reply Helpers (`@taserjs/router/reply`)
+## 1. Reply Helpers (`@trelon/router/reply`)
 
 Import only the helpers you need:
 
 ```ts title="src/routes/items/$id.get.ts"
-import { t } from "@taserjs/router";
-import { json, ok, created, noContent, notFound, redirect } from "@taserjs/router/reply";
+import { t } from "@trelon/router";
+import { json, ok, created, noContent, notFound, redirect } from "@trelon/router/reply";
 
 export default t.get("/items/:id").handler(async ({ ctx, req }) => {
   const item = await ctx.db.findItem(req.params.id);
@@ -32,17 +32,17 @@ Common helpers include:
 - **Content:** `json(data, init?)`, `text(str, init?)`, `html(str, init?)`, `noContent(init?)` (204), `redirect(url, status?)`
 - **Status JSON shortcuts:** `ok` (200), `created` (201), `accepted` (202), `badRequest` (400), `unauthorized` (401), `forbidden` (403), `notFound` (404), `methodNotAllowed` (405), `conflict` (409), `payloadTooLarge` (413), `unsupportedMediaType` (415), `unprocessable` (422), `tooManyRequests` (429), `internalServerError` (500)
 
-The 422 helper is named `unprocessable` — there is no `unprocessableEntity` export. See the [router reference](/docs/reference/router-api#tree-shakeable-reply-helpers-taserjsrouterreply) for full signatures.
+The 422 helper is named `unprocessable` — there is no `unprocessableEntity` export. See the [router reference](/docs/reference/router-api#tree-shakeable-reply-helpers-trelonrouterreply) for full signatures.
 
 ---
 
-## 2. Streaming, Binary & SSE (`@taserjs/router/stream`)
+## 2. Streaming, Binary & SSE (`@trelon/router/stream`)
 
 Use edge-compatible stream helpers for non-JSON payloads:
 
 ```ts title="src/routes/events.get.ts"
-import { t } from "@taserjs/router";
-import { sse } from "@taserjs/router/stream";
+import { t } from "@trelon/router";
+import { sse } from "@trelon/router/stream";
 
 export default t.get("/events").handler(() => {
   return sse(async (stream) => {
@@ -51,17 +51,17 @@ export default t.get("/events").handler(() => {
 });
 ```
 
-Other helpers in `@taserjs/router/stream`: `pipe(readableStream, init?)`, `buffer(uint8Array, init?)`, and `blob(blob, init?)`.
+Other helpers in `@trelon/router/stream`: `pipe(readableStream, init?)`, `buffer(uint8Array, init?)`, and `blob(blob, init?)`.
 
 ---
 
-## 3. Cookie Jar (`@taserjs/router/middleware/cookie`)
+## 3. Cookie Jar (`@trelon/router/middleware/cookie`)
 
-Cookies are opt-in via the `cookie()` middleware, which uses `next.provide({ cookies })` to inject a `TaserCookieJar` and flush `Set-Cookie` headers onto the outgoing `Response`:
+Cookies are opt-in via the `cookie()` middleware, which uses `next.provide({ cookies })` to inject a `TrelonCookieJar` and flush `Set-Cookie` headers onto the outgoing `Response`:
 
 ```ts title="src/routes/$.ts"
-import { t } from "@taserjs/router";
-import { cookie } from "@taserjs/router/middleware/cookie";
+import { t } from "@trelon/router";
+import { cookie } from "@trelon/router/middleware/cookie";
 
 export default t.layout("/*").use(
   cookie({
@@ -71,8 +71,8 @@ export default t.layout("/*").use(
 ```
 
 ```ts title="src/routes/theme.post.ts"
-import { t } from "@taserjs/router";
-import { ok } from "@taserjs/router/reply";
+import { t } from "@trelon/router";
+import { ok } from "@trelon/router/reply";
 import { z } from "zod";
 
 export default t
@@ -96,8 +96,8 @@ export default t
 Chain `.returns({ [status]: Schema })` to make TypeScript check exactly what each status code returns:
 
 ```ts title="src/routes/profile.get.ts"
-import { t } from "@taserjs/router";
-import { json, notFound } from "@taserjs/router/reply";
+import { t } from "@trelon/router";
+import { json, notFound } from "@trelon/router/reply";
 import { z } from "zod";
 
 const ProfileSchema = z.object({
@@ -135,11 +135,11 @@ for routes that opted into `.returns()`. Production is a hard gate in the runtim
 
 To silence it in development or staging, turn it off explicitly:
 
-```ts title="src/taser.ts"
-import { defineTaser } from "@taserjs/router";
+```ts title="src/trelon.ts"
+import { defineTrelon } from "@trelon/router";
 import { context } from "./context.js";
 
-export default defineTaser({
+export default defineTrelon({
   response: { validate: false },
 }).context(context);
 ```
@@ -148,7 +148,7 @@ A failed check raises `ResponseValidationError`, answered with a built-in **500*
 bypasses `.onError()` — see [Error Handling](/docs/guides/responses/error-handling).
 
 <Callout type="info" title="How this reaches the client">
-  When `.returns()` is present, `@taserjs/client` uses those schemas as the authoritative response
+  When `.returns()` is present, `@trelon/client` uses those schemas as the authoritative response
   types for `res.json()`. Without it, the client infers types from the handler's return values.
 </Callout>
 

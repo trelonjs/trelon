@@ -2,8 +2,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { t } from "@taserjs/router";
-import { createTaserApp } from "@taserjs/runtime";
+import { t } from "@trelon/router";
+import { createTrelonApp } from "@trelon/router/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { resolveConfig } from "../src/config.js";
@@ -14,7 +14,7 @@ describe("E2E CLI scanner and runtime dispatch", () => {
   let tempDir: string;
 
   beforeEach(() => {
-    tempDir = mkdtempSync(join(tmpdir(), "taser-e2e-test-"));
+    tempDir = mkdtempSync(join(tmpdir(), "trelon-e2e-test-"));
   });
 
   afterEach(() => {
@@ -32,67 +32,67 @@ describe("E2E CLI scanner and runtime dispatch", () => {
     // Root layout
     writeFileSync(
       join(routesDir, "$.tsx"),
-      'import { t } from "@taserjs/router";\nexport default t.layout("/*").use(async (_args, next) => next({ root: true }));',
+      'import { t } from "@trelon/router";\nexport default t.layout("/*").use(async (_cx, next) => next({ root: true }));',
     );
 
     // Admin layout (sibling)
     writeFileSync(
       join(routesDir, "admin.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.layout("/admin/*").use(async (_args, next) => next({ admin: true }));',
+      'import { t } from "@trelon/router";\nexport default t.layout("/admin/*").use(async (_cx, next) => next({ admin: true }));',
     );
 
     // Root route
     writeFileSync(
       join(routesDir, "index.get.tsx"),
-      'import { t } from "@taserjs/router";\nexport default t.get("/").handler(({ state }) => Response.json({ ok: true, state }));',
+      'import { t } from "@trelon/router";\nexport default t.get("/").handler(({ state }) => Response.json({ ok: true, state }));',
     );
 
     // Escaped sitemap[.]xml
     writeFileSync(
       join(routesDir, "sitemap[.]xml.get.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.get("/sitemap.xml").handler(() => new Response("<xml />", { headers: { "content-type": "application/xml" } }));',
+      'import { t } from "@trelon/router";\nexport default t.get("/sitemap.xml").handler(() => new Response("<xml />", { headers: { "content-type": "application/xml" } }));',
     );
 
     // Escaped [_]private
     writeFileSync(
       join(routesDir, "[_]private.get.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.get("/_private").handler(() => Response.json({ private: true }));',
+      'import { t } from "@trelon/router";\nexport default t.get("/_private").handler(() => Response.json({ private: true }));',
     );
 
     // Pathless layout: _auth.ts -> /_auth/*
     writeFileSync(
       join(routesDir, "_auth.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.layout("/_auth/*").use(async (_args, next) => next());',
+      'import { t } from "@trelon/router";\nexport default t.layout("/_auth/*").use(async (_cx, next) => next());',
     );
 
     // Pathless group route: _auth/profile.get.ts -> /profile
     writeFileSync(
       join(routesDir, "_auth", "profile.get.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.get("/profile").handler(() => Response.json({ user: "alice" }));',
+      'import { t } from "@trelon/router";\nexport default t.get("/profile").handler(() => Response.json({ user: "alice" }));',
     );
 
     // Wildcard splat: assets.$.get.ts -> /assets/*
     writeFileSync(
       join(routesDir, "assets.$.get.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.get("/assets/*").handler(({ req }) => Response.json({ file: req.params._splat }));',
+      'import { t } from "@trelon/router";\nexport default t.get("/assets/*").handler(({ req }) => Response.json({ file: req.params._splat }));',
     );
 
     // Dynamic param: users.$id.get.ts -> /users/:id
     writeFileSync(
       join(routesDir, "users.$id.get.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.get("/users/:id").handler(({ req }) => Response.json({ id: req.params.id }));',
+      'import { t } from "@trelon/router";\nexport default t.get("/users/:id").handler(({ req }) => Response.json({ id: req.params.id }));',
     );
 
     // Admin segment root: admin.get.ts -> /admin
     writeFileSync(
       join(routesDir, "admin.get.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.get("/admin").handler(({ state }) => Response.json({ adminArea: true, state }));',
+      'import { t } from "@trelon/router";\nexport default t.get("/admin").handler(({ state }) => Response.json({ adminArea: true, state }));',
     );
 
     // Admin descendant: admin/settings.get.ts -> /admin/settings
     writeFileSync(
       join(routesDir, "admin", "settings.get.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.get("/admin/settings").handler(({ state }) => Response.json({ settings: true, state }));',
+      'import { t } from "@trelon/router";\nexport default t.get("/admin/settings").handler(({ state }) => Response.json({ settings: true, state }));',
     );
 
     // Ignored files
@@ -116,14 +116,14 @@ describe("E2E CLI scanner and runtime dispatch", () => {
     expect(genResult.content).toContain('"/admin":');
     expect(genResult.content).toContain('"/admin/settings":');
 
-    // Build routes manifest dynamically to test execution in createTaserApp
-    const rootLayout = t.layout("/*").use(async (_args: any, next: any) => next({ root: true }));
+    // Build routes manifest dynamically to test execution in createTrelonApp
+    const rootLayout = t.layout("/*").use(async (_cx: any, next: any) => next({ root: true }));
     const authLayout = t
       .layout("/_auth/*")
-      .use(async (_args: any, next: any) => next({ auth: true }));
+      .use(async (_cx: any, next: any) => next({ auth: true }));
     const adminLayout = t
       .layout("/admin/*")
-      .use(async (_args: any, next: any) => next({ admin: true }));
+      .use(async (_cx: any, next: any) => next({ admin: true }));
 
     const mockManifest = {
       layouts: {
@@ -197,7 +197,7 @@ describe("E2E CLI scanner and runtime dispatch", () => {
       },
     };
 
-    const app = createTaserApp(mockManifest);
+    const app = createTrelonApp(mockManifest);
 
     // 1. GET /
     const homeRes = await app.request("/");
@@ -255,73 +255,73 @@ describe("E2E CLI scanner and runtime dispatch", () => {
     // 1. Root layout (/*): appends "root" to trail
     writeFileSync(
       join(routesDir, "$.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.layout("/*").use(async ({ state }: any, next: any) => next({ trail: [...(state?.trail ?? []), "root"] }));',
+      'import { t } from "@trelon/router";\nexport default t.layout("/*").use(async ({ state }: any, next: any) => next({ trail: [...(state?.trail ?? []), "root"] }));',
     );
 
     // 2. Posts layout (/posts/*): appends "posts" to trail
     writeFileSync(
       join(routesDir, "posts.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.layout("/posts/*").use(async ({ state }: any, next: any) => next({ trail: [...(state?.trail ?? []), "posts"] }));',
+      'import { t } from "@trelon/router";\nexport default t.layout("/posts/*").use(async ({ state }: any, next: any) => next({ trail: [...(state?.trail ?? []), "posts"] }));',
     );
 
     // 3. Tasks layout (/tasks/*): appends "tasks" to trail
     writeFileSync(
       join(routesDir, "tasks", "$.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.layout("/tasks/*").use(async ({ state }: any, next: any) => next({ trail: [...(state?.trail ?? []), "tasks"] }));',
+      'import { t } from "@trelon/router";\nexport default t.layout("/tasks/*").use(async ({ state }: any, next: any) => next({ trail: [...(state?.trail ?? []), "tasks"] }));',
     );
 
     // 4. Tasks child layout (/tasks/:id/*): appends "tasks:id" to trail
     writeFileSync(
       join(routesDir, "tasks", "$id.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.layout("/tasks/:id/*").use(async ({ state }: any, next: any) => next({ trail: [...(state?.trail ?? []), "tasks:id"] }));',
+      'import { t } from "@trelon/router";\nexport default t.layout("/tasks/:id/*").use(async ({ state }: any, next: any) => next({ trail: [...(state?.trail ?? []), "tasks:id"] }));',
     );
 
     // 5. Auth pathless layout (/_auth/*): appends "auth" to trail
     writeFileSync(
       join(routesDir, "_auth.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.layout("/_auth/*").use(async ({ state }: any, next: any) => next({ trail: [...(state?.trail ?? []), "auth"] }));',
+      'import { t } from "@trelon/router";\nexport default t.layout("/_auth/*").use(async ({ state }: any, next: any) => next({ trail: [...(state?.trail ?? []), "auth"] }));',
     );
 
     // 6. Base route: posts/$id.get.ts -> /posts/:id (inherits /* and /posts/*)
     writeFileSync(
       join(routesDir, "posts", "$id.get.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.get("/posts/:id").handler(({ req, state }: any) => Response.json({ id: req.params.id, trail: [...(state?.trail ?? []), "posts:id"] }));',
+      'import { t } from "@trelon/router";\nexport default t.get("/posts/:id").handler(({ req, state }: any) => Response.json({ id: req.params.id, trail: [...(state?.trail ?? []), "posts:id"] }));',
     );
 
     // 7. Flat breakout route: posts_.$id.preview.get.ts -> /posts/:id/preview (bypasses posts.ts, inherits /*)
     writeFileSync(
       join(routesDir, "posts_.$id.preview.get.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.get("/posts/:id/preview").handler(({ req, state }: any) => Response.json({ id: req.params.id, trail: [...(state?.trail ?? []), "posts:id:preview"] }));',
+      'import { t } from "@trelon/router";\nexport default t.get("/posts/:id/preview").handler(({ req, state }: any) => Response.json({ id: req.params.id, trail: [...(state?.trail ?? []), "posts:id:preview"] }));',
     );
 
     // 8. Resource root index breakout: posts/index_.get.ts -> /posts (bypasses posts.ts, inherits /*)
     writeFileSync(
       join(routesDir, "posts", "index_.get.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.get("/posts").handler(({ state }: any) => Response.json({ trail: [...(state?.trail ?? []), "posts:index"] }));',
+      'import { t } from "@trelon/router";\nexport default t.get("/posts").handler(({ state }: any) => Response.json({ trail: [...(state?.trail ?? []), "posts:index"] }));',
     );
 
     // 9. Nested directory breakout: tasks/$id_.complete.patch.ts -> /tasks/:id/complete (bypasses tasks/$id.ts, inherits /* and /tasks/*)
     writeFileSync(
       join(routesDir, "tasks", "$id_.complete.patch.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.patch("/tasks/:id/complete").handler(({ req, state }: any) => Response.json({ id: req.params.id, trail: [...(state?.trail ?? []), "tasks:id:complete"] }));',
+      'import { t } from "@trelon/router";\nexport default t.patch("/tasks/:id/complete").handler(({ req, state }: any) => Response.json({ id: req.params.id, trail: [...(state?.trail ?? []), "tasks:id:complete"] }));',
     );
 
     // 10. Pathless group breakout: _auth/posts_.$id.details.get.ts -> /posts/:id/details (bypasses posts.ts, inherits /* and /_auth/*)
     writeFileSync(
       join(routesDir, "_auth", "posts_.$id.details.get.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.get("/posts/:id/details").handler(({ req, state }: any) => Response.json({ id: req.params.id, trail: [...(state?.trail ?? []), "auth:posts:details"] }));',
+      'import { t } from "@trelon/router";\nexport default t.get("/posts/:id/details").handler(({ req, state }: any) => Response.json({ id: req.params.id, trail: [...(state?.trail ?? []), "auth:posts:details"] }));',
     );
 
     // 11. Root breakout route: health_.get.ts -> /health (bypasses /* root layout completely)
     writeFileSync(
       join(routesDir, "health_.get.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.get("/health").handler(({ state }: any) => Response.json({ trail: [...(state?.trail ?? []), "health"] }));',
+      'import { t } from "@trelon/router";\nexport default t.get("/health").handler(({ state }: any) => Response.json({ trail: [...(state?.trail ?? []), "health"] }));',
     );
 
     // 12. Root index breakout route: index_.get.ts -> / (bypasses /* root layout completely)
     writeFileSync(
       join(routesDir, "index_.get.ts"),
-      'import { t } from "@taserjs/router";\nexport default t.get("/").handler(({ state }: any) => Response.json({ trail: [...(state?.trail ?? []), "root-index"] }));',
+      'import { t } from "@trelon/router";\nexport default t.get("/").handler(({ state }: any) => Response.json({ trail: [...(state?.trail ?? []), "root-index"] }));',
     );
 
     const config = resolveConfig();
@@ -457,7 +457,7 @@ describe("E2E CLI scanner and runtime dispatch", () => {
       },
     };
 
-    const app = createTaserApp(mockManifest);
+    const app = createTrelonApp(mockManifest);
 
     // 1. Root breakout route: GET /health (bypasses root /* completely)
     const healthRes = await app.request("/health");

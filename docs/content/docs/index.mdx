@@ -8,9 +8,9 @@ import { Card, Cards } from "fumadocs-ui/components/card";
 import { Callout } from "fumadocs-ui/components/callout";
 import { Tab, Tabs } from "fumadocs-ui/components/tabs";
 
-**Taser.js** brings TanStack Router's filesystem mental model to your TypeScript backend, compiling directly to a standard **Hono / Web Fetch** app.
+**Trelon** brings TanStack Router's filesystem mental model to your TypeScript backend, compiling directly to a standard **Hono / Web Fetch** app.
 
-Most TypeScript backends drift over time: `Variables` generics get duplicated, `req.user as User` casts creep in, and auth middleware ends up mounted on the wrong URL branch. Taser.js makes your **filesystem** the single source of truth via a generated manifest (`src/.taserjs/routes.gen.ts`).
+Most TypeScript backends drift over time: `Variables` generics get duplicated, `req.user as User` casts creep in, and auth middleware ends up mounted on the wrong URL branch. Trelon makes your **filesystem** the single source of truth via a generated manifest (`src/.trelon/routes.gen.ts`).
 
 ---
 
@@ -26,8 +26,8 @@ src/routes/
 1. **Parent layouts cascade typed `state`** down the directory tree:
 
 ```ts title="src/routes/admin.ts"
-import { t } from "@taserjs/router";
-import { unauthorized } from "@taserjs/router/reply";
+import { t } from "@trelon/router";
+import { unauthorized } from "@trelon/router/reply";
 
 export default t.layout("/admin/*").use(async ({ ctx, req }, next) => {
   const user = await ctx.db.verifyUser(req.headers.get("authorization"));
@@ -40,8 +40,8 @@ export default t.layout("/admin/*").use(async ({ ctx, req }, next) => {
 2. **Handlers get cascaded `state` and validated inputs** with compile-time branch protection:
 
 ```ts title="src/routes/admin/reports.post.ts"
-import { t } from "@taserjs/router";
-import { created } from "@taserjs/router/reply";
+import { t } from "@trelon/router";
+import { created } from "@trelon/router/reply";
 import { z } from "zod";
 
 export default t
@@ -56,8 +56,8 @@ export default t
 3. **End-to-end typed client** infers paths, inputs, and return shapes straight from `AppManifest`:
 
 ```ts title="src/client.ts"
-import { createClient } from "@taserjs/client";
-import type { AppManifest } from "./.taserjs/routes.gen.js";
+import { createClient } from "@trelon/client";
+import type { AppManifest } from "./.trelon/routes.gen.js";
 
 const api = createClient<AppManifest>({ baseUrl: "http://localhost:3000" });
 const res = await api.admin.reports.$post({ body: { title: "Q4 Metrics" } });
@@ -66,8 +66,8 @@ const data = await res.json();
 ```
 
 <Callout type="info" title="Path Strings Are Auto-Scaffolded">
-  You never maintain `"/admin/reports"` by hand. The Vite dev watcher or `@taserjs/cli` scaffolds
-  the synced path when you create an empty route file.
+  You never maintain `"/admin/reports"` by hand. The Vite dev watcher or `@trelon/cli` scaffolds the
+  synced path when you create an empty route file.
 </Callout>
 
 ---
@@ -147,7 +147,7 @@ These docs follow the **Diátaxis** framework so you can jump straight to what y
   <Card
     title="Reference"
     href="/docs/reference/router-api"
-    description="Lookup tables for @taserjs/router, @taserjs/client, plugins, and @taserjs/cli."
+    description="Lookup tables for @trelon/router, @trelon/client, plugins, and @trelon/cli."
   />
 </Cards>
 
@@ -155,10 +155,10 @@ These docs follow the **Diátaxis** framework so you can jump straight to what y
 
 ## AI Agent Skill
 
-Taser.js is built for AI-assisted workflows: deterministic filenames plus `taser generate && tsc --noEmit` catch route collisions and missing auth boundaries before code lands. Equip your coding assistant with the official skill:
+Trelon is built for AI-assisted workflows: deterministic filenames plus `trelon generate && tsc --noEmit` catch route collisions and missing auth boundaries before code lands. Equip your coding assistant with the official skill:
 
 <Tabs items={["npx", "pnpm", "bun"]} groupId="skills-pm" persist>
-  <Tab value="npx">```bash npx skills add taserjs/taserjs ```</Tab>
-  <Tab value="pnpm">```bash pnpm dlx skills add taserjs/taserjs ```</Tab>
-  <Tab value="bun">```bash bunx skills add taserjs/taserjs ```</Tab>
+  <Tab value="npx">```bash npx skills add trelonjs/trelon ```</Tab>
+  <Tab value="pnpm">```bash pnpm dlx skills add trelonjs/trelon ```</Tab>
+  <Tab value="bun">```bash bunx skills add trelonjs/trelon ```</Tab>
 </Tabs>
