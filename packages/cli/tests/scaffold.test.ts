@@ -26,19 +26,19 @@ describe("route & layout scaffolding", () => {
 
       expect(code).toContain('import { t } from "@trelon/router";');
       expect(code).toContain('import { json } from "@trelon/router/reply";');
-      expect(code).toContain('export default t.get("/users/:id").handler(async (cx) => {');
-      expect(code).toContain('  return json({ message: "Hello from /users/:id" });');
+      expect(code).toContain('export default t.get("/users/:id").handler(async ({ req }) => {');
+      expect(code).toContain("  return json({ message: `Hello from ${req.path}` });");
     });
 
     it("generates a t.any stub with a default methods array", () => {
       expect(routeStub("any", "/hook")).toContain('t.any("/hook", ["GET", "POST"])');
     });
 
-    it("generates a layout stub with cx ready to use", () => {
+    it("generates a layout stub with req ready to use", () => {
       const code = layoutStub("/admin/*");
 
-      expect(code).toContain('export default t.layout("/admin/*").use(async (cx, next) => {');
-      expect(code).toContain("  return await next();");
+      expect(code).toContain('export default t.layout("/admin/*").use(async ({ req }, next) => {');
+      expect(code).toContain("  return await next({ segment: req.params._splat });");
     });
   });
 
@@ -62,7 +62,7 @@ describe("route & layout scaffolding", () => {
 
       const writtenContent = readFileSync(routeFile, "utf-8");
       expect(writtenContent).toContain(
-        'export default t.get("/users/:id").handler(async (cx) => {',
+        'export default t.get("/users/:id").handler(async ({ req }) => {',
       );
       expect(writtenContent).toContain('import { json } from "@trelon/router/reply";');
     });
@@ -85,7 +85,7 @@ describe("route & layout scaffolding", () => {
 
       const writtenContent = readFileSync(layoutFile, "utf-8");
       expect(writtenContent).toContain(
-        'export default t.layout("/admin/*").use(async (cx, next) => {',
+        'export default t.layout("/admin/*").use(async ({ req }, next) => {',
       );
     });
 
@@ -104,7 +104,7 @@ describe("route & layout scaffolding", () => {
       expect(result.routes[0]?.canonicalPath).toBe("/");
 
       const writtenContent = readFileSync(routeFile, "utf-8");
-      expect(writtenContent).toContain('export default t.get("/").handler(async (cx) => {');
+      expect(writtenContent).toContain('export default t.get("/").handler(async ({ req }) => {');
     });
 
     it("does not overwrite non-empty files (e.g. comments or existing handlers)", () => {

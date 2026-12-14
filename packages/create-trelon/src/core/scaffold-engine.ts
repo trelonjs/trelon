@@ -189,7 +189,9 @@ export async function scaffoldProject(options: ScaffoldOptions): Promise<Scaffol
     indexTestTemplate({
       manifestImport: relativeImport(indexTestFile, `${serverDir}/.trelon/routes.gen.js`),
       basePath,
-      expectedMessage: scaffold.validator ? "Hello, Trelon!" : "Welcome to Trelon!",
+      expectedMessage: scaffold.validator
+        ? "Hello, Trelon!"
+        : `Welcome to Trelon! ${basePath ?? "/"}`,
     }),
   );
   if (host) await trackedWrite(`${serverDir}/${HOST_FILE_NAMES[host.runtime]}`, host.template);

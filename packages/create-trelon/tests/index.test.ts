@@ -61,7 +61,7 @@ describe("create-trelon API-only scaffolds", () => {
     );
     expect(indexTest).toContain('import { app } from "../../src/.trelon/routes.gen.js"');
     expect(indexTest).toContain('app.request("/")');
-    expect(indexTest).toContain('message: "Welcome to Trelon!"');
+    expect(indexTest).toContain('message: "Welcome to Trelon! /"');
 
     const trelonTs = readFileSync(join(targetDir, "src", "trelon.ts"), "utf-8");
     expect(trelonTs).toContain('import { context } from "./context.js"');

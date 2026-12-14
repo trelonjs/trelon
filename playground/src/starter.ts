@@ -35,10 +35,10 @@ export default t
 `,
     "/routes/$.ts": `import { t } from "@trelon/router";
 
-export default t.layout("/*").use(async (_cx, next) => {
+export default t.layout("/*").use(async ({ req }, next) => {
   // Root layout middleware: inherited by every route beneath it.
   const start = Date.now();
-  return await next({ startedAt: start });
+  return await next({ segment: req.params._splat, startedAt: start });
 });
 `,
   };
