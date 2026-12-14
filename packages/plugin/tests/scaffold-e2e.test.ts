@@ -132,7 +132,7 @@ describe(
       expect(response.status).toBe(200);
 
       const body = await response.json();
-      expect(body).toEqual({ message: "Welcome to Trelon!" });
+      expect(body).toEqual({ message: "Welcome to Trelon! /" });
     });
 
     it("scaffolded project can run pnpm build and serve requests", async () => {
@@ -178,7 +178,7 @@ describe(
       const response = await app.request("http://localhost/");
       expect(response.status).toBe(200);
       const body = await response.json();
-      expect(body).toEqual({ message: "Welcome to Trelon!" });
+      expect(body).toEqual({ message: "Welcome to Trelon! /" });
     });
 
     it("scaffolded project can run pnpm install and pnpm build cleanly", async () => {
@@ -233,7 +233,7 @@ describe(
       const response = await app.request("http://localhost/");
       expect(response.status).toBe(200);
       const body = await response.json();
-      expect(body).toEqual({ message: "Welcome to Trelon!" });
+      expect(body).toEqual({ message: "Welcome to Trelon! /" });
     });
 
     it("tests Nitro module hooks in both standalone and middleware modes", async () => {
