@@ -9,7 +9,7 @@ import { ConfirmDialog } from "./components/ConfirmDialog";
 import { EditorPane, type JumpTarget } from "./components/EditorPane";
 import { FileTree } from "./components/FileTree";
 import { TemplateMenu, TopBar } from "./components/TopBar";
-import { ensureModel, registerOpenFile, startModelSync } from "./monaco";
+import { ensureAllModels, registerOpenFile, startModelSync } from "./monaco";
 import {
   isOversized,
   loadInitial,
@@ -56,6 +56,12 @@ const SCAN_DEBOUNCE_MS = 150;
 const BUILD_DEBOUNCE_MS = 300;
 
 let persistTimer: number | undefined;
+
+/** Monaco loads async from the CDN; model pre-creation is fire-and-forget (EditorPane surfaces load failures). */
+function ensureModelsInBackground(): void {
+  void ensureAllModels().catch(() => undefined);
+}
+
 function persistSoon(): void {
   window.clearTimeout(persistTimer);
   persistTimer = window.setTimeout(() => {
@@ -115,7 +121,7 @@ function ensureBooted(): string | null {
       nextActive = DEFAULT_ACTIVE;
     }
     if (!vfs.has(nextActive)) nextActive = vfs.listVisible()[0] ?? null;
-    for (const path of vfs.list()) ensureModel(path);
+    ensureModelsInBackground();
     return nextActive;
   }
   const visible = vfs.listVisible();
@@ -158,7 +164,7 @@ function PlaygroundShell(): React.JSX.Element {
 
   const openFile = useCallback((path: string): void => {
     if (isHiddenPath(path) || !vfs.has(path)) return;
-    ensureModel(path);
+    ensureModelsInBackground();
     setTabState((prev) => ({
       openFiles: prev.openFiles.includes(path) ? prev.openFiles : [...prev.openFiles, path],
       active: path,
@@ -207,7 +213,7 @@ function PlaygroundShell(): React.JSX.Element {
   const applyProject = useCallback((files: Record<string, string>, active: string): void => {
     vfs.hydrate(files, "ui");
     setTabState({ openFiles: [active], active });
-    for (const path of vfs.list()) ensureModel(path);
+    ensureModelsInBackground();
     syncManifest();
     writeHash();
     writeMirror();
@@ -320,7 +326,7 @@ function PlaygroundShell(): React.JSX.Element {
           ? state.active
           : (visible[0] ?? null);
       setTabState({ openFiles: swappedActive ? [swappedActive] : [], active: swappedActive });
-      for (const path of vfs.list()) ensureModel(path);
+      ensureModelsInBackground();
       syncManifest();
       void rebuild();
     });

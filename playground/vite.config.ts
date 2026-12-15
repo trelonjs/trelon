@@ -8,22 +8,6 @@ import { dirname, join, normalize, resolve } from "pathe";
 import { defineConfig, type Plugin } from "vite";
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const PLAYGROUND = dirname(fileURLToPath(import.meta.url));
-const MONACO = join(PLAYGROUND, "node_modules", "monaco-editor");
-
-// Monaco's package `exports` map is restrictive, so bundler-worker specifiers
-// (`…worker.js?worker`) fail exports resolution in rolldown. Alias each of
-// them to the concrete file (query appended) so the worker plugin bundles it.
-const monacoWorkerAliases: { find: string; replacement: string }[] = [
-  "esm/vs/editor/editor.worker.js",
-  "esm/vs/language/typescript/ts.worker.js",
-  "esm/vs/language/json/json.worker.js",
-  "esm/vs/language/css/css.worker.js",
-  "esm/vs/language/html/html.worker.js",
-].map((subpath) => ({
-  find: `monaco-editor/${subpath}?worker`,
-  replacement: `${join(MONACO, subpath)}?worker`,
-}));
 
 interface PkgSpec {
   /** Name as trelon files import it. */
@@ -126,13 +110,4 @@ function trelonTypesPlugin(): Plugin {
 export default defineConfig({
   base: "./",
   plugins: [tailwindcss(), react(), trelonTypesPlugin()],
-  resolve: {
-    alias: monacoWorkerAliases,
-  },
-  // The monaco worker entries must not be pre-bundled: the optimizer emits
-  // plain ESM chunks without the `?worker` default export (a Worker
-  // constructor), which then fails import analysis in the dev server.
-  optimizeDeps: {
-    exclude: monacoWorkerAliases.map((entry) => entry.find),
-  },
 });

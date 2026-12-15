@@ -1,11 +1,7 @@
 import { createRoot } from "react-dom/client";
-
-// Self-hosted JetBrains Mono. The editor font stack declares it first, but
-// without @font-face it only resolves when locally installed (rarely true on
-// Windows), so Monaco measures a different font than the one users see.
-import "@fontsource/jetbrains-mono/400.css";
-import "@fontsource/jetbrains-mono/400-italic.css";
-import "@fontsource/jetbrains-mono/700.css";
+// JetBrains Mono comes from the Google Fonts stylesheet in index.html (not
+// bundled, so no font bytes are served from Vercel). Monaco re-measures
+// glyph widths once the webfont settles — see `remeasureFontsWhenLoaded`.
 
 import { App } from "./App";
 

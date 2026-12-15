@@ -740,24 +740,15 @@ importers:
       '@base-ui/react':
         specifier: ^1.9.0
         version: 1.9.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@fontsource/jetbrains-mono':
-        specifier: ^5.3.1
-        version: 5.3.1
       '@trelon/cli':
         specifier: workspace:*
         version: link:../packages/cli
-      esbuild-wasm:
-        specifier: 0.28.2
-        version: 0.28.2
       lucide-react:
         specifier: ^1.87.0
         version: 1.91.0(@types/react@19.3.3)(react@19.3.1)
       lz-string:
         specifier: 1.5.0
         version: 1.5.0
-      monaco-editor:
-        specifier: 0.58.0
-        version: 0.58.0
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -786,6 +777,12 @@ importers:
       '@vitejs/plugin-react':
         specifier: ^6.3.1
         version: 6.3.1(babel-plugin-react-compiler@1.0.0)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+      esbuild-wasm:
+        specifier: 0.28.2
+        version: 0.28.2
+      monaco-editor:
+        specifier: 0.58.0
+        version: 0.58.0
       pathe:
         specifier: ^2.0.3
         version: 2.0.3
@@ -1263,9 +1260,6 @@ packages:
 
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
-
-  '@fontsource/jetbrains-mono@5.3.1':
-    resolution: {integrity: sha512-3OfoLKmS/+uhTMWUhJRlrzkw/1L0fFQ76nMa6KEa4XooF2vI1h8kFIf2G7LOt9GMiYnXWHBfFKwDjrpjqy/5bQ==}
 
   '@fuma-translate/react@1.0.2':
     resolution: {integrity: sha512-uOiOtBx3nRXR8Nu1GzBf1tApgF1FErDBTHxRIAQeyQdyOoZbrNRN6H4kDCWObY4qyGeGbHydG0DHzgeUgFDMIw==}
@@ -5551,8 +5545,6 @@ snapshots:
       react-dom: 19.3.1(react@19.3.1)
 
   '@floating-ui/utils@0.2.12': {}
-
-  '@fontsource/jetbrains-mono@5.3.1': {}
 
   '@fuma-translate/react@1.0.2(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:

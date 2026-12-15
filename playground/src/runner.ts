@@ -1,12 +1,23 @@
 import { renderManifest, type DiscoveredLayout, type DiscoveredRoute } from "@trelon/cli/codegen";
-import { build, initialize, type Loader, type Plugin } from "esbuild-wasm";
-import wasmUrl from "esbuild-wasm/esbuild.wasm?url";
+import type { Loader, Plugin } from "esbuild-wasm";
+import esbuildWasmPackage from "esbuild-wasm/package.json";
 
 import { PIN_NAMES, resolvePin } from "./pins";
 import { MANIFEST_PATH, PLAYGROUND_CONFIG, scanProject } from "./scan";
 import { vfs } from "./vfs";
 
 const REQUEST_TIMEOUT_MS = 10_000;
+
+// esbuild-wasm (the ~13 MB .wasm binary) is loaded from jsDelivr at runtime
+// instead of being bundled/served with the playground, so Vercel bandwidth
+// is not spent on it. The version is read from the installed package so the
+// CDN copy can never drift from the types in node_modules. The package
+// itself is only used for types/version — never imported at runtime.
+const ESBUILD_WASM_CDN_BASE = `https://cdn.jsdelivr.net/npm/esbuild-wasm@${esbuildWasmPackage.version}`;
+const ESBUILD_WASM_MODULE_URL = `${ESBUILD_WASM_CDN_BASE}/esm/browser.min.js`;
+const ESBUILD_WASM_URL = `${ESBUILD_WASM_CDN_BASE}/esbuild.wasm`;
+
+type EsbuildWasm = typeof import("esbuild-wasm");
 
 export interface RunnerError {
   file: string;
@@ -46,18 +57,20 @@ export type RunResult =
   | { kind: "error"; error: string; ms: number; logs: ConsoleEntry[] }
   | { kind: "timeout"; ms: number; logs: ConsoleEntry[] };
 
-let initPromise: Promise<void> | null = null;
+let initPromise: Promise<EsbuildWasm> | null = null;
 
-function ensureEsbuild(): Promise<void> {
+function ensureEsbuild(): Promise<EsbuildWasm> {
   if (!initPromise) {
-    initPromise = initialize({
-      wasmURL: new URL(wasmUrl, import.meta.url).href,
-    })
-      .then(() => undefined)
-      .catch((err: unknown) => {
-        initPromise = null;
-        throw err;
-      });
+    initPromise = (async (): Promise<EsbuildWasm> => {
+      // /* @vite-ignore */ keeps the CDN URL out of the bundle: the module
+      // is fetched from jsDelivr at runtime, only on first rebuild.
+      const esbuild = (await import(/* @vite-ignore */ ESBUILD_WASM_MODULE_URL)) as EsbuildWasm;
+      await esbuild.initialize({ wasmURL: ESBUILD_WASM_URL });
+      return esbuild;
+    })().catch((err: unknown) => {
+      initPromise = null;
+      throw err;
+    });
   }
   return initPromise;
 }
@@ -313,8 +326,9 @@ async function runSingleBuild(): Promise<void> {
     phase: status.phase === "booting" ? "booting" : "building",
   });
 
+  let esbuild: EsbuildWasm;
   try {
-    await ensureEsbuild();
+    esbuild = await ensureEsbuild();
   } catch (failure) {
     setStatus({
       phase: "error",
@@ -340,7 +354,7 @@ async function runSingleBuild(): Promise<void> {
   }
 
   try {
-    const result = await build({
+    const result = await esbuild.build({
       stdin: {
         contents: HARNESS,
         loader: "ts",

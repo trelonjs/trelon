@@ -1,8 +1,10 @@
 import { compareBySegments, deriveCanonicalUrl, parseFilePath } from "@trelon/cli/codegen";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import playgroundPackage from "../package.json";
 import { computeVisibleRouteCount } from "../src/components/RoutePickerBar";
 import { HTTP_METHODS } from "../src/method-styles";
+import { MONACO_VERSION } from "../src/monaco";
 import { decode, encodeState } from "../src/persist";
 import { PIN_NAMES, resolvePin } from "../src/pins";
 import {
@@ -66,7 +68,7 @@ describe("playground pins", () => {
     expect(PIN_NAMES).toContain("zod");
     expect(PIN_NAMES).toContain("@trelon/router");
     expect(PIN_NAMES).toContain("@trelon/client");
-    expect(resolvePin("@trelon/router/server")).toBe("https://esm.sh/@trelon/router@0.3.0/server");
+    expect(resolvePin("@trelon/router/server")).toBe("https://esm.sh/@trelon/router@0.4.0/server");
   });
 
   it("resolves pins to correct esm.sh URLs", () => {
@@ -74,7 +76,7 @@ describe("playground pins", () => {
     expect(resolvePin("hono/quick")).toBe("https://esm.sh/hono@4.13.7/quick");
     expect(resolvePin("@standard-schema/spec")).toBe("https://esm.sh/@standard-schema/spec@1.1.0");
     expect(resolvePin("zod")).toBe("https://esm.sh/zod@4.6.7");
-    expect(resolvePin("@trelon/router/reply")).toBe("https://esm.sh/@trelon/router@0.3.0/reply");
+    expect(resolvePin("@trelon/router/reply")).toBe("https://esm.sh/@trelon/router@0.4.0/reply");
   });
 
   it("returns null for unknown bare imports and Object.prototype keys", () => {
@@ -83,6 +85,12 @@ describe("playground pins", () => {
     expect(resolvePin("toString")).toBeNull();
     expect(resolvePin("constructor")).toBeNull();
     expect(resolvePin("__proto__")).toBeNull();
+  });
+});
+
+describe("playground Monaco CDN pin", () => {
+  it("matches the monaco-editor dependency version", () => {
+    expect(MONACO_VERSION).toBe(playgroundPackage.devDependencies["monaco-editor"]);
   });
 });
 

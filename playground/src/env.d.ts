@@ -18,8 +18,3 @@ declare module "virtual:trelon-dts" {
   const dts: Record<string, string>;
   export default dts;
 }
-
-declare module "esbuild-wasm/esbuild.wasm?url" {
-  const url: string;
-  export default url;
-}

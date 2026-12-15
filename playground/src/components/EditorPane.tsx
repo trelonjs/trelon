@@ -1,15 +1,17 @@
 import { AlertCircle, AlertTriangle, ChevronDown, ChevronUp, FileCode2, X } from "lucide-react";
-import * as monaco from "monaco-editor";
+import type * as Monaco from "monaco-editor";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { LAYOUT_BADGE_CLASS, methodBadgeClass } from "../method-styles";
 import {
   ensureModel,
+  ensureMonaco,
   markerList,
   MONACO_THEMES,
   remeasureFontsWhenLoaded,
   watchMarkers,
   type EditorDiagnostic,
+  type IDisposableLike,
 } from "../monaco";
 import { getFileMeta } from "../scaffold";
 import type { Theme } from "../theme";
@@ -44,7 +46,9 @@ export function EditorPane({
   onJumpTo,
 }: EditorPaneProps): React.JSX.Element {
   const hostRef = useRef<HTMLDivElement | null>(null);
-  const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
+  const editorRef = useRef<Monaco.editor.IStandaloneCodeEditor | null>(null);
+  const [ready, setReady] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [diagnostics, setDiagnostics] = useState<EditorDiagnostic[]>([]);
   const [problemsOpen, setProblemsOpen] = useState(false);
 
@@ -57,65 +61,85 @@ export function EditorPane({
 
   useEffect(() => {
     if (!hostRef.current) return;
-    const instance = monaco.editor.create(hostRef.current, {
-      theme: MONACO_THEMES[theme],
-      automaticLayout: true,
-      minimap: { enabled: false },
-      fontFamily: '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
-      fontLigatures: true,
-      fontSize: 13.5,
-      lineHeight: 22,
-      tabSize: 2,
-      scrollBeyondLastLine: false,
-      renderWhitespace: "selection",
-      smoothScrolling: true,
-      cursorBlinking: "smooth",
-      cursorSmoothCaretAnimation: "on",
-      padding: { top: 14, bottom: 14 },
-      inlayHints: {
-        enabled: inlayHints ? "on" : "off",
-        fontSize: 11.5,
-        padding: true,
-        maximumLength: 60,
-      },
-      fixedOverflowWidgets: true,
-      suggestFontSize: 12.5,
-      suggestLineHeight: 24,
-      suggest: {
-        showIcons: true,
-        showStatusBar: true,
-        showInlineDetails: true,
-        preview: true,
-        filterGraceful: true,
-        localityBonus: true,
-        shareSuggestSelections: true,
-      },
-      quickSuggestions: {
-        other: true,
-        comments: false,
-        strings: true,
-      },
-      parameterHints: {
-        enabled: true,
-      },
-    });
-    editorRef.current = instance;
-    remeasureFontsWhenLoaded();
-    const stopMarkers = watchMarkers(() => setDiagnostics(markerList()));
-    setDiagnostics(markerList());
+    let cancelled = false;
+    let instance: Monaco.editor.IStandaloneCodeEditor | null = null;
+    let stopMarkers: IDisposableLike | null = null;
+    void ensureMonaco()
+      .then((api) => {
+        if (cancelled || !hostRef.current) return;
+        instance = api.editor.create(hostRef.current, {
+          theme: MONACO_THEMES[theme],
+          automaticLayout: true,
+          minimap: { enabled: false },
+          fontFamily: '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+          fontLigatures: true,
+          fontSize: 13.5,
+          lineHeight: 22,
+          tabSize: 2,
+          scrollBeyondLastLine: false,
+          renderWhitespace: "selection",
+          smoothScrolling: true,
+          cursorBlinking: "smooth",
+          cursorSmoothCaretAnimation: "on",
+          padding: { top: 14, bottom: 14 },
+          inlayHints: {
+            enabled: inlayHints ? "on" : "off",
+            fontSize: 11.5,
+            padding: true,
+            maximumLength: 60,
+          },
+          fixedOverflowWidgets: true,
+          suggestFontSize: 12.5,
+          suggestLineHeight: 24,
+          suggest: {
+            showIcons: true,
+            showStatusBar: true,
+            showInlineDetails: true,
+            preview: true,
+            filterGraceful: true,
+            localityBonus: true,
+            shareSuggestSelections: true,
+          },
+          quickSuggestions: {
+            other: true,
+            comments: false,
+            strings: true,
+          },
+          parameterHints: {
+            enabled: true,
+          },
+        });
+        if (cancelled) {
+          instance?.dispose();
+          return;
+        }
+        editorRef.current = instance;
+        setReady(true);
+        remeasureFontsWhenLoaded();
+        stopMarkers = watchMarkers(() => setDiagnostics(markerList()));
+        setDiagnostics(markerList());
+      })
+      .catch(() => {
+        if (!cancelled) setLoadFailed(true);
+      });
     return () => {
-      stopMarkers.dispose();
-      instance.dispose();
+      cancelled = true;
+      stopMarkers?.dispose();
+      instance?.dispose();
       editorRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- mount once; theme/inlay updated below
   }, []);
 
   useEffect(() => {
-    monaco.editor.setTheme(MONACO_THEMES[theme]);
-  }, [theme]);
+    if (!ready) return;
+    void ensureMonaco()
+      .then((api) => api.editor.setTheme(MONACO_THEMES[theme]))
+      .catch(() => undefined);
+  }, [theme, ready]);
 
   useEffect(() => {
+    if (!ready) return;
     const instance = editorRef.current;
     if (!instance) return;
     instance.setModel(active ? ensureModel(active) : null);
@@ -128,7 +152,7 @@ export function EditorPane({
         maximumLength: 60,
       },
     });
-  }, [active, inlayHints]);
+  }, [active, inlayHints, ready]);
 
   useEffect(() => {
     const instance = editorRef.current;
@@ -184,6 +208,18 @@ export function EditorPane({
       {/* Editor canvas */}
       <div className="relative min-h-0 flex-1">
         <div ref={hostRef} className={`h-full w-full ${active ? "visible" : "invisible"}`} />
+        {loadFailed && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-6 text-center">
+            <div className="flex size-10 items-center justify-center rounded-xl border border-pg-border bg-pg-panel text-pg-fg-muted">
+              <FileCode2 className="size-5" />
+            </div>
+            <p className="text-sm font-medium text-pg-fg">Editor failed to load</p>
+            <p className="max-w-xs text-xs text-pg-fg-muted">
+              Monaco is loaded from the jsDelivr CDN and could not be fetched. Check your connection
+              and reload the page.
+            </p>
+          </div>
+        )}
         {!active && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-6 text-center">
             <div className="flex size-10 items-center justify-center rounded-xl border border-pg-border bg-pg-panel text-pg-fg-muted">
