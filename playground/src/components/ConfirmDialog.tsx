@@ -24,7 +24,7 @@ export function ConfirmDialog({
       <AlertDialog.Portal>
         <AlertDialog.Backdrop className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px] transition-opacity" />
         <AlertDialog.Popup className="fixed top-1/2 left-1/2 z-50 w-[min(420px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-pg-border-strong bg-pg-surface p-5 shadow-2xl">
-          <AlertDialog.Title className="text-sm font-semibold text-pg-fg">
+          <AlertDialog.Title className="text-sm font-semibold text-pg-fg font-display">
             {title}
           </AlertDialog.Title>
           <AlertDialog.Description className="mt-2 text-xs leading-relaxed text-pg-fg-muted">

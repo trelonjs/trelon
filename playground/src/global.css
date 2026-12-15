@@ -6,6 +6,7 @@
   --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono:
     "JetBrains Mono", ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  --font-display: "Space Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
 
   --color-pg-bg: var(--pg-bg);
   --color-pg-surface: var(--pg-surface);

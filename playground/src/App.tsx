@@ -83,7 +83,7 @@ function ToastList(): React.JSX.Element {
           >
             <div className="min-w-0">
               {toast.title && (
-                <Toast.Title className="text-xs font-semibold text-pg-fg">
+                <Toast.Title className="text-xs font-semibold text-pg-fg font-display">
                   {toast.title}
                 </Toast.Title>
               )}
