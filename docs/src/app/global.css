@@ -2,6 +2,23 @@
 @import "fumadocs-ui/css/neutral.css";
 @import "fumadocs-ui/css/preset.css";
 
+@theme inline {
+  --font-sans: var(--font-inter);
+  --font-mono: var(--font-jetbrains-mono);
+}
+
+@layer base {
+  /* Element rule covers Fumadocs prose and library-rendered headings without a repo className; code inside headings keeps JetBrains Mono via preflight. */
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--font-space-grotesk);
+  }
+}
+
 :root {
   --landing-accent: #ff7f04;
   --landing-accent-22: color-mix(in oklab, var(--landing-accent) 22%, transparent);

@@ -583,7 +583,7 @@ export function FileTree({ active, onOpen, onRenamePath }: FileTreeProps): React
           <Popover.Portal>
             <Popover.Positioner side="top" align="start" sideOffset={8} className="z-50">
               <Popover.Popup className="w-72 rounded-xl border border-pg-border-strong bg-pg-surface p-3.5 shadow-2xl">
-                <Popover.Title className="text-xs font-semibold text-pg-fg">
+                <Popover.Title className="text-xs font-semibold text-pg-fg font-display">
                   Filesystem Route Conventions
                 </Popover.Title>
                 <Popover.Description className="mt-1 text-[11px] text-pg-fg-muted">
