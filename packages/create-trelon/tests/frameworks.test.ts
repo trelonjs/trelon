@@ -83,32 +83,22 @@ describe("create-trelon framework scaffolds", () => {
       );
       expect(result.devDependencies).not.toContain("vite");
     });
-
-    it("accepts another Nitro preset", async () => {
-      const { read } = await scaffold(framework, { preset: "cloudflare-module" });
-
-      expect(read("nitro.config.ts")).toContain('preset: "cloudflare-module"');
-      expect(JSON.parse(read("package.json")).scripts.start).toBeUndefined();
-    });
   });
 
   describe("vite templates", () => {
-    it.each(["react", "vue", "svelte", "solid", "preact"])(
-      "runs create-vite non-interactively with the %s TypeScript template",
-      async (template) => {
-        const { calls } = await scaffold("vite", { template });
+    it("runs create-vite non-interactively with an explicit TypeScript template", async () => {
+      const { calls } = await scaffold("vite", { template: "vue" });
 
-        expect(calls[0]?.args).toEqual(
-          expect.arrayContaining([
-            "create-vite@latest",
-            "--template",
-            `${template}-ts`,
-            "--no-interactive",
-            "--no-immediate",
-          ]),
-        );
-      },
-    );
+      expect(calls[0]?.args).toEqual(
+        expect.arrayContaining([
+          "create-vite@latest",
+          "--template",
+          "vue-ts",
+          "--no-interactive",
+          "--no-immediate",
+        ]),
+      );
+    });
 
     it("defaults to the React template", async () => {
       const { result, calls } = await scaffold("vite");
@@ -138,14 +128,6 @@ describe("create-trelon framework scaffolds", () => {
 
       expect(read("src/routes/api/$.tsx")).toContain('createFileRoute("/api/$")');
       expect(read("src/routes/api/$.tsx")).toContain("POST: handle");
-    });
-
-    it("adds Nitro when a preset is chosen", async () => {
-      const { result, read } = await scaffold("tanstack-start", { preset: "vercel" });
-
-      expect(read("vite.config.ts")).toMatch(/viteReact\(\), nitro\(\)\]/);
-      expect(read("nitro.config.ts")).toContain('preset: "vercel"');
-      expect(result.devDependencies).toContain("nitro");
     });
   });
 

@@ -24,6 +24,20 @@ import {
 } from "../src/shared/reply.js";
 
 describe("@trelon/router/reply helpers", () => {
+  it("preserves caller headers while keeping default headers isolated between responses", async () => {
+    const custom = json({ a: 1 }, { headers: { "content-type": "application/vnd.custom+json" } });
+    expect(custom.headers.get("content-type")).toBe("application/vnd.custom+json");
+    expect(await custom.json()).toEqual({ a: 1 });
+
+    const defaulted = json({ b: 2 });
+    expect(defaulted.headers.get("content-type")).toContain("application/json");
+    expect(await defaulted.json()).toEqual({ b: 2 });
+
+    const customText = text("hello", { headers: { "Content-Type": "text/markdown" } });
+    expect(customText.headers.get("content-type")).toBe("text/markdown");
+    expect(text("again").headers.get("content-type")).toContain("text/plain");
+  });
+
   it("creates json response with default 200", async () => {
     const res = json({ hello: "world" });
     expect(res).toBeInstanceOf(Response);

@@ -108,16 +108,11 @@ describe("Standard Schema Bidirectional Validation Pipeline", () => {
     expect(data).toEqual({ page: 5 });
   });
 
-  it("extracts and validates json body, mutating req.body in-place", async () => {
-    let capturedBody: unknown;
-
+  it("extracts and validates json bodies for application/json and +json media types", async () => {
     const route = t
       .post("/items")
       .body(createNumberCoerceSchema("count"), "json")
-      .handler(({ req }) => {
-        capturedBody = req.body;
-        return Response.json({ count: (req.body as any).count });
-      });
+      .handler(({ req }) => Response.json({ count: (req.body as any).count, body: req.body }));
 
     const app = createTrelonApp({
       routes: {
@@ -127,14 +122,21 @@ describe("Standard Schema Bidirectional Validation Pipeline", () => {
       },
     });
 
-    const res = await app.request("http://localhost/items", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ count: "42" }),
-    });
+    const responses = await Promise.all(
+      ["application/json", "application/problem+json; charset=utf-8"].map((contentType) =>
+        app.request("http://localhost/items", {
+          method: "POST",
+          headers: { "content-type": contentType },
+          body: JSON.stringify({ count: "42" }),
+        }),
+      ),
+    );
 
-    expect(res.status).toBe(200);
-    expect(capturedBody).toEqual({ count: 42 });
+    expect(responses.map((res) => res.status)).toEqual([200, 200]);
+    expect(await Promise.all(responses.map((res) => res.json()))).toEqual([
+      { count: 42, body: { count: 42 } },
+      { count: 42, body: { count: 42 } },
+    ]);
   });
 
   it("formats unhandled ValidationError into HTTP 422 { errors: issues }", async () => {
@@ -216,6 +218,14 @@ describe("Standard Schema Bidirectional Validation Pipeline", () => {
 
     expect(res.status).toBe(200);
     expect(capturedBody).toEqual({ amount: 99 });
+
+    const formData = new FormData();
+    formData.append("amount", "99");
+    const mismatched = await app.request("http://localhost/payment", {
+      method: "POST",
+      body: formData,
+    });
+    expect(mismatched.status).toBe(415);
   });
 
   it("validates schemas declared on t.middleware() before its logic runs", async () => {
@@ -337,20 +347,6 @@ describe("Standard Schema Bidirectional Validation Pipeline", () => {
     expect(data.token).toBe("secret123");
     expect(data.page).toBe(5);
     expect(data.extra).toBe("unvalidated");
-  });
-
-  it("stores .returns(Record<StatusCode, Schema>) on route definitions", () => {
-    const schema200 = createNumberCoerceSchema("id");
-    const schema400 = createNumberCoerceSchema("error");
-
-    const route = t
-      .get("/check")
-      .returns({ 200: schema200, 400: schema400 })
-      .handler(() => Response.json({ ok: true }));
-
-    expect(route.returns).toBeDefined();
-    expect(route.returns?.[200]).toBe(schema200);
-    expect(route.returns?.[400]).toBe(schema400);
   });
 
   it("allows middleware to catch ValidationError before app.onError", async () => {

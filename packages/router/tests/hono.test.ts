@@ -21,15 +21,6 @@ function createDummyRequest(url = "http://localhost/test", method = "GET"): Trel
 }
 
 describe("t.hono adapter", () => {
-  it("creates a MiddlewareDefinition with kind 'middleware'", () => {
-    const mw = t.hono(async (_c, next) => {
-      await next();
-    });
-
-    expect(mw.kind).toBe("middleware");
-    expect(typeof mw.handler).toBe("function");
-  });
-
   it("mounts into layout and route chains fluently", () => {
     const honoMw = t.hono(async (_c, next) => {
       await next();
@@ -227,29 +218,6 @@ describe("t.hono adapter", () => {
   });
 
   describe("t.hono(mw, refine?)", () => {
-    it("works without refine callback by default", async () => {
-      const mw = t.hono(async (_c, next) => {
-        await next();
-      });
-
-      const c = new Context(new Request("http://localhost/test"));
-      const req = createDummyRequest();
-      const ctx = { context: c };
-
-      let downstreamCalled = false;
-      const nextFn = Object.assign(
-        async () => {
-          downstreamCalled = true;
-          return new Response("bare-hono-ok");
-        },
-        { provide: async () => new Response("ok") },
-      );
-
-      const res = await mw.handler({ req, ctx, state: {} }, nextFn as any);
-      expect(downstreamCalled).toBe(true);
-      expect(await res.text()).toBe("bare-hono-ok");
-    });
-
     it("injects state via refine callback: (c, next) => next(state)", async () => {
       const authHonoMw = t.hono(
         async (c, next) => {

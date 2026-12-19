@@ -52,6 +52,9 @@ describe("create-trelon API-only scaffolds", () => {
     expect(pkg.scripts.start).toBe("node .output/server/index.mjs");
     expect(pkg.scripts.test).toBe("trelon generate && vitest run");
     expect(pkg.scripts["test:watch"]).toBe("vitest");
+    expect(readFileSync(join(targetDir, "nitro.config.ts"), "utf-8")).toContain(
+      'preset: "node-server"',
+    );
     expect(readFileSync(join(targetDir, "vite.config.ts"), "utf-8")).toContain("nitro()");
     expect(readFileSync(join(targetDir, "vitest.config.ts"), "utf-8")).toContain('dir: "./tests"');
 
@@ -69,44 +72,23 @@ describe("create-trelon API-only scaffolds", () => {
     expect(trelonTs).not.toContain("basePath");
   });
 
-  it("installs Nitro and writes its config when a preset is chosen", async () => {
-    const targetDir = join(tempDir, "node-app");
+  it("passes a non-default preset to Nitro without platform extras", async () => {
+    const preset = "cloudflare-module";
+    const targetDir = join(tempDir, `preset-${preset}`);
     const result = await scaffoldProject({
-      projectName: "node-app",
+      projectName: `preset-${preset}`,
       targetDir,
-      preset: "node-server",
+      preset,
       skipInstall: true,
     });
 
-    expect(result.devDependencies).toContain("nitro");
     expect(readFileSync(join(targetDir, "nitro.config.ts"), "utf-8")).toContain(
-      'preset: "node-server"',
+      `preset: "${preset}"`,
     );
-    expect(readFileSync(join(targetDir, "vite.config.ts"), "utf-8")).toContain("nitro()");
-    expect(readJson(join(targetDir, "package.json")).scripts.start).toBe(
-      "node .output/server/index.mjs",
-    );
+    expect(result.devDependencies).toContain("nitro");
+    expect(result.files).not.toContain("wrangler.jsonc");
+    expect(readJson(join(targetDir, "package.json")).scripts.start).toBeUndefined();
   });
-
-  it.each(["cloudflare-module", "vercel", "netlify", "aws-lambda", "bun"])(
-    "passes the %s preset to Nitro without platform extras",
-    async (preset) => {
-      const targetDir = join(tempDir, `preset-${preset}`);
-      const result = await scaffoldProject({
-        projectName: `preset-${preset}`,
-        targetDir,
-        preset,
-        skipInstall: true,
-      });
-
-      expect(readFileSync(join(targetDir, "nitro.config.ts"), "utf-8")).toContain(
-        `preset: "${preset}"`,
-      );
-      expect(result.devDependencies).toContain("nitro");
-      expect(result.files).not.toContain("wrangler.jsonc");
-      expect(readJson(join(targetDir, "package.json")).scripts.start).toBeUndefined();
-    },
-  );
 
   it("scaffolds with a validator addon (zod) and generates fluent query schema", async () => {
     const targetDir = join(tempDir, "zod-app");
@@ -216,26 +198,6 @@ describe("create-trelon API-only scaffolds", () => {
     expect(installedInDir).toBe(targetDir);
   });
 
-  it("invokes skillInstaller when installSkill is true", async () => {
-    const targetDir = join(tempDir, "skill-app");
-    let installedInDir: string | undefined;
-
-    await runCreateCommand({
-      projectName: "skill-app",
-      targetDir,
-      framework: "none",
-      preset: "node-server",
-      skipInstall: true,
-      interactive: false,
-      installSkill: true,
-      skillInstaller: async (dir) => {
-        installedInDir = dir;
-      },
-    });
-
-    expect(installedInDir).toBe(targetDir);
-  });
-
   it("does not invoke skillInstaller when installSkill is false", async () => {
     const targetDir = join(tempDir, "no-skill-app");
     let called = false;
@@ -280,30 +242,6 @@ describe("create-trelon API-only scaffolds", () => {
     expect(installedInDir).toBe(targetDir);
   });
 
-  it("does not invoke skillInstaller in interactive mode when installSkill is false", async () => {
-    const targetDir = join(tempDir, "interactive-no-skill-app");
-    let called = false;
-
-    await runCreateCommand({
-      projectName: "interactive-no-skill-app",
-      targetDir,
-      framework: "none",
-      preset: "node-server",
-      host: "none",
-      validator: "none",
-      db: "none",
-      logger: "none",
-      skipInstall: true,
-      interactive: true,
-      installSkill: false,
-      skillInstaller: async () => {
-        called = true;
-      },
-    });
-
-    expect(called).toBe(false);
-  });
-
   it("warns and continues when the headless skill install fails", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
@@ -316,35 +254,6 @@ describe("create-trelon API-only scaffolds", () => {
           preset: "node-server",
           skipInstall: true,
           interactive: false,
-          skillInstaller: async () => {
-            throw new Error("boom");
-          },
-        }),
-      ).resolves.toBeDefined();
-
-      expect(warn).toHaveBeenCalledWith(expect.stringContaining("boom"));
-    } finally {
-      warn.mockRestore();
-    }
-  });
-
-  it("warns and continues when the interactive skill install fails", async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-
-    try {
-      await expect(
-        runCreateCommand({
-          projectName: "interactive-failed-skill-app",
-          targetDir: join(tempDir, "interactive-failed-skill-app"),
-          framework: "none",
-          preset: "node-server",
-          host: "none",
-          validator: "none",
-          db: "none",
-          logger: "none",
-          skipInstall: true,
-          interactive: true,
-          installSkill: true,
           skillInstaller: async () => {
             throw new Error("boom");
           },

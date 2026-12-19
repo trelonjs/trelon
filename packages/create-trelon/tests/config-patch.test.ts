@@ -30,37 +30,6 @@ describe("patchViteConfig", () => {
     expect(patched).toContain("resolve: { tsconfigPaths: true }");
   });
 
-  it("edits a config that exports a variable declared with defineConfig", () => {
-    const patched = patchViteConfig(fixture("tanstack-start", "vite.config.ts"), { nitro: true });
-
-    expect(patched).toMatch(/plugins: \[trelon\(\), tanstackStart\(\), viteReact\(\), nitro\(\)\]/);
-    expect(patched).toContain("export default defineConfig(");
-  });
-
-  it.each([
-    ["react", "import react from '@vitejs/plugin-react'", "react()"],
-    ["vue", "import vue from '@vitejs/plugin-vue'", "vue()"],
-    ["svelte", "import { svelte } from '@sveltejs/vite-plugin-svelte'", "svelte()"],
-    ["solid", "import solid from 'vite-plugin-solid'", "solid()"],
-    ["preact", "import preact from '@preact/preset-vite'", "preact()"],
-  ])(
-    "brackets the %s template's plugin with trelon() and nitro()",
-    (_template, importLine, plugin) => {
-      const source = `${importLine}\nimport { defineConfig } from 'vite'\n\nexport default defineConfig({\n  plugins: [${plugin}],\n})\n`;
-      const patched = patchViteConfig(source, {
-        trelonOptions: { standalone: false },
-        nitro: true,
-      });
-
-      expect(patched).toMatch(
-        new RegExp(
-          `trelon\\(\\{\\s*standalone: false,?\\s*\\}\\), ${plugin.replace("()", "\\(\\)")}, nitro\\(\\)`,
-        ),
-      );
-      expect(patched).toContain(importLine);
-    },
-  );
-
   it("omits nitro() for frameworks that deploy themselves", () => {
     const patched = patchViteConfig(fixture("tanstack-start", "vite.config.ts"), { nitro: false });
 

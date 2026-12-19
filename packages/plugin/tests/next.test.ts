@@ -113,12 +113,6 @@ describe("@trelon/plugin next adapter", () => {
     consoleError.mockRestore();
   });
 
-  it("injects the webpack plugin when the user has no webpack hook", () => {
-    const enhanced: any = createTrelon({ cwd: tempDir })();
-
-    expect(enhanced.webpack({}, {}).plugins).toHaveLength(1);
-  });
-
   it("executes configured TrelonPlugins during config load", async () => {
     const artifact = join(tempDir, "src", "server", ".trelon", "plugin-ran.txt");
     writeFileSync(

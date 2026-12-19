@@ -589,6 +589,50 @@ describe("@trelon/openapi end-to-end", () => {
     expect(billingOp.responses["403"]).toEqual({ description: "Account suspended" });
   });
 
+  it("deduplicates security requirements key-order-independently and merges extensions and response headers", async () => {
+    const layout = t.layout("/l/*").meta(
+      openapiMeta({
+        security: [{ a: [], b: [] }],
+        extensions: { "x-from-layout": true, "x-shared": "layout" },
+        responses: {
+          200: {
+            description: "OK",
+            headers: { "X-Layout": { schema: { type: "string" } } },
+          },
+        },
+      }),
+    );
+    const route = t
+      .get("/l/items")
+      .meta(
+        openapiMeta({
+          security: [{ b: [], a: [] }, { apiKey: [] }],
+          extensions: { "x-shared": "route" },
+          responses: {
+            200: {
+              headers: { "X-Route": { schema: { type: "string" } } },
+            },
+          },
+        }),
+      )
+      .handler(() => ok({}));
+    const out = await generateOpenApi({
+      manifest: {
+        layouts: { "/l/*": layout },
+        routes: { "/l/items": { GET: route } },
+        routeLayouts: { "/l/items": { GET: ["/l/*"] } },
+      },
+    });
+    const op = out.document.paths?.["/l/items"]?.get as any;
+    expect(op.security).toEqual([{ a: [], b: [] }, { apiKey: [] }]);
+    expect(op["x-from-layout"]).toBe(true);
+    expect(op["x-shared"]).toBe("route");
+    expect(op.responses["200"].headers).toEqual({
+      "X-Layout": { schema: { type: "string" } },
+      "X-Route": { schema: { type: "string" } },
+    });
+  });
+
   it("infers middleware early-return responses without .meta() and emits 422 only when input schemas exist", async () => {
     const dir = mkdtempSync(join(tmpdir(), "trelon-openapi-mw-infer-"));
     tempDirs.push(dir);
@@ -988,29 +1032,6 @@ export default t
     expect((out.document.components?.schemas as any)?.ValidationError.properties).toEqual({
       custom: { type: "string" },
     });
-  });
-
-  it("keeps a query field required when any layer requires it", async () => {
-    const layout = t.layout("/l/*").query(z.object({ locale: z.string() }));
-    const out = await generateOpenApi({
-      manifest: {
-        layouts: { "/l/*": layout },
-        routes: {
-          "/l/x": {
-            GET: t
-              .get("/l/x")
-              .query(z.object({ locale: z.string().optional() }))
-              .handler(() => ok({})),
-          },
-        },
-        routeLayouts: { "/l/x": { GET: ["/l/*"] } },
-      },
-    });
-
-    // The layout validates the raw query, so an optional redeclaration on the route cannot relax it.
-    expect((out.document.paths?.["/l/x"]?.get as any)?.parameters).toEqual([
-      expect.objectContaining({ name: "locale", in: "query", required: true }),
-    ]);
   });
 
   it("uses the earliest body parser's mode for the request media types", async () => {

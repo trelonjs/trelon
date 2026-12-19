@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 // oxlint-disable no-await-in-loop
+import { getQueryParams } from "hono/utils/url";
 import { describe, it, expect } from "vitest";
 
 import { defineTrelon, t } from "../../src/index.js";
@@ -64,6 +65,130 @@ describe("createTrelonApp and Hono runtime dispatch", () => {
     expect(res.status).toBe(200);
     const data = await res.json();
     expect(data).toEqual({ userId: "42" });
+  });
+
+  describe("query string parsing at the app boundary", () => {
+    const identityQuerySchema = {
+      "~standard": {
+        version: 1 as const,
+        vendor: "test",
+        validate: (value: unknown) => ({ value }),
+      },
+    } as any;
+
+    const queryEchoApp = createTrelonApp({
+      routes: {
+        "/*": {
+          GET: t
+            .get("/*")
+            .query(identityQuerySchema)
+            .handler(({ req }) => json(req.query)),
+        },
+      },
+    });
+
+    function parseWithHono(url: string): Record<string, string | string[]> {
+      const query: Record<string, string | string[]> = {};
+      for (const [key, values] of Object.entries(getQueryParams(url) ?? {})) {
+        if (values.length === 1) query[key] = values[0]!;
+        else if (values.length > 1) query[key] = values;
+      }
+      return query;
+    }
+
+    const QUERY_BASE = "http://localhost/path";
+    const CORPUS = [
+      "",
+      "?",
+      "?a=1",
+      "?a=1&b=2",
+      "?a",
+      "?a=",
+      "?=x",
+      "?&&a=1&&",
+      "?a=1&a=2",
+      "?a=1&a=2&a=3",
+      "?a=&a=",
+      "?a=1&b",
+      "?a=1=2",
+      "?a==",
+      "?a=%20b",
+      "?a=b+c",
+      "?a%20b=c",
+      "?a+b=c",
+      "?a=%26b%3Dc",
+      "?a=%E0%A4%A",
+      "?a=%zz",
+      "?a=%",
+      "?a=100%&b=%41",
+      "?name=%E4%BD%A0%E5%A5%BD",
+      "?name=你好&emoji=😀",
+      "?a[]=1&a[]=2",
+      "?a[b]=1",
+      "?toString=1",
+      "?constructor=a&constructor=b",
+      "?hasOwnProperty=1",
+      "?2=b&1=a&x=c",
+      "?a=1#fragment",
+      "?a=1&b=2#c=3&d=4",
+      "#a=1",
+      "#?a=1",
+      "?a=1?b=2",
+      "?a=%23hash",
+    ];
+
+    it("matches the Hono parser across corpus and generated query strings", async () => {
+      const assertSameAsHono = async (url: string) => {
+        const res = await queryEchoApp.request(url);
+        expect(res.status, url).toBe(200);
+        const actual = (await res.json()) as Record<string, string | string[]>;
+        const expected = parseWithHono(new Request(url).url);
+        expect(actual, url).toEqual(expected);
+        expect(Object.keys(actual), url).toEqual(Object.keys(expected));
+      };
+
+      for (const search of CORPUS) {
+        await assertSameAsHono(QUERY_BASE + search);
+      }
+
+      for (const path of ["/p%20q", "/p+q", "/p%"]) {
+        await assertSameAsHono(`http://localhost${path}?a=b+c&d=%20`);
+      }
+
+      const alphabet = ["a", "b", "1", "=", "&", "%", "+", "#", "?", "2", "E", "0", " ", "-"];
+      let seed = 42;
+      const nextIndex = (limit: number) => {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed % limit;
+      };
+      for (let round = 0; round < 2000; round++) {
+        let search = "";
+        const length = nextIndex(24);
+        for (let position = 0; position < length; position++) {
+          search += alphabet[nextIndex(alphabet.length)];
+        }
+        await assertSameAsHono(`${QUERY_BASE}?${search}`);
+      }
+    }, 30_000);
+
+    it("ignores __proto__ keys and keeps Object.prototype method names as ordinary keys", async () => {
+      const protoRes = await queryEchoApp.request(
+        "http://localhost/path?__proto__=x&__proto__=y&a=1",
+      );
+      expect(protoRes.status).toBe(200);
+      const protoBody = (await protoRes.json()) as Record<string, unknown>;
+      expect(protoBody).toEqual({ a: "1" });
+      expect(Object.keys(protoBody)).toEqual(["a"]);
+
+      const methodRes = await queryEchoApp.request(
+        "http://localhost/path?toString=1&hasOwnProperty=a&hasOwnProperty=b",
+      );
+      expect(methodRes.status).toBe(200);
+      expect(await methodRes.json()).toEqual({
+        toString: "1",
+        hasOwnProperty: ["a", "b"],
+      });
+    });
   });
 
   it("handles optional path parameters with :category? syntax derived from {-$category} route file", async () => {

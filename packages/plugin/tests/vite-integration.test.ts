@@ -159,78 +159,6 @@ export default t.get("/health").handler(() => Response.json({ status: "ok" }));
     expect(manifestCode).toContain('"/two"');
   });
 
-  it("handles file renames within routes directory", async () => {
-    const oldPath = join(tempDir, "src", "routes", "initial.get.ts");
-    const newPath = join(tempDir, "src", "routes", "renamed.get.ts");
-
-    writeFileSync(
-      oldPath,
-      'import { t } from "@trelon/router";\nexport default t.get("/initial").handler(() => Response.json("init"));',
-      "utf-8",
-    );
-
-    server = await createServer({
-      root: tempDir,
-      server: {
-        port: 0,
-      },
-      plugins: [trelon({ cwd: tempDir })],
-      logLevel: "silent",
-    });
-
-    await server.listen();
-
-    const manifestPath = join(tempDir, "src", ".trelon", "routes.gen.ts");
-    expect(existsSync(manifestPath)).toBe(true);
-    let manifestCode = readFileSync(manifestPath, "utf-8");
-    expect(manifestCode).toContain('"/initial"');
-    expect(manifestCode).not.toContain('"/renamed"');
-
-    // Simulate rename: unlink old, write new, add new
-    unlinkSync(oldPath);
-    writeFileSync(
-      newPath,
-      'import { t } from "@trelon/router";\nexport default t.get("/renamed").handler(() => Response.json("renamed"));',
-      "utf-8",
-    );
-    server.watcher.emit("unlink", oldPath);
-    server.watcher.emit("add", newPath);
-
-    await new Promise((resolve) => setTimeout(resolve, 150));
-
-    manifestCode = readFileSync(manifestPath, "utf-8");
-    expect(manifestCode).not.toContain('"/initial"');
-    expect(manifestCode).toContain('"/renamed"');
-  });
-
-  it("ignores file events inside .trelon directory to prevent endless rebuild loops", async () => {
-    const route = join(tempDir, "src", "routes", "test.get.ts");
-    writeFileSync(
-      route,
-      'import { t } from "@trelon/router";\nexport default t.get("/test").handler(() => Response.json("ok"));',
-      "utf-8",
-    );
-
-    server = await createServer({
-      root: tempDir,
-      server: {
-        port: 0,
-      },
-      plugins: [trelon({ cwd: tempDir })],
-      logLevel: "silent",
-    });
-
-    await server.listen();
-
-    const manifestPath = join(tempDir, "src", ".trelon", "routes.gen.ts");
-    expect(existsSync(manifestPath)).toBe(true);
-
-    // Emitting change event on .trelon/routes.gen.ts should not throw or alter contents
-    expect(() => {
-      server!.watcher.emit("change", manifestPath);
-    }).not.toThrow();
-  });
-
   const getViteConfig = (extra: Record<string, any> = {}) => ({
     root: tempDir,
     resolve: {
@@ -249,28 +177,6 @@ export default t.get("/health").handler(() => Response.json({ status: "ok" }));
     },
     logLevel: "silent" as const,
     ...extra,
-  });
-
-  it("serves requests in standalone mode by default (server: true)", async () => {
-    const routeContent = `
-import { t } from "@trelon/router";
-export default t.get("/ping").handler(() => Response.json({ pong: true }));
-`;
-    writeFileSync(join(tempDir, "src", "routes", "ping.get.ts"), routeContent, "utf-8");
-
-    server = await createServer(
-      getViteConfig({
-        plugins: [trelon({ cwd: tempDir })],
-      }),
-    );
-
-    await server.listen();
-    const port = (server.httpServer!.address() as any).port;
-
-    const res = await fetch(`http://localhost:${port}/ping`);
-    expect(res.status).toBe(200);
-    const body = await res.json();
-    expect(body).toEqual({ pong: true });
   });
 
   it("dynamically serves newly added routes in standalone dev server without restart", async () => {

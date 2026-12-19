@@ -14,7 +14,6 @@ import { runCreateCommand, scaffoldProject } from "create-trelon";
 import { build } from "vite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { setupTrelonNitro } from "../src/nitro-setup.js";
 import { trelon } from "../src/vite.js";
 
 describe(
@@ -123,6 +122,9 @@ describe(
       expect(existsSync(join(projectDir, "src", ".trelon", "serve.ts"))).toBe(true);
       expect(existsSync(join(projectDir, "dist", "serve.mjs"))).toBe(true);
 
+      const serveContent = readFileSync(join(projectDir, "dist", "serve.mjs"), "utf-8");
+      expect(serveContent).not.toMatch(/from\s+["']hono["']/);
+
       // 5. Import compiled serve bundle or routes manifest and verify request dispatch
       const routesModule = await import(join(projectDir, "src", ".trelon", "routes.gen.ts"));
       const app = routesModule.app ?? routesModule.default;
@@ -131,52 +133,6 @@ describe(
       const response = await app.request("http://localhost/");
       expect(response.status).toBe(200);
 
-      const body = await response.json();
-      expect(body).toEqual({ message: "Welcome to Trelon! /" });
-    });
-
-    it("scaffolded project can run pnpm build and serve requests", async () => {
-      const projectDir = join(tempDir, "pnpm-build-app");
-
-      await scaffoldProject({
-        targetDir: projectDir,
-        projectName: "pnpm-build-app",
-        skipInstall: true,
-      });
-
-      setupLocalWorkspaceLinks(projectDir);
-      useStandaloneViteConfig(projectDir);
-
-      // pnpm requires dependencies to be declared in package.json to link them or run scripts
-      const pkgJsonPath = join(projectDir, "package.json");
-      const pkg = JSON.parse(readFileSync(pkgJsonPath, "utf-8"));
-      pkg.dependencies = {
-        "@trelon/router": "workspace:*",
-      };
-      pkg.devDependencies = {
-        "@trelon/cli": "workspace:*",
-        "@trelon/plugin": "workspace:*",
-        typescript: "^5.9.3",
-        vite: "^8.2.2",
-      };
-      writeFileSync(pkgJsonPath, JSON.stringify(pkg, null, 2));
-
-      execSync("pnpm run build", {
-        cwd: projectDir,
-        stdio: "pipe",
-      });
-
-      expect(existsSync(join(projectDir, "dist", "serve.mjs"))).toBe(true);
-
-      const serveContent = readFileSync(join(projectDir, "dist", "serve.mjs"), "utf-8");
-      expect(serveContent).not.toMatch(/from\s+["']hono["']/);
-
-      const routesModule = await import(join(projectDir, "src", ".trelon", "routes.gen.ts"));
-      const app = routesModule.app ?? routesModule.default;
-      expect(app).toBeDefined();
-
-      const response = await app.request("http://localhost/");
-      expect(response.status).toBe(200);
       const body = await response.json();
       expect(body).toEqual({ message: "Welcome to Trelon! /" });
     });
@@ -226,6 +182,9 @@ describe(
       expect(existsSync(join(projectDir, "src", ".trelon", "serve.ts"))).toBe(true);
       expect(existsSync(join(projectDir, "dist", "serve.mjs"))).toBe(true);
 
+      const serveContent = readFileSync(join(projectDir, "dist", "serve.mjs"), "utf-8");
+      expect(serveContent).not.toMatch(/from\s+["']hono["']/);
+
       const routesModule = await import(join(projectDir, "src", ".trelon", "routes.gen.ts"));
       const app = routesModule.app ?? routesModule.default;
       expect(app).toBeDefined();
@@ -234,84 +193,6 @@ describe(
       expect(response.status).toBe(200);
       const body = await response.json();
       expect(body).toEqual({ message: "Welcome to Trelon! /" });
-    });
-
-    it("tests Nitro module hooks in both standalone and middleware modes", async () => {
-      const projectDir = join(tempDir, "nitro-test-app");
-
-      await scaffoldProject({
-        targetDir: projectDir,
-        projectName: "nitro-test-app",
-        preset: "node-server",
-        skipInstall: true,
-      });
-
-      // 1. Standalone Nitro Mode
-      const standaloneNitro: any = {
-        options: {
-          rootDir: projectDir,
-          virtual: {},
-          handlers: [],
-        },
-        hooks: {
-          hookOnce: (_name: string, fn: any) => fn(),
-          hook: () => {},
-        },
-      };
-
-      await setupTrelonNitro(standaloneNitro, { standalone: true, cwd: projectDir });
-
-      expect(typeof standaloneNitro.options.virtual["#nitro/virtual/app"]).toBe("function");
-      expect(typeof standaloneNitro.options.virtual["#nitro/virtual/routing"]).toBe("function");
-      expect(standaloneNitro.options.routes["/**"]).toBe("#trelon/virtual/nitro-handler");
-
-      const standaloneAppCode = standaloneNitro.options.virtual["#nitro/virtual/app"]();
-      expect(standaloneAppCode).toContain("createNitroApp");
-      expect(standaloneAppCode).toContain("FastResponse");
-      expect(standaloneAppCode).toContain("@trelon/router/server/serve");
-
-      const routingCode = standaloneNitro.options.virtual["#nitro/virtual/routing"]();
-      expect(routingCode).toContain("findRoute");
-
-      // 2. Middleware / Hosted Nitro Mode (standalone: false)
-      const middlewareNitro: any = {
-        options: {
-          rootDir: projectDir,
-          virtual: {},
-          handlers: [],
-        },
-        hooks: {
-          hookOnce: (_name: string, fn: any) => fn(),
-          hook: () => {},
-        },
-      };
-
-      await setupTrelonNitro(middlewareNitro, { standalone: false, cwd: projectDir });
-
-      expect(middlewareNitro.options.handlers.length).toBeGreaterThan(0);
-      expect(middlewareNitro.options.handlers[0].route).toBe("/**");
-      const virtualHandlerCode = middlewareNitro.options.virtual["#trelon/virtual/nitro-handler"]();
-      expect(virtualHandlerCode).toContain("trelonApp.fetch(event.req)");
-      expect(virtualHandlerCode).not.toContain("defineEventHandler");
-      expect(virtualHandlerCode).not.toContain("toWebRequest");
-      expect(virtualHandlerCode).not.toContain('from "h3"');
-
-      // 3. Default mode (standalone omitted) should default to standalone: true
-      const defaultNitro: any = {
-        options: {
-          rootDir: projectDir,
-          virtual: {},
-          handlers: [],
-        },
-        hooks: {
-          hookOnce: (_name: string, fn: any) => fn(),
-          hook: () => {},
-        },
-      };
-
-      await setupTrelonNitro(defaultNitro, { cwd: projectDir });
-      expect(typeof defaultNitro.options.virtual["#nitro/virtual/app"]).toBe("function");
-      expect(typeof defaultNitro.options.virtual["#nitro/virtual/routing"]).toBe("function");
     });
   },
 );

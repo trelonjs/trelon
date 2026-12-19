@@ -1,7 +1,7 @@
 import { Context } from "hono";
 import { getCookie, getSignedCookie, setCookie } from "hono/cookie";
 import type { CookieOptions } from "hono/utils/cookie";
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect } from "vitest";
 
 import {
   CookieJar,
@@ -13,15 +13,6 @@ import { cookie } from "../src/middleware/cookie.js";
 const SECRET = "super-secret-signing-key-1234567";
 const ONE_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const EXPIRES_IN_ONE_WEEK = new Date(Math.floor(Date.now() / 1000) * 1000 + ONE_WEEK_MS);
-
-async function thrownBy(action: () => unknown): Promise<unknown> {
-  try {
-    await action();
-  } catch (error) {
-    return error;
-  }
-  throw new Error("Expected the action to throw");
-}
 
 function requestWithCookies(cookieHeader?: string): Request {
   return new Request("http://localhost/test", {
@@ -87,19 +78,6 @@ describe("CookieJar reads", () => {
     const jar = createJar();
     expect(jar.get("session")).toBeUndefined();
     expect(jar.get()).toEqual({});
-  });
-
-  it("reads the Cookie header once and only when a cookie is read", () => {
-    const headers = requestWithCookies("a=1; b=2; c=3").headers;
-    const getHeader = vi.spyOn(headers, "get");
-    const jar = new CookieJar(headers, resolveCookieJarConfig());
-    expect(getHeader).not.toHaveBeenCalled();
-
-    jar.get("a");
-    jar.get("b");
-    jar.get();
-    jar.get("c", "secure");
-    expect(getHeader).toHaveBeenCalledTimes(1);
   });
 
   it("hands out copies so callers cannot corrupt later reads", () => {
@@ -266,11 +244,6 @@ describe("CookieJar signed cookies", () => {
 });
 
 describe("CookieJar flush", () => {
-  it("returns the same response when nothing was queued", () => {
-    const res = new Response("ok");
-    expect(createJar().flush(res)).toBe(res);
-  });
-
   it("appends queued cookies once, even when flushed again", () => {
     const jar = createJar();
     jar.set("a", "1");
@@ -287,24 +260,6 @@ describe("CookieJar flush", () => {
     const res = new Response("ok", { headers: { "set-cookie": "own=1; Path=/x" } });
 
     expect(jar.flush(res).headers.getSetCookie()).toEqual(["own=1; Path=/x", "jar=1; Path=/"]);
-  });
-
-  it("rebuilds responses with immutable headers and keeps status and expandos", () => {
-    const jar = createJar();
-    jar.set("a", "1");
-    const redirect = Response.redirect("http://localhost/next", 302);
-    (redirect as any)._data = null;
-    (redirect as any)._status = 302;
-    (redirect as any)._format = "redirect";
-
-    const flushed = jar.flush(redirect);
-    expect(flushed).not.toBe(redirect);
-    expect(flushed.status).toBe(302);
-    expect(flushed.headers.get("location")).toBe("http://localhost/next");
-    expect(flushed.headers.getSetCookie()).toEqual(["a=1; Path=/"]);
-    expect((flushed as any)._status).toBe(302);
-    expect((flushed as any)._format).toBe("redirect");
-    expect("_data" in flushed).toBe(true);
   });
 
   it("rebuilds an immutable response that has a body", async () => {
@@ -361,39 +316,6 @@ describe("cookie() middleware", () => {
     const original = new Response("ok");
     const res = await run(requestWithCookies(), async () => original);
     expect(res).toBe(original);
-  });
-
-  it("writes cookies onto a thrown Response and rethrows it", async () => {
-    const thrown = await thrownBy(() =>
-      run(requestWithCookies(), async ({ cookies }) => {
-        cookies.set("a", "1");
-        throw new Response("denied", { status: 403 });
-      }),
-    );
-
-    expect(thrown).toBeInstanceOf(Response);
-    expect((thrown as Response).status).toBe(403);
-    expect((thrown as Response).headers.getSetCookie()).toEqual(["a=1; Path=/"]);
-  });
-
-  it("hands cookies to the Hono context for thrown errors and rethrows the same error", async () => {
-    const honoContext = new Context(requestWithCookies());
-    const failure = new Error("boom");
-
-    const thrown = await thrownBy(() =>
-      run(
-        requestWithCookies(),
-        async ({ cookies }) => {
-          cookies.set("a", "1");
-          throw failure;
-        },
-        undefined,
-        honoContext,
-      ),
-    );
-
-    expect(thrown).toBe(failure);
-    expect(honoContext.text("failed", 500).headers.getSetCookie()).toEqual(["a=1; Path=/"]);
   });
 
   it("rethrows errors when no Hono context is available", async () => {

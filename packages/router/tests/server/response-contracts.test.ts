@@ -116,6 +116,50 @@ describe("Response Contracts & Validation Pipeline", () => {
     expect(onErrorSpy).not.toHaveBeenCalled();
   });
 
+  it("throws ResponseValidationError and returns 500 when an async .returns() schema fails", async () => {
+    const asyncUserSchema: StandardSchemaV1<unknown, { id: string; name: string }> = {
+      "~standard": {
+        version: 1,
+        vendor: "test",
+        validate: async (value) => {
+          if (typeof value === "object" && value !== null && "id" in value && "name" in value) {
+            return { value: value as { id: string; name: string } };
+          }
+          return {
+            issues: [{ message: "Expected user object with id and name", path: ["id"] }],
+          };
+        },
+      },
+    };
+
+    const route = t
+      .get("/async-user-invalid")
+      .returns({
+        200: asyncUserSchema,
+      })
+      .handler(async () => {
+        return ok({ id: "u-123" } as any);
+      });
+
+    const app = createTrelonApp({
+      routes: {
+        "/async-user-invalid": {
+          GET: route,
+        },
+      },
+    });
+
+    const res = await app.request("/async-user-invalid");
+    expect(res.status).toBe(500);
+    const body = await res.json();
+    expect(body.message).toBe("Response Validation Failed");
+    expect(body.status).toBe(200);
+    expect(body.data).toEqual({ id: "u-123" });
+    expect(body.issues).toEqual([
+      { message: "Expected user object with id and name", path: ["id"] },
+    ]);
+  });
+
   it("validates cloned response body when handler returns standard Response without _data", async () => {
     const route = t
       .get("/raw-response")
