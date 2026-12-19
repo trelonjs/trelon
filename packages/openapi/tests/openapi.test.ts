@@ -1117,4 +1117,35 @@ export default t
       expect(doc.paths?.["/posts/{category}"]?.get?.summary).toBe("Posts by optional category");
     }
   });
+
+  it("keeps tsconfig ambient declarations available for response inference", async () => {
+    const cwd = makeTempApp();
+    writeFileSync(
+      join(cwd, "src/ambient.d.ts"),
+      "declare function ambientPayload(): { fromAmbient: boolean };\n",
+    );
+    writeFileSync(
+      join(cwd, "src/routes/ambient.get.ts"),
+      `import { t } from "@trelon/router";
+import { ok } from "@trelon/router/reply";
+
+export default t.get("/ambient").handler(() => ok(ambientPayload()));
+`,
+    );
+
+    const config = resolveConfig({
+      plugins: [openapi({ title: "Ambient API", version: "1.0.0" })],
+    });
+    const runner = createManifestRunner();
+    try {
+      await runner.run({ cwd, config, watch: false });
+    } finally {
+      runner.dispose();
+    }
+
+    const doc = JSON.parse(readFileSync(join(cwd, "src/.trelon/openapi.json"), "utf-8"));
+    const schema =
+      doc.paths["/api/ambient"].get.responses["200"].content["application/json"].schema;
+    expect(schema.properties.fromAmbient).toEqual({ type: "boolean" });
+  }, 30_000);
 });

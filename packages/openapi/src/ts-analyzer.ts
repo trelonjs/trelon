@@ -122,9 +122,10 @@ export function createTsAnalyzer(options: {
   if (tsconfigPath && ts.sys.fileExists(tsconfigPath)) {
     const configFile = ts.readConfigFile(tsconfigPath, ts.sys.readFile);
     const parsed = ts.parseJsonConfigFileContent(configFile.config, ts.sys, dirname(tsconfigPath));
-    rootNames = parsed.fileNames.includes(options.routesGenPath)
-      ? parsed.fileNames
-      : [...parsed.fileNames, options.routesGenPath];
+    const ambientDeclarations = parsed.fileNames.filter(
+      (fileName) => fileName !== options.routesGenPath && fileName.endsWith(".d.ts"),
+    );
+    rootNames = [options.routesGenPath, ...ambientDeclarations];
     compilerOptions = { ...parsed.options, noEmit: true };
   }
 
