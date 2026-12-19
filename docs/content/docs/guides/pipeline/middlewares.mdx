@@ -101,7 +101,7 @@ export default t
 ```
 
 <Callout type="warn" title="Layout IDs are the generated LayoutTree keys, including `/*`">
-  The string you pass to `middleware()` must be a key of the generated `LayoutTree` — the same
+  The string you pass to `middleware()` must be a key of the generated `RouterRegister["LayoutTree"]` — the same
   string you pass to `t.layout()`. That includes the `/*` suffix. Use `"/admin/*"` for
   `src/routes/admin.ts`, `"/*"` for the root `src/routes/$.ts`, and `"/_authenticated/*"` for the
   pathless `src/routes/_authenticated.ts`.

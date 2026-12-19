@@ -218,6 +218,47 @@ export default t.get("/one").handler(() => Response.json({ one: true }));
     expect(await res2.json()).toEqual({ two: true });
   });
 
+  it("refreshes the dev handler when a non-route module imported by a route changes", async () => {
+    const helperDir = join(tempDir, "src", "services");
+    mkdirSync(helperDir, { recursive: true });
+    const helperPath = join(helperDir, "greeting.ts");
+    writeFileSync(helperPath, 'export const greeting = () => "v1";\n', "utf-8");
+
+    writeFileSync(
+      join(tempDir, "src", "routes", "greet.get.ts"),
+      `import { t } from "@trelon/router";
+import { greeting } from "../services/greeting.js";
+export default t.get("/greet").handler(() => Response.json({ version: greeting() }));
+`,
+      "utf-8",
+    );
+
+    server = await createServer(
+      getViteConfig({
+        plugins: [trelon({ cwd: tempDir })],
+      }),
+    );
+
+    await server.listen();
+    const port = (server.httpServer!.address() as any).port;
+
+    const res1 = await fetch(`http://localhost:${port}/greet`);
+    expect(res1.status).toBe(200);
+    expect(await res1.json()).toEqual({ version: "v1" });
+
+    writeFileSync(helperPath, 'export const greeting = () => "v2";\n', "utf-8");
+    server.watcher.emit("change", helperPath);
+
+    await vi.waitFor(
+      async () => {
+        const res2 = await fetch(`http://localhost:${port}/greet`);
+        expect(res2.status).toBe(200);
+        expect(await res2.json()).toEqual({ version: "v2" });
+      },
+      { timeout: 5000 },
+    );
+  });
+
   it("passing server: false disables dev connect middleware interception but preserves generation and watch", async () => {
     const routeContent = `
 import { t } from "@trelon/router";

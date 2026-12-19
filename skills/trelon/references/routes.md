@@ -166,8 +166,8 @@ differently: `admin/health_` targets a nonexistent `health` layout and silently 
 
 Three rules keep this honest:
 
-- **Verify the chain, do not assume it.** After adding a breakout, regenerate and read `layouts` for
-  that entry in `routes.gen.ts` — it is the compiler's own answer.
+- **Verify the chain, do not assume it.** After adding a breakout, regenerate and read the entry in
+  `routeLayouts` in `routes.gen.ts` — it is the compiler's own answer.
 - **Breakouts are the exception, not the layout tool.** One endpoint escaping a guarded branch is a
   legitimate probe or a public webhook. Many breakouts under one prefix means the branch boundary is
   wrong: move the public routes to their own prefix instead.
@@ -176,7 +176,7 @@ Three rules keep this honest:
 
 ### How this differs from TanStack Router
 
-Trelon borrows TanStack's `segment_` spelling but binds it to an explicit `LayoutTree` key, so the two
+Trelon borrows TanStack's `segment_` spelling but binds it to an explicit `RouterRegister["LayoutTree"]` key, so the two
 differ on leaf segments. Running TanStack's own generator over the same filenames:
 
 | File                      | TanStack Router                     | Trelon                                        |
@@ -209,7 +209,7 @@ on the mid-segment and directory forms (`posts_.…`, `tasks/$id_.…`).
 ## Verify
 
 1. `trelon generate` reports no collisions or mismatches.
-2. `tsc --noEmit` passes — layout IDs are `LayoutTree` keys, and every `.use()` mount is branch-legal.
-3. `routes.gen.ts` shows the `layouts` array you expected for each new route, including breakouts.
+2. `tsc --noEmit` passes — layout IDs are `RouterRegister["LayoutTree"]` keys, and every `.use()` mount is branch-legal.
+3. `routes.gen.ts` shows the `routeLayouts` array you expected for each new route, including breakouts.
 4. `curl -i` each new path returns the intended status, and `curl -i` on a wrong method returns `404`
    or `405`, not a handler response.

@@ -143,16 +143,31 @@ This is where Trelon diverges from TanStack Router, which detaches on the leaf t
 because no `health` layout exists to drop. Both agree on the directory and mid-segment forms
 (`posts_.…`, `tasks/$id_.…`).
 
-After adding or moving files, regenerate and read the chain the compiler actually built — every route
-entry in `routes.gen.ts` lists its `layouts`, which is the authoritative answer:
+After adding or moving files, regenerate and read the chain the compiler actually built —
+`routeLayouts` in `routes.gen.ts` lists each route's layout IDs, while `routeManifest.routes` maps
+each path and method directly to its route definition:
 
 ```bash
 trelon generate
 ```
 
 ```ts title="src/.trelon/routes.gen.ts (generated excerpt)"
-"/admin/health": { GET: { layouts: ["/*"], route: route_5 } },      // breakout: admin skipped
-"/admin/reports": { POST: { layouts: ["/*", "/admin/*"], route: route_6 } },
+const routeLayouts = {
+  "/admin/health": { GET: ["/*"] }, // breakout: admin skipped
+  "/admin/reports": { POST: ["/*", "/admin/*"] },
+} as const;
+
+export const routeManifest = {
+  layouts: {
+    "/*": layout_0,
+    "/admin/*": layout_1,
+  },
+  routes: {
+    "/admin/health": { GET: route_5 },
+    "/admin/reports": { POST: route_6 },
+  },
+  routeLayouts,
+} as const;
 ```
 
 ---
@@ -254,7 +269,7 @@ file.
 
 1. `trelon generate && tsc --noEmit` — zero diagnostics, no route collisions, no branch-mount errors.
 2. Read `routes.gen.ts` and confirm each guard sits on the branch you intended: breakout routes show
-   the shortened `layouts` array.
+   the shortened `routeLayouts` array.
 3. Request the matrix for one resource — `GET` collection, `POST` create, `GET` item, `PATCH` item,
    `DELETE` item, plus one unauthenticated call: expect `200`, `201`, `200`, `200`, `204`, `401`.
 4. Grep for the guard's decision (for example `unauthorized(`) and confirm it appears once, in a

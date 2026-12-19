@@ -150,7 +150,7 @@ export default t.get("/admin/status").handler(() => ok({ status: "ok" }));
 - For the same reason `tasks/$id_.complete.patch.ts` drops `tasks/$id.ts` but keeps `tasks.ts`: the
   `tasks/` layout above the skipped one is untouched.
 
-After adding a breakout, run `trelon generate` and read that route's `layouts` array in
+After adding a breakout, run `trelon generate` and read that route's entry in `routeLayouts` in
 `routes.gen.ts`; it is the compiler's authoritative answer. Breakouts are route-only — a layout file
 ending in `_` is a generation error, so use a pathless group for parallel chains.
 

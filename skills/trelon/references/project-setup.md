@@ -186,6 +186,6 @@ trelon generate -c trelon.config.ts
 ## Verify
 
 1. `trelon generate` exits clean (no collisions, no path mismatches).
-2. `${serverDir}/.trelon/routes.gen.ts` exports `app`, `routeManifest`, and `AppManifest`.
+2. `${serverDir}/.trelon/routes.gen.ts` exports `app`, `routeManifest`, `RouteManifest`, and `AppManifest`.
 3. `tsc --noEmit` passes; `ctx.db` and `state.user` autocomplete in a handler.
 4. `pnpm dev` serves a route over HTTP, and `basePath` (if set) prefixes it.

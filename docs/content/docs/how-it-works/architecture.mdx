@@ -61,21 +61,47 @@ Because this file has no knowledge of your routes, it is safe to import from tes
 `routes.gen.ts` imports your definition plus every discovered route and layout, then compiles them into a Hono instance:
 
 ```ts title="src/.trelon/routes.gen.ts (generated)"
+const layoutParents = {/* … */} as const;
+
+const routeLayouts = {
+  "/health": { GET: ["/*"] },
+  "/users": { GET: ["/*"] },
+  "/users/:id": { GET: ["/*"] },
+} as const;
+
+export const routeManifest = {
+  layouts: {/* … */},
+  routes: {/* … */},
+  routeLayouts,
+} as const;
+
+export type RouteManifest = typeof routeManifest;
+export type AppManifest = RouteManifest;
+
+export { trelon };
 export const app = createTrelonApp(routeManifest, trelon);
 export default app;
+export const createApp = (overrideTrelon?: typeof trelon) =>
+  createTrelonApp(routeManifest, overrideTrelon ?? trelon);
 
-export type AppManifest = RouteManifest;
-export type RoutePath = "/health" | "/users" | "/users/:id" | /* … */;
-export type LayoutHierarchy = { … };
-export type AppContext = typeof trelon.$Infer.Context;
+declare module "@trelon/router" {
+  interface RouterRegister {
+    AppContext: typeof trelon.$Infer.Context;
+    LayoutTree: {/* … */};
+    LayoutHierarchy: typeof layoutParents;
+    RouteByPathMethod: typeof routeLayouts;
+    RoutePath: keyof typeof routeLayouts;
+  }
+}
 ```
 
-It exports four things you will actually use:
+It exports four runtime/type values and one ambient augmentation:
 
 - **`app`** — the runnable Hono instance (also the default export)
 - **`createApp`** — builds an `app` against an override `TrelonDefinition`, for tests
-- **`routeManifest`** — the composed route table
-- **`AppManifest`**, **`RoutePath`**, **`LayoutHierarchy`**, **`AppContext`** — ambient types
+- **`routeManifest`** — the composed route table (`layouts`, `routes`, and `routeLayouts`)
+- **`RouteManifest`**, **`AppManifest`** — exported manifest types (`AppManifest` is an alias of `RouteManifest`)
+- **`RouterRegister` augmentation** — registers ambient `AppContext`, `LayoutTree`, `LayoutHierarchy`, `RouteByPathMethod`, and `RoutePath` on `@trelon/router`
 
 Because the file lives inside `src/`, a standard `"include": ["src/**/*"]` in `tsconfig.json` picks up the ambient augmentations automatically. You never import them to use them.
 

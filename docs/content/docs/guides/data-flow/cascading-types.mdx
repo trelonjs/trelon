@@ -102,7 +102,7 @@ return jar.flush(await next.provide({ cookies: jar }));
 
 ## 4. Where the Types Come From
 
-No imports needed: the generated `LayoutHierarchy` records each layout's parent chain, and the builder assembles `state` and services from it. See [Type-Safety Model](/docs/how-it-works/type-safety-model).
+No imports needed: the generated `RouterRegister["LayoutHierarchy"]` augmentation in `src/.trelon/routes.gen.ts` records each layout's parent chain, and the builder assembles `state` and services from it. See [Type-Safety Model](/docs/how-it-works/type-safety-model).
 
 ---
 

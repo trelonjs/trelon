@@ -32,7 +32,7 @@ or an HTTP response. Start by searching this page for the exact text.
 
 ### `Argument of type '"/admin"' is not assignable to parameter of type '"/*" | "/admin/*" | ...'`
 
-You called `middleware()` with a layout ID that is not a generated `LayoutTree` key. The keys include
+You called `middleware()` with a layout ID that is not a generated `RouterRegister["LayoutTree"]` key. The keys include
 the `/*` suffix:
 
 ```ts
@@ -43,8 +43,8 @@ const guard = middleware("/admin", handler);
 const guard = middleware("/admin/*", handler);
 ```
 
-The valid IDs are exactly the strings you pass to `t.layout()`, and they are visible in the generated
-`LayoutTree` type in `src/.trelon/routes.gen.ts`.
+The valid IDs are exactly the strings you pass to `t.layout()`, and they are visible in the
+`LayoutTree` property of the `RouterRegister` augmentation in `src/.trelon/routes.gen.ts`.
 
 ### `Property 'use' does not exist on type 'RouteValidationBuilder<...>'`
 

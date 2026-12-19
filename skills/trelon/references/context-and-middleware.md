@@ -200,7 +200,7 @@ export const withReport = middleware()
   });
 ```
 
-**Branch IDs are generated `LayoutTree` keys and keep the `/*` suffix.** `middleware("/admin")` does not
+**Branch IDs are generated `RouterRegister["LayoutTree"]` keys (augmented in `routes.gen.ts`) and keep the `/*` suffix.** `middleware("/admin")` does not
 compile; `middleware("/admin/*")` does. `"/*"` is the root layout, `"/_authenticated/*"` a pathless one.
 
 **A layout cannot mount middleware scoped to its own branch.** `middleware("/admin/*")` mounted inside
@@ -345,5 +345,5 @@ export default t
 1. `trelon generate && tsc --noEmit` — branch IDs resolve, no circular layout types.
 2. Each middleware's decision appears once: `rg "unauthorized\(" src` should show the guard, not every
    handler that relies on it.
-3. `routes.gen.ts` confirms which layouts wrap each route, and therefore which guards run.
+3. `routeLayouts` in `routes.gen.ts` confirms which layouts wrap each route, and therefore which guards run.
 4. Without credentials, guarded paths return `401`; with a valid but insufficient principal, `403`.

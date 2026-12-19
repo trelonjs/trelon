@@ -245,7 +245,10 @@ export const trelonPlugin = createUnplugin(
         async configureServer(server: ViteDevServer) {
           viteServer = server;
 
-          const onFileEvent = (file: string) => regenerateIfAffected(file);
+          const onFileEvent = (file: string) => {
+            devHandler = undefined;
+            return regenerateIfAffected(file);
+          };
           for (const event of ["add", "unlink", "change", "addDir", "unlinkDir"]) {
             server.watcher.on(event, onFileEvent);
           }
