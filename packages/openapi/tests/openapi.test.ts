@@ -351,10 +351,7 @@ describe("@trelon/openapi end-to-end", () => {
         layouts: {},
         routes: {
           "/users": {
-            GET: {
-              layouts: [],
-              route: t.get("/users").handler(() => ok({ users: [] })),
-            },
+            GET: t.get("/users").handler(() => ok({ users: [] })),
           },
         },
       },
@@ -375,70 +372,46 @@ describe("@trelon/openapi end-to-end", () => {
         layouts: {},
         routes: {
           "/files/*": {
-            GET: {
-              layouts: [],
-              route: t.get("/files/*").handler(() => ok({ ok: true })),
-            },
+            GET: t.get("/files/*").handler(() => ok({ ok: true })),
           },
           "/upload-form": {
-            POST: {
-              layouts: [],
-              route: t
-                .post("/upload-form")
-                .body(formSchema, "form")
-                .handler(() => ok({ ok: true })),
-            },
+            POST: t
+              .post("/upload-form")
+              .body(formSchema, "form")
+              .handler(() => ok({ ok: true })),
           },
           "/upload-text": {
-            POST: {
-              layouts: [],
-              route: t
-                .post("/upload-text")
-                .body(textSchema, "text")
-                .handler(() => ok({ ok: true })),
-            },
+            POST: t
+              .post("/upload-text")
+              .body(textSchema, "text")
+              .handler(() => ok({ ok: true })),
           },
           "/upload-raw": {
-            POST: {
-              layouts: [],
-              route: t
-                .post("/upload-raw")
-                .body(rawSchema, "raw")
-                .handler(() => ok({ ok: true })),
-            },
+            POST: t
+              .post("/upload-raw")
+              .body(rawSchema, "raw")
+              .handler(() => ok({ ok: true })),
           },
           "/upload-url": {
-            POST: {
-              layouts: [],
-              route: t
-                .post("/upload-url")
-                .body(urlencodedSchema, "urlencoded")
-                .handler(() => ok({ ok: true })),
-            },
+            POST: t
+              .post("/upload-url")
+              .body(urlencodedSchema, "urlencoded")
+              .handler(() => ok({ ok: true })),
           },
           "/webhook": {
-            ANY: {
-              layouts: [],
-              route: t
-                .any("/webhook", ["GET", "POST"])
-                .meta(openapiMeta({ operationId: "handleWebhook" }))
-                .handler(() => ok({ ok: true })),
-            },
+            ANY: t
+              .any("/webhook", ["GET", "POST"])
+              .meta(openapiMeta({ operationId: "handleWebhook" }))
+              .handler(() => ok({ ok: true })),
           },
           "/catch-all-hidden": {
-            ALL: {
-              layouts: [],
-              route: t.all("/catch-all-hidden").handler(() => ok({ ok: true })),
-            },
+            ALL: t.all("/catch-all-hidden").handler(() => ok({ ok: true })),
           },
           "/catch-all-shown": {
-            ALL: {
-              layouts: [],
-              route: t
-                .all("/catch-all-shown")
-                .meta(openapiMeta({ summary: "Catch all", operationId: "catchAll" }))
-                .handler(() => ok({ ok: true })),
-            },
+            ALL: t
+              .all("/catch-all-shown")
+              .meta(openapiMeta({ summary: "Catch all", operationId: "catchAll" }))
+              .handler(() => ok({ ok: true })),
           },
         },
       },
@@ -449,64 +422,43 @@ describe("@trelon/openapi end-to-end", () => {
         layouts: {},
         routes: {
           "/catch-all-shown": {
-            ALL: {
-              layouts: [],
-              route: t
-                .all("/catch-all-shown")
-                .meta(openapiMeta({ summary: "Catch all", operationId: "catchAll" }))
-                .handler(() => ok({ ok: true })),
-            },
+            ALL: t
+              .all("/catch-all-shown")
+              .meta(openapiMeta({ summary: "Catch all", operationId: "catchAll" }))
+              .handler(() => ok({ ok: true })),
           },
           "/webhook": {
-            ANY: {
-              layouts: [],
-              route: t
-                .any("/webhook", ["GET", "POST"])
-                .meta(openapiMeta({ operationId: "handleWebhook" }))
-                .handler(() => ok({ ok: true })),
-            },
+            ANY: t
+              .any("/webhook", ["GET", "POST"])
+              .meta(openapiMeta({ operationId: "handleWebhook" }))
+              .handler(() => ok({ ok: true })),
           },
           "/upload-url": {
-            POST: {
-              layouts: [],
-              route: t
-                .post("/upload-url")
-                .body(urlencodedSchema, "urlencoded")
-                .handler(() => ok({ ok: true })),
-            },
+            POST: t
+              .post("/upload-url")
+              .body(urlencodedSchema, "urlencoded")
+              .handler(() => ok({ ok: true })),
           },
           "/upload-raw": {
-            POST: {
-              layouts: [],
-              route: t
-                .post("/upload-raw")
-                .body(rawSchema, "raw")
-                .handler(() => ok({ ok: true })),
-            },
+            POST: t
+              .post("/upload-raw")
+              .body(rawSchema, "raw")
+              .handler(() => ok({ ok: true })),
           },
           "/upload-text": {
-            POST: {
-              layouts: [],
-              route: t
-                .post("/upload-text")
-                .body(textSchema, "text")
-                .handler(() => ok({ ok: true })),
-            },
+            POST: t
+              .post("/upload-text")
+              .body(textSchema, "text")
+              .handler(() => ok({ ok: true })),
           },
           "/upload-form": {
-            POST: {
-              layouts: [],
-              route: t
-                .post("/upload-form")
-                .body(formSchema, "form")
-                .handler(() => ok({ ok: true })),
-            },
+            POST: t
+              .post("/upload-form")
+              .body(formSchema, "form")
+              .handler(() => ok({ ok: true })),
           },
           "/files/*": {
-            GET: {
-              layouts: [],
-              route: t.get("/files/*").handler(() => ok({ ok: true })),
-            },
+            GET: t.get("/files/*").handler(() => ok({ ok: true })),
           },
         },
       },
@@ -599,20 +551,18 @@ describe("@trelon/openapi end-to-end", () => {
         },
         routes: {
           "/admin/reports": {
-            POST: {
-              layouts: ["/admin/*"],
-              route: t
-                .post("/admin/reports")
-                .use(requirePaidPlan)
-                .handler(() => ok({ created: true })),
-            },
+            POST: t
+              .post("/admin/reports")
+              .use(requirePaidPlan)
+              .handler(() => ok({ created: true })),
           },
           "/billing/invoices": {
-            GET: {
-              layouts: ["/billing/*"],
-              route: t.get("/billing/invoices").handler(() => ok({ invoices: [] })),
-            },
+            GET: t.get("/billing/invoices").handler(() => ok({ invoices: [] })),
           },
+        },
+        routeLayouts: {
+          "/admin/reports": { POST: ["/admin/*"] },
+          "/billing/invoices": { GET: ["/billing/*"] },
         },
       },
     });
@@ -856,35 +806,27 @@ export default t
         },
         routes: {
           "/unvalidated/:id": {
-            GET: {
-              layouts: [],
-              route: t.get("/unvalidated/:id").handler(() => ok({ ok: true })),
-            },
+            GET: t.get("/unvalidated/:id").handler(() => ok({ ok: true })),
           },
           "/validated/items": {
-            GET: {
-              layouts: ["/validated/*"],
-              route: t
-                .get("/validated/items")
-                .meta(openapiMeta({ responses: { 422: { description: "Invalid query" } } }))
-                .handler(() => ok({ items: [] })),
-            },
+            GET: t
+              .get("/validated/items")
+              .meta(openapiMeta({ responses: { 422: { description: "Invalid query" } } }))
+              .handler(() => ok({ items: [] })),
           },
           "/custom-422": {
-            POST: {
-              layouts: [],
-              route: t
-                .post("/custom-422")
-                .body(z.object({ name: z.string() }))
-                .meta(
-                  openapiMeta({
-                    responses: { 422: { description: "Custom validation", schema: custom422 } },
-                  }),
-                )
-                .handler(() => ok({ ok: true })),
-            },
+            POST: t
+              .post("/custom-422")
+              .body(z.object({ name: z.string() }))
+              .meta(
+                openapiMeta({
+                  responses: { 422: { description: "Custom validation", schema: custom422 } },
+                }),
+              )
+              .handler(() => ok({ ok: true })),
           },
         },
+        routeLayouts: { "/validated/items": { GET: ["/validated/*"] } },
       },
     });
 
@@ -923,10 +865,7 @@ export default t
       manifest: {
         routes: {
           "/ping": {
-            GET: {
-              layouts: [],
-              route: t.get("/ping").handler(() => ok({ pong: true })),
-            },
+            GET: t.get("/ping").handler(() => ok({ pong: true })),
           },
         },
       },
@@ -944,14 +883,11 @@ export default t
       manifest: {
         routes: {
           "/reports": {
-            POST: {
-              layouts: [],
-              route: t
-                .post("/reports")
-                .use(tenantBodyMw)
-                .body(z.object({ title: z.string(), urgent: z.boolean().optional() }))
-                .handler(() => ok({ created: true })),
-            },
+            POST: t
+              .post("/reports")
+              .use(tenantBodyMw)
+              .body(z.object({ title: z.string(), urgent: z.boolean().optional() }))
+              .handler(() => ok({ created: true })),
           },
         },
       },
@@ -988,13 +924,10 @@ export default t
       manifest: {
         routes: {
           "/posts/:year?/:month?": {
-            GET: {
-              layouts: [],
-              route: t
-                .get("/posts/:year?/:month?")
-                .query(PaginationQuery)
-                .handler(() => ok({ posts: [] })),
-            },
+            GET: t
+              .get("/posts/:year?/:month?")
+              .query(PaginationQuery)
+              .handler(() => ok({ posts: [] })),
           },
         },
       },
@@ -1016,10 +949,7 @@ export default t
       manifest: {
         routes: {
           "/a/:x?/b": {
-            GET: {
-              layouts: [],
-              route: t.get("/a/:x?/b").handler(() => ok({ ok: true })),
-            },
+            GET: t.get("/a/:x?/b").handler(() => ok({ ok: true })),
           },
         },
       },
@@ -1035,22 +965,16 @@ export default t
         routes: {
           // Declared first so the automatic envelope is allocated before the user schema exists.
           "/validated": {
-            GET: {
-              layouts: [],
-              route: t
-                .get("/validated")
-                .query(z.object({ q: z.string() }))
-                .handler(() => ok({})),
-            },
+            GET: t
+              .get("/validated")
+              .query(z.object({ q: z.string() }))
+              .handler(() => ok({})),
           },
           "/contract": {
-            GET: {
-              layouts: [],
-              route: t
-                .get("/contract")
-                .returns({ 200: userValidationError })
-                .handler(() => ok({ custom: "x" })),
-            },
+            GET: t
+              .get("/contract")
+              .returns({ 200: userValidationError })
+              .handler(() => ok({ custom: "x" })),
           },
         },
       },
@@ -1073,15 +997,13 @@ export default t
         layouts: { "/l/*": layout },
         routes: {
           "/l/x": {
-            GET: {
-              layouts: ["/l/*"],
-              route: t
-                .get("/l/x")
-                .query(z.object({ locale: z.string().optional() }))
-                .handler(() => ok({})),
-            },
+            GET: t
+              .get("/l/x")
+              .query(z.object({ locale: z.string().optional() }))
+              .handler(() => ok({})),
           },
         },
+        routeLayouts: { "/l/x": { GET: ["/l/*"] } },
       },
     });
 
@@ -1101,14 +1023,11 @@ export default t
       manifest: {
         routes: {
           "/upload": {
-            POST: {
-              layouts: [],
-              route: t
-                .post("/upload")
-                .use(formMw)
-                .body(z.object({ a: z.string() }), "urlencoded")
-                .handler(() => ok({})),
-            },
+            POST: t
+              .post("/upload")
+              .use(formMw)
+              .body(z.object({ a: z.string() }), "urlencoded")
+              .handler(() => ok({})),
           },
         },
       },
@@ -1129,14 +1048,8 @@ export default t
         manifest: {
           routes: {
             "/search": {
-              QUERY: {
-                layouts: [],
-                route: t.query("/search").handler(() => ok({ results: [] })),
-              },
-              GET: {
-                layouts: [],
-                route: t.get("/search").handler(() => ok({ results: [] })),
-              },
+              QUERY: t.query("/search").handler(() => ok({ results: [] })),
+              GET: t.get("/search").handler(() => ok({ results: [] })),
             },
           },
         },
@@ -1163,8 +1076,8 @@ export default t
     const optionalFirst = await generateOpenApi({
       manifest: {
         routes: {
-          "/posts/:category?": { GET: { layouts: [], route: optionalRoute } },
-          "/posts": { GET: { layouts: [], route: exactRoute } },
+          "/posts/:category?": { GET: optionalRoute },
+          "/posts": { GET: exactRoute },
         },
       },
     });
@@ -1172,8 +1085,8 @@ export default t
     const exactFirst = await generateOpenApi({
       manifest: {
         routes: {
-          "/posts": { GET: { layouts: [], route: exactRoute } },
-          "/posts/:category?": { GET: { layouts: [], route: optionalRoute } },
+          "/posts": { GET: exactRoute },
+          "/posts/:category?": { GET: optionalRoute },
         },
       },
     });

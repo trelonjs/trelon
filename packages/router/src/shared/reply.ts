@@ -1,7 +1,6 @@
-import { RESPONSE_FORMAT_HEADER, type ResponseFormat } from "@trelon/utils";
+import { isPlainObjectOrArray, RESPONSE_FORMAT_HEADER, type ResponseFormat } from "@trelon/utils";
 
 import { withDefaultHeaders } from "./headers.js";
-import { isPlainObjectOrArray } from "./object.js";
 
 export type { ResponseFormat } from "@trelon/utils";
 

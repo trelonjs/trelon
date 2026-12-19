@@ -13,14 +13,11 @@ const QUERY_SCHEMA_EXPR: Record<ValidatorId, string> = {
   valibot: `v.object({ name: v.optional(v.string(), "Trelon") })`,
 };
 
-export const ValidatorAddon = (validator: ValidatorId): AddonDefinition => {
-  return {
-    id: validator,
-    category: "validator",
-    dependencies: () => [validator],
-    devDependencies: () => [],
-    apply: async (ctx, write) => {
-      const content = `import { t } from "@trelon/router";
+export const ValidatorAddon = (validator: ValidatorId): AddonDefinition => ({
+  dependencies: () => [validator],
+  devDependencies: () => [],
+  apply: async (ctx, write) => {
+    const content = `import { t } from "@trelon/router";
 import { json } from "@trelon/router/reply";
 ${IMPORT_LINES[validator]}
 
@@ -31,7 +28,6 @@ export default t
     return json({ message: \`Hello, \${req.query.name}!\` });
   });
 `;
-      await write(`${ctx.serverDir}/routes/index.get.ts`, content);
-    },
-  };
-};
+    await write(`${ctx.serverDir}/routes/index.get.ts`, content);
+  },
+});

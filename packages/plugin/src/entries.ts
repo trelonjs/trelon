@@ -1,7 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
-
-import { formatRelativeImport } from "@trelon/cli";
-import { dirname } from "pathe";
+import { formatRelativeImport, writeIfChanged } from "@trelon/cli";
 
 import type { HostServerInfo, HostType } from "./host.js";
 
@@ -14,47 +11,46 @@ export interface HostImport {
 // pathe.normalize would drop the leading "./" that keeps an import relative.
 const toPosix = (path: string) => path.replaceAll("\\", "/");
 
-const MOUNT_IMPORTS: Record<HostType, { name: string; from: string }> = {
-  node: { name: "mountNodeHost", from: "@trelon/router/server/serve/node" },
-  fetch: { name: "mountFetchHost", from: "@trelon/router/server/serve" },
-};
+const SERVE_MODULE = "@trelon/router/server/serve";
+const NODE_SERVE_MODULE = "@trelon/router/server/serve/node";
 
 interface EntryParts {
   routesImport: string;
   host?: HostImport | undefined;
-  imports?: string[];
+  serveImports?: string[];
   body: string;
 }
 
-/** Every generated entry shares this skeleton: import the app, optionally mount the host, run `body`. */
-function renderEntry({ routesImport, host, imports = [], body }: EntryParts): string {
-  const hostLines = host
-    ? [
-        `import { ${MOUNT_IMPORTS[host.type].name} } from "${MOUNT_IMPORTS[host.type].from}";`,
-        `import hostEntry from "${toPosix(host.specifier)}";`,
-      ]
-    : [];
-  const mountLine = host ? [`${MOUNT_IMPORTS[host.type].name}(trelonApp, hostEntry);`, ""] : [];
+/** Shared skeleton: import serve helpers (merged per module), app, optional host, then run `body`. */
+function renderEntry({ routesImport, host, serveImports = [], body }: EntryParts): string {
+  const mergedServe =
+    host?.type === "fetch" ? [...serveImports, "mountFetchHost"] : [...serveImports];
+  const importLines: string[] = [];
 
-  return [
-    "// @ts-nocheck",
-    ...imports,
-    `import { app as trelonApp } from "${toPosix(routesImport)}";`,
-    ...hostLines,
-    "",
-    ...mountLine,
-    body,
-    "",
-  ].join("\n");
+  if (mergedServe.length > 0) {
+    importLines.push(`import { ${mergedServe.join(", ")} } from "${SERVE_MODULE}";`);
+  }
+  importLines.push(`import { app as trelonApp } from "${toPosix(routesImport)}";`);
+
+  if (host) {
+    if (host.type === "node") {
+      importLines.push(`import { mountNodeHost } from "${NODE_SERVE_MODULE}";`);
+    }
+    importLines.push(`import hostEntry from "${toPosix(host.specifier)}";`);
+  }
+
+  const mountCall = host
+    ? `${host.type === "node" ? "mountNodeHost" : "mountFetchHost"}(trelonApp, hostEntry);\n\n`
+    : "";
+
+  return `// @ts-nocheck\n${importLines.join("\n")}\n\n${mountCall}${body}\n`;
 }
-
-const FAST_RESPONSE_IMPORT = 'import { FastResponse } from "@trelon/router/server/serve";';
 
 export function serveShimSource(routesImport: string, host?: HostImport): string {
   return renderEntry({
     routesImport,
     host,
-    imports: ['import { FastResponse, serve } from "@trelon/router/server/serve";'],
+    serveImports: ["FastResponse", "serve"],
     body: "globalThis.Response = FastResponse;\n\nexport { trelonApp as app };\nserve(trelonApp);",
   });
 }
@@ -63,7 +59,7 @@ export function nitroStandaloneAppSource(routesImport: string, host?: HostImport
   return renderEntry({
     routesImport,
     host,
-    imports: [FAST_RESPONSE_IMPORT],
+    serveImports: ["FastResponse"],
     body: `globalThis.Response = FastResponse;
 
 export const handler = (req, ...args) => trelonApp.fetch(req, ...args);
@@ -116,6 +112,5 @@ export function absoluteHostImport(host: HostServerInfo | null): HostImport | un
 }
 
 export function emitServeShim(shimPath: string, routesImport: string, host?: HostImport): void {
-  mkdirSync(dirname(shimPath), { recursive: true });
-  writeFileSync(shimPath, serveShimSource(routesImport, host), "utf-8");
+  writeIfChanged(shimPath, serveShimSource(routesImport, host));
 }

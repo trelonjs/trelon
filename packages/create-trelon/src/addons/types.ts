@@ -7,8 +7,6 @@ export interface BootBinding {
 }
 
 export interface AddonDefinition {
-  id: string;
-  category: "database" | "logger" | "validator";
   dependencies(ctx: ResolvedScaffold): string[];
   devDependencies(ctx: ResolvedScaffold): string[];
   scripts?(ctx: ResolvedScaffold): Record<string, string>;

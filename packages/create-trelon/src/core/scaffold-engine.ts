@@ -140,7 +140,7 @@ export async function scaffoldProject(options: ScaffoldOptions): Promise<Scaffol
   }
 
   const startScript = startScriptFor(preset);
-  if (startScript && framework.addsStartScript) scripts.start = startScript;
+  if (startScript && !framework.ownsDeployment) scripts.start = startScript;
 
   const formatDep = (pkg: string): string => {
     const version = options.packageVersions?.[pkg];
@@ -178,7 +178,10 @@ export async function scaffoldProject(options: ScaffoldOptions): Promise<Scaffol
     trelonConfigTemplate(serverDir, framework.extensionlessImports),
   );
   await trackedWrite("vitest.config.ts", vitestConfigTemplate());
-  await trackedWrite(`${serverDir}/context.ts`, contextTemplate(collectBootBindings(scaffold)));
+  await trackedWrite(
+    `${serverDir}/context.ts`,
+    contextTemplate(collectBootBindings(scaffold, addons)),
+  );
   await trackedWrite(`${serverDir}/trelon.ts`, trelonTsTemplate(basePath));
   await trackedWrite(`${serverDir}/routes/index.get.ts`, indexRouteTemplate());
   await trackedWrite(`${serverDir}/routes/$.ts`, rootLayoutTemplate());

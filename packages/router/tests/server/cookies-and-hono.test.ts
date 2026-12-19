@@ -45,12 +45,10 @@ describe("Dynamic Services, Cookie Middleware, and t.hono Adapter Integration", 
       },
       routes: {
         "/admin/users/:id": {
-          GET: {
-            layouts: ["/*", "/admin/*"],
-            route,
-          },
+          GET: route,
         },
       },
+      routeLayouts: { "/admin/users/:id": { GET: ["/*", "/admin/*"] } },
     });
 
     const res = await app.request("/admin/users/42");
@@ -90,9 +88,10 @@ describe("Dynamic Services, Cookie Middleware, and t.hono Adapter Integration", 
     const app = createTrelonApp({
       layouts: { "/*": rootLayout },
       routes: {
-        "/auth/login": { POST: { layouts: ["/*"], route: loginRoute } },
-        "/auth/logout": { POST: { layouts: ["/*"], route: logoutRoute } },
+        "/auth/login": { POST: loginRoute },
+        "/auth/logout": { POST: logoutRoute },
       },
+      routeLayouts: { "/auth/login": { POST: ["/*"] }, "/auth/logout": { POST: ["/*"] } },
     });
 
     // Test login with incoming cookie reading and outgoing Set-Cookie emission
@@ -162,9 +161,10 @@ describe("Dynamic Services, Cookie Middleware, and t.hono Adapter Integration", 
       layouts: { "/*": layout },
       routes: {
         "/api/data": {
-          GET: { layouts: ["/*"], route },
+          GET: route,
         },
       },
+      routeLayouts: { "/api/data": { GET: ["/*"] } },
     });
 
     // 1. Unauthenticated request short-circuits via Hono middleware early return
@@ -218,9 +218,10 @@ describe("Dynamic Services, Cookie Middleware, and t.hono Adapter Integration", 
       layouts: { "/*": rootLayout },
       routes: {
         "/session": {
-          GET: { layouts: ["/*"], route },
+          GET: route,
         },
       },
+      routeLayouts: { "/session": { GET: ["/*"] } },
     });
 
     const res = await app.request("/session", {
@@ -260,12 +261,13 @@ describe("Dynamic Services, Cookie Middleware, and t.hono Adapter Integration", 
       },
       routes: {
         "/auth/login": {
-          POST: { layouts: ["/auth/*"], route: authLoginRoute },
+          POST: authLoginRoute,
         },
         "/api/data": {
-          GET: { route: apiRoute },
+          GET: apiRoute,
         },
       },
+      routeLayouts: { "/auth/login": { POST: ["/auth/*"] } },
     });
 
     const authRes = await app.request("/auth/login", { method: "POST" });
@@ -321,9 +323,10 @@ describe("Dynamic Services, Cookie Middleware, and t.hono Adapter Integration", 
       },
       routes: {
         "/protected/profile": {
-          GET: { layouts: ["/protected/*"], route: profileRoute },
+          GET: profileRoute,
         },
       },
+      routeLayouts: { "/protected/profile": { GET: ["/protected/*"] } },
     });
 
     // Request without token gets 401
@@ -353,8 +356,9 @@ describe("Dynamic Services, Cookie Middleware, and t.hono Adapter Integration", 
         {
           layouts: { "/*": t.layout("/*").use(cookie()) },
           routes: {
-            "/work": { POST: { layouts: ["/*"], route: t.post("/work").handler(handler as any) } },
+            "/work": { POST: t.post("/work").handler(handler as any) },
           },
+          routeLayouts: { "/work": { POST: ["/*"] } },
         },
         trelon,
       );
@@ -408,19 +412,17 @@ describe("Dynamic Services, Cookie Middleware, and t.hono Adapter Integration", 
         layouts: { "/*": t.layout("/*").use(cookie()) },
         routes: {
           "/work": {
-            POST: {
-              layouts: ["/*"],
-              route: t
-                .post("/work")
-                .use((async ({ cookies }: any, next: any) => {
-                  cookies.set("seen", "1", { path: "/" });
-                  return next();
-                }) as any)
-                .body(rejectEverything)
-                .handler(() => json({ ok: true })),
-            },
+            POST: t
+              .post("/work")
+              .use((async ({ cookies }: any, next: any) => {
+                cookies.set("seen", "1", { path: "/" });
+                return next();
+              }) as any)
+              .body(rejectEverything)
+              .handler(() => json({ ok: true })),
           },
         },
+        routeLayouts: { "/work": { POST: ["/*"] } },
       });
 
       const res = await app.request("/work", {

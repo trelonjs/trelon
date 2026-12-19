@@ -3,20 +3,18 @@ import { createTrelonApp } from "@trelon/router/server";
 import trelon from "../trelon";
 import route_0 from "../routes/index.get";
 
-export type LayoutTree = {};
+const layoutParents = {} as const;
 
-export const layoutManifest = {} as const;
+const routeLayouts = {
+  "/": { GET: [] },
+} as const;
 
 export const routeManifest = {
-  layouts: layoutManifest,
+  layouts: {},
   routes: {
-    "/": {
-      GET: {
-        layouts: [],
-        route: route_0,
-      },
-    },
+    "/": { GET: route_0 },
   },
+  routeLayouts,
 } as const;
 
 export type RouteManifest = typeof routeManifest;
@@ -28,26 +26,12 @@ export default app;
 export const createApp = (overrideTrelon?: typeof trelon) =>
   createTrelonApp(routeManifest, overrideTrelon ?? trelon);
 
-export type RoutePath = "/";
-
-export type LayoutHierarchy = {};
-
-export type RouteByPathMethod = {
-  "/": {
-    GET: {
-      layouts: readonly [];
-    };
-  };
-};
-
-export type AppContext = typeof trelon.$Infer.Context;
-
 declare module "@trelon/router" {
   interface RouterRegister {
-    RoutePath: RoutePath;
-    LayoutTree: LayoutTree;
-    LayoutHierarchy: LayoutHierarchy;
-    RouteByPathMethod: RouteByPathMethod;
-    AppContext: AppContext;
+    AppContext: typeof trelon.$Infer.Context;
+    LayoutTree: {};
+    LayoutHierarchy: typeof layoutParents;
+    RouteByPathMethod: typeof routeLayouts;
+    RoutePath: keyof typeof routeLayouts;
   }
 }

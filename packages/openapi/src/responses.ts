@@ -1,6 +1,6 @@
 import { STATUS_CODES } from "node:http";
 
-import type { RouteManifestEntry } from "@trelon/router/server";
+import type { RouteDefinition } from "@trelon/router";
 import { isResponseFormat, mediaTypeFor } from "@trelon/utils";
 import type { OpenAPIV3_1 } from "openapi-types";
 
@@ -149,7 +149,7 @@ function applyMetaResponses(
 }
 
 export async function buildResponses(args: {
-  routeDef: RouteManifestEntry["route"];
+  routeDef: RouteDefinition;
   layoutIds: readonly string[];
   meta: OpenApiMeta;
   canonicalPath: string;
@@ -227,31 +227,16 @@ export async function buildResponses(args: {
     if (!hasExplicit422Body) {
       const existing = responses["422"];
       const existingSchema = existing?.content?.["application/json"]?.schema;
-
-      if (!existing) {
-        responses["422"] = {
-          description: defaultStatusDescription("422"),
-          content: { "application/json": { schema: createValidationErrorRef() } },
-        };
-      } else if (existingSchema) {
-        responses["422"] = {
-          ...existing,
-          content: {
-            ...existing.content,
-            "application/json": {
-              schema: mergeSchemaUnion([existingSchema, createValidationErrorRef()]),
-            },
+      const errorRef = createValidationErrorRef();
+      responses["422"] = {
+        ...(existing ?? { description: defaultStatusDescription("422") }),
+        content: {
+          ...existing?.content,
+          "application/json": {
+            schema: existingSchema ? mergeSchemaUnion([existingSchema, errorRef]) : errorRef,
           },
-        };
-      } else {
-        responses["422"] = {
-          ...existing,
-          content: {
-            ...existing.content,
-            "application/json": { schema: createValidationErrorRef() },
-          },
-        };
-      }
+        },
+      };
     }
   }
 

@@ -46,28 +46,9 @@ describe("client type inference tests", () => {
   const manifest = {
     layouts: {},
     routes: {
-      "/": {
-        GET: {
-          layouts: [],
-          route: rootRoute,
-        },
-      },
-      "/users": {
-        GET: {
-          layouts: [],
-          route: getUsersRoute,
-        },
-        POST: {
-          layouts: [],
-          route: createUserRoute,
-        },
-      },
-      "/users/:id": {
-        GET: {
-          layouts: [],
-          route: getUserByIdRoute,
-        },
-      },
+      "/": { GET: rootRoute },
+      "/users": { GET: getUsersRoute, POST: createUserRoute },
+      "/users/:id": { GET: getUserByIdRoute },
     },
   } as const;
 

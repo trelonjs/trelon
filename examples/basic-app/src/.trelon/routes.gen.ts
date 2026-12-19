@@ -21,104 +21,54 @@ import route_11 from "../routes/secure/ping.get.js";
 import route_12 from "../routes/users.get.js";
 import openApiRuntimePlugin from "./openapi.gen.js";
 
-export type LayoutTree = {
-  "/*": typeof layout_0;
-  "/_auth/items/:id/*": typeof layout_1;
-  "/_auth/*": typeof layout_2;
-  "/admin/*": typeof layout_3;
-  "/secure/*": typeof layout_4;
-};
+const layoutParents = {
+  "/*": [],
+  "/_auth/items/:id/*": ["/*", "/_auth/*"],
+  "/_auth/*": ["/*"],
+  "/admin/*": ["/*"],
+  "/secure/*": ["/*"],
+} as const;
 
-export const layoutManifest = {
-  "/*": layout_0,
-  "/_auth/items/:id/*": layout_1,
-  "/_auth/*": layout_2,
-  "/admin/*": layout_3,
-  "/secure/*": layout_4,
+const routeLayouts = {
+  "/.well-known": { GET: ["/*"] },
+  "/items/:id": { GET: ["/*", "/_auth/*", "/_auth/items/:id/*"] },
+  "/items": { GET: ["/*", "/_auth/*"] },
+  "/profiles": { POST: ["/*", "/_auth/*"] },
+  "/sessions/:id": { GET: ["/*", "/_auth/*"] },
+  "/admin/reports": { POST: ["/*", "/admin/*"] },
+  "/admin/settings": { GET: ["/*", "/admin/*"] },
+  "/avatars": { POST: ["/*"] },
+  "/files/*": { GET: ["/*"] },
+  "/": { GET: ["/*"] },
+  "/posts/:category?": { GET: ["/*"] },
+  "/secure/ping": { GET: ["/*", "/secure/*"] },
+  "/users": { GET: ["/*"] },
 } as const;
 
 export const routeManifest = {
-  layouts: layoutManifest,
-  routes: {
-    "/.well-known": {
-      GET: {
-        layouts: ["/*"],
-        route: route_0,
-      },
-    },
-    "/items/:id": {
-      GET: {
-        layouts: ["/*", "/_auth/*", "/_auth/items/:id/*"],
-        route: route_1,
-      },
-    },
-    "/items": {
-      GET: {
-        layouts: ["/*", "/_auth/*"],
-        route: route_2,
-      },
-    },
-    "/profiles": {
-      POST: {
-        layouts: ["/*", "/_auth/*"],
-        route: route_3,
-      },
-    },
-    "/sessions/:id": {
-      GET: {
-        layouts: ["/*", "/_auth/*"],
-        route: route_4,
-      },
-    },
-    "/admin/reports": {
-      POST: {
-        layouts: ["/*", "/admin/*"],
-        route: route_5,
-      },
-    },
-    "/admin/settings": {
-      GET: {
-        layouts: ["/*", "/admin/*"],
-        route: route_6,
-      },
-    },
-    "/avatars": {
-      POST: {
-        layouts: ["/*"],
-        route: route_7,
-      },
-    },
-    "/files/*": {
-      GET: {
-        layouts: ["/*"],
-        route: route_8,
-      },
-    },
-    "/": {
-      GET: {
-        layouts: ["/*"],
-        route: route_9,
-      },
-    },
-    "/posts/:category?": {
-      GET: {
-        layouts: ["/*"],
-        route: route_10,
-      },
-    },
-    "/secure/ping": {
-      GET: {
-        layouts: ["/*", "/secure/*"],
-        route: route_11,
-      },
-    },
-    "/users": {
-      GET: {
-        layouts: ["/*"],
-        route: route_12,
-      },
-    },
+  layouts: {
+    "/*": layout_0,
+    "/_auth/items/:id/*": layout_1,
+    "/_auth/*": layout_2,
+    "/admin/*": layout_3,
+    "/secure/*": layout_4,
   },
+  routes: {
+    "/.well-known": { GET: route_0 },
+    "/items/:id": { GET: route_1 },
+    "/items": { GET: route_2 },
+    "/profiles": { POST: route_3 },
+    "/sessions/:id": { GET: route_4 },
+    "/admin/reports": { POST: route_5 },
+    "/admin/settings": { GET: route_6 },
+    "/avatars": { POST: route_7 },
+    "/files/*": { GET: route_8 },
+    "/": { GET: route_9 },
+    "/posts/:category?": { GET: route_10 },
+    "/secure/ping": { GET: route_11 },
+    "/users": { GET: route_12 },
+  },
+  routeLayouts,
 } as const;
 
 export type RouteManifest = typeof routeManifest;
@@ -130,92 +80,18 @@ export default app;
 export const createApp = (overrideTrelon?: typeof trelon) =>
   createTrelonApp(routeManifest, overrideTrelon ?? trelon, { plugins: [openApiRuntimePlugin] });
 
-export type RoutePath = "/.well-known" | "/items/:id" | "/items" | "/profiles" | "/sessions/:id" | "/admin/reports" | "/admin/settings" | "/avatars" | "/files/*" | "/" | "/posts/:category?" | "/secure/ping" | "/users";
-
-export type LayoutHierarchy = {
-  "/*": readonly [];
-  "/_auth/items/:id/*": readonly ["/*", "/_auth/*"];
-  "/_auth/*": readonly ["/*"];
-  "/admin/*": readonly ["/*"];
-  "/secure/*": readonly ["/*"];
-};
-
-export type RouteByPathMethod = {
-  "/.well-known": {
-    GET: {
-      layouts: readonly ["/*"];
-    };
-  };
-  "/items/:id": {
-    GET: {
-      layouts: readonly ["/*", "/_auth/*", "/_auth/items/:id/*"];
-    };
-  };
-  "/items": {
-    GET: {
-      layouts: readonly ["/*", "/_auth/*"];
-    };
-  };
-  "/profiles": {
-    POST: {
-      layouts: readonly ["/*", "/_auth/*"];
-    };
-  };
-  "/sessions/:id": {
-    GET: {
-      layouts: readonly ["/*", "/_auth/*"];
-    };
-  };
-  "/admin/reports": {
-    POST: {
-      layouts: readonly ["/*", "/admin/*"];
-    };
-  };
-  "/admin/settings": {
-    GET: {
-      layouts: readonly ["/*", "/admin/*"];
-    };
-  };
-  "/avatars": {
-    POST: {
-      layouts: readonly ["/*"];
-    };
-  };
-  "/files/*": {
-    GET: {
-      layouts: readonly ["/*"];
-    };
-  };
-  "/": {
-    GET: {
-      layouts: readonly ["/*"];
-    };
-  };
-  "/posts/:category?": {
-    GET: {
-      layouts: readonly ["/*"];
-    };
-  };
-  "/secure/ping": {
-    GET: {
-      layouts: readonly ["/*", "/secure/*"];
-    };
-  };
-  "/users": {
-    GET: {
-      layouts: readonly ["/*"];
-    };
-  };
-};
-
-export type AppContext = typeof trelon.$Infer.Context;
-
 declare module "@trelon/router" {
   interface RouterRegister {
-    RoutePath: RoutePath;
-    LayoutTree: LayoutTree;
-    LayoutHierarchy: LayoutHierarchy;
-    RouteByPathMethod: RouteByPathMethod;
-    AppContext: AppContext;
+    AppContext: typeof trelon.$Infer.Context;
+    LayoutTree: {
+      "/*": typeof layout_0;
+      "/_auth/items/:id/*": typeof layout_1;
+      "/_auth/*": typeof layout_2;
+      "/admin/*": typeof layout_3;
+      "/secure/*": typeof layout_4;
+    };
+    LayoutHierarchy: typeof layoutParents;
+    RouteByPathMethod: typeof routeLayouts;
+    RoutePath: keyof typeof routeLayouts;
   }
 }

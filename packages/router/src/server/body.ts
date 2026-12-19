@@ -2,112 +2,64 @@ import type { Context } from "hono";
 
 import { UnsupportedMediaTypeError, type BodyMode } from "../shared/media.js";
 
-interface ParsedMediaType {
-  type: string;
-  subtype: string;
-}
-
-function parseMediaType(contentType: string | null | undefined): ParsedMediaType | null {
-  if (!contentType) {
-    return null;
-  }
+function parseMediaType(contentType: string | null | undefined): [string, string] | null {
+  if (!contentType) return null;
   const semicolon = contentType.indexOf(";");
   const media = (semicolon === -1 ? contentType : contentType.slice(0, semicolon))
     .trim()
     .toLowerCase();
   const slash = media.indexOf("/");
-  if (slash === -1) {
-    return null;
-  }
-  return {
-    type: media.slice(0, slash),
-    subtype: media.slice(slash + 1),
-  };
+  if (slash === -1) return null;
+  return [media.slice(0, slash), media.slice(slash + 1)];
 }
 
-function isJsonMediaType(media: ParsedMediaType | null): boolean {
-  if (!media) return false;
-  return (
-    media.type === "application" && (media.subtype === "json" || media.subtype.endsWith("+json"))
-  );
+function detectBodyMode(media: [string, string] | null): BodyMode | undefined {
+  if (!media) return undefined;
+  const [type, subtype] = media;
+  if (type === "application" && (subtype === "json" || subtype.endsWith("+json"))) return "json";
+  if (type === "multipart" && subtype === "form-data") return "form";
+  if (type === "application" && subtype === "x-www-form-urlencoded") return "urlencoded";
+  if (type === "text") return "text";
+  return undefined;
 }
 
-function isMultipartMediaType(media: ParsedMediaType | null): boolean {
-  if (!media) return false;
-  return media.type === "multipart" && media.subtype === "form-data";
+function matchesMode(expected: BodyMode, detected: BodyMode | undefined): boolean {
+  if (expected === "raw") return true;
+  if (expected === "form") return detected === "form" || detected === "urlencoded";
+  return detected === expected;
 }
 
-function isUrlencodedMediaType(media: ParsedMediaType | null): boolean {
-  if (!media) return false;
-  return media.type === "application" && media.subtype === "x-www-form-urlencoded";
-}
-
-function isFormMediaType(media: ParsedMediaType | null): boolean {
-  return isMultipartMediaType(media) || isUrlencodedMediaType(media);
-}
-
-function isTextMediaType(media: ParsedMediaType | null): boolean {
-  if (!media) return false;
-  return media.type === "text";
-}
-
-function matchMediaType(mode: BodyMode, media: ParsedMediaType | null): boolean {
+function readBody(c: Context, mode: BodyMode): unknown | Promise<unknown> {
   switch (mode) {
     case "json":
-      return isJsonMediaType(media);
+      return c.req.json();
     case "form":
-      return isFormMediaType(media);
     case "urlencoded":
-      return isUrlencodedMediaType(media);
+      return c.req.parseBody({ all: true });
     case "text":
-      return isTextMediaType(media);
+      return c.req.text();
     case "raw":
-      return true;
+      return c.req.raw;
   }
 }
 
 export async function extractBody(c: Context, mode?: BodyMode): Promise<unknown> {
-  if (c.req.method === "GET" || c.req.method === "HEAD") {
-    return undefined;
-  }
+  if (c.req.method === "GET" || c.req.method === "HEAD") return undefined;
 
   const rawContentType = c.req.header("content-type");
   if (mode === "json" && rawContentType === "application/json") {
     return c.req.json();
   }
-  const media = parseMediaType(rawContentType);
 
+  const detected = detectBodyMode(parseMediaType(rawContentType));
   if (mode !== undefined) {
-    if (!matchMediaType(mode, media)) {
+    if (!matchesMode(mode, detected)) {
       throw new UnsupportedMediaTypeError(
         `Unsupported Media Type: expected ${mode} payload, received ${rawContentType || "none"}`,
       );
     }
-
-    switch (mode) {
-      case "json":
-        return c.req.json();
-      case "form":
-        return c.req.parseBody({ all: true });
-      case "urlencoded":
-        return c.req.parseBody({ all: true });
-      case "text":
-        return c.req.text();
-      case "raw":
-        return c.req.raw;
-    }
+    return readBody(c, mode);
   }
 
-  // If no explicit mode declared, detect from Content-Type header
-  if (isJsonMediaType(media)) {
-    return await c.req.json();
-  }
-  if (isFormMediaType(media)) {
-    return await c.req.parseBody({ all: true });
-  }
-  if (isTextMediaType(media)) {
-    return await c.req.text();
-  }
-
-  return undefined;
+  return detected ? readBody(c, detected) : undefined;
 }

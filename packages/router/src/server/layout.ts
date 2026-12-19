@@ -1,7 +1,7 @@
 import type { Context } from "hono";
 
-import type { MiddlewareDefinition, MiddlewareHandler } from "../types.js";
-import type { RouteManifest, RouteManifestEntry } from "./types.js";
+import type { MiddlewareDefinition, MiddlewareHandler, RouteDefinition } from "../types.js";
+import type { RouteManifest } from "./types.js";
 import { hasSchemas, validateSchemas } from "./validation.js";
 
 export interface ResolvedMiddleware {
@@ -31,13 +31,14 @@ function resolveMountPath(layoutId: string, manifest: RouteManifest): string {
 }
 
 export function resolveMiddlewares(
-  entry: RouteManifestEntry,
+  route: RouteDefinition,
   manifest: RouteManifest,
+  layoutIds?: readonly string[],
 ): ResolvedMiddleware[] {
   const middlewares: ResolvedMiddleware[] = [];
 
-  if (entry.layouts) {
-    for (const layoutId of entry.layouts) {
+  if (layoutIds) {
+    for (const layoutId of layoutIds) {
       const layout = manifest.layouts?.[layoutId];
       if (!layout?.middlewares) continue;
 
@@ -48,8 +49,8 @@ export function resolveMiddlewares(
     }
   }
 
-  if (entry.route.middlewares) {
-    for (const mw of entry.route.middlewares) {
+  if (route.middlewares) {
+    for (const mw of route.middlewares) {
       middlewares.push({
         handler: resolveMiddleware(mw),
         mountPath: mw.layoutId ? resolveMountPath(mw.layoutId, manifest) : undefined,

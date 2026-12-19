@@ -32,9 +32,7 @@ describe("createTrelonApp and Hono runtime dispatch", () => {
     const app = createTrelonApp({
       routes: {
         "/hello": {
-          GET: {
-            route: helloRoute,
-          },
+          GET: helloRoute,
         },
       },
     });
@@ -57,9 +55,7 @@ describe("createTrelonApp and Hono runtime dispatch", () => {
     const app = createTrelonApp({
       routes: {
         "/users/:id": {
-          GET: {
-            route: userRoute,
-          },
+          GET: userRoute,
         },
       },
     });
@@ -80,9 +76,7 @@ describe("createTrelonApp and Hono runtime dispatch", () => {
     const app = createTrelonApp({
       routes: {
         "/posts/:category?": {
-          GET: {
-            route: postsRoute,
-          },
+          GET: postsRoute,
         },
       },
     });
@@ -108,9 +102,7 @@ describe("createTrelonApp and Hono runtime dispatch", () => {
     const app = createTrelonApp({
       routes: {
         "/files/*": {
-          GET: {
-            route: fileRoute,
-          },
+          GET: fileRoute,
         },
       },
     });
@@ -139,9 +131,7 @@ describe("createTrelonApp and Hono runtime dispatch", () => {
     const app = createTrelonApp({
       routes: {
         "/admin/me": {
-          GET: {
-            route: adminMeRoute,
-          },
+          GET: adminMeRoute,
         },
       },
     });
@@ -173,12 +163,10 @@ describe("createTrelonApp and Hono runtime dispatch", () => {
       },
       routes: {
         "/_auth/me": {
-          GET: {
-            layouts: ["/*", "/_auth/*"],
-            route,
-          },
+          GET: route,
         },
       },
+      routeLayouts: { "/_auth/me": { GET: ["/*", "/_auth/*"] } },
     });
 
     const res = await app.request("/_auth/me");
@@ -205,7 +193,7 @@ describe("createTrelonApp and Hono runtime dispatch", () => {
     const app = createTrelonApp({
       routes: {
         "/_auth/me": {
-          GET: { route },
+          GET: route,
         },
       },
     });
@@ -232,7 +220,7 @@ describe("createTrelonApp and Hono runtime dispatch", () => {
       {
         routes: {
           "/_auth/me": {
-            GET: { route },
+            GET: route,
           },
         },
       },
@@ -258,7 +246,7 @@ describe("createTrelonApp and Hono runtime dispatch", () => {
     const app = createTrelonApp({
       routes: {
         "/plain": {
-          GET: { route },
+          GET: route,
         },
       },
     });
@@ -284,12 +272,10 @@ describe("createTrelonApp and Hono runtime dispatch", () => {
       },
       routes: {
         "/admin/assets/*": {
-          GET: {
-            layouts: ["/admin/*"],
-            route,
-          },
+          GET: route,
         },
       },
+      routeLayouts: { "/admin/assets/*": { GET: ["/admin/*"] } },
     });
 
     const res = await app.request("/admin/assets/a.txt");
@@ -305,9 +291,7 @@ describe("createTrelonApp and Hono runtime dispatch", () => {
     const app = createTrelonApp({
       routes: {
         "/items": {
-          POST: {
-            route: postRoute,
-          },
+          POST: postRoute,
         },
       },
     });
@@ -329,9 +313,7 @@ describe("createTrelonApp and Hono runtime dispatch", () => {
     const app = createTrelonApp({
       routes: {
         "/escape-hatch": {
-          GET: {
-            route,
-          },
+          GET: route,
         },
       },
     });
@@ -351,9 +333,7 @@ describe("createTrelonApp and Hono runtime dispatch", () => {
       const app = createTrelonApp({
         routes: {
           "/proxy/*": {
-            ALL: {
-              route: allRoute,
-            },
+            ALL: allRoute,
           },
         },
       });
@@ -375,9 +355,7 @@ describe("createTrelonApp and Hono runtime dispatch", () => {
       const app = createTrelonApp({
         routes: {
           "/webhook": {
-            ANY: {
-              route: webhookRoute,
-            },
+            ANY: webhookRoute,
           },
         },
       });
@@ -411,14 +389,10 @@ describe("createTrelonApp and Hono runtime dispatch", () => {
       const app = createTrelonApp({
         routes: {
           "/search": {
-            QUERY: {
-              route: queryRoute,
-            },
+            QUERY: queryRoute,
           },
           "/cors": {
-            OPTIONS: {
-              route: optionsRoute,
-            },
+            OPTIONS: optionsRoute,
           },
         },
       });
@@ -470,12 +444,10 @@ describe("createTrelonApp and Hono runtime dispatch", () => {
         },
         routes: {
           "/admin/users": {
-            GET: {
-              layouts: ["/admin/*"],
-              route: adminRoute,
-            },
+            GET: adminRoute,
           },
         },
+        routeLayouts: { "/admin/users": { GET: ["/admin/*"] } },
       });
 
       const res = await app.request("/admin/users");
@@ -496,7 +468,7 @@ describe("createTrelonApp and Hono runtime dispatch", () => {
         layouts: {},
         routes: {
           "/api/items": {
-            GET: { layouts: [], route: getRoute },
+            GET: getRoute,
           },
         },
       });

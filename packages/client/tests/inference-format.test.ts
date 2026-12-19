@@ -25,9 +25,9 @@ const binaryOrNotFoundRoute = t.get("/file").handler(async () => {
 const manifest = {
   layouts: {},
   routes: {
-    "/text": { GET: { layouts: [], route: textRoute } },
-    "/json": { GET: { layouts: [], route: jsonRoute } },
-    "/file": { GET: { layouts: [], route: binaryOrNotFoundRoute } },
+    "/text": { GET: textRoute },
+    "/json": { GET: jsonRoute },
+    "/file": { GET: binaryOrNotFoundRoute },
   },
 } as const;
 

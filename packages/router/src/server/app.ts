@@ -110,18 +110,19 @@ export function createTrelonApp(
   });
 
   for (const [routePath, methods] of Object.entries(manifest.routes)) {
-    for (const [methodKey, entry] of Object.entries(methods)) {
-      const routeDefinition = entry.route;
+    for (const [methodKey, routeDefinition] of Object.entries(methods)) {
+      const layoutIds = manifest.routeLayouts?.[routePath]?.[methodKey];
       const method = (routeDefinition.method || methodKey).toUpperCase();
       const rawTargetPath = routeDefinition.path || routePath;
       const targetPath = joinRoutePath(basePath, rawTargetPath);
       const isStatic = isStaticRoutePath(targetPath);
 
-      const middlewares = resolveMiddlewares(entry, manifest).map(({ handler, mountPath }) =>
-        withMiddlewareRequest(
-          handler,
-          mountPath === undefined ? targetPath : joinRoutePath(basePath, mountPath),
-        ),
+      const middlewares = resolveMiddlewares(routeDefinition, manifest, layoutIds).map(
+        ({ handler, mountPath }) =>
+          withMiddlewareRequest(
+            handler,
+            mountPath === undefined ? targetPath : joinRoutePath(basePath, mountPath),
+          ),
       );
       const pipeline = createPipeline(
         middlewares,

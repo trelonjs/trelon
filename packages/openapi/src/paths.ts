@@ -1,4 +1,4 @@
-import type { RouteManifestEntry } from "@trelon/router/server";
+import type { RouteDefinition } from "@trelon/router";
 import { DEFAULT_HTTP_METHODS, joinRoutePath, normalizeBasePath } from "@trelon/utils";
 import type { OpenAPIV3_1 } from "openapi-types";
 
@@ -55,12 +55,8 @@ export function expandOpenApiPaths(basePath: string, canonicalPath: string): Exp
       if (seg === "*") {
         parts.push("{wildcard}");
         params.push({ name: "wildcard", sourceName: "*" });
-      } else if (seg.startsWith(":") && seg.endsWith("?")) {
-        const name = seg.slice(1, -1);
-        parts.push(`{${name}}`);
-        params.push({ name, sourceName: name });
       } else if (seg.startsWith(":")) {
-        const name = seg.slice(1);
+        const name = seg.endsWith("?") ? seg.slice(1, -1) : seg.slice(1);
         parts.push(`{${name}}`);
         params.push({ name, sourceName: name });
       } else {
@@ -110,10 +106,7 @@ export function buildParameters(
   return parameters;
 }
 
-export function expandHttpMethods(
-  methodKey: string,
-  routeDef: RouteManifestEntry["route"],
-): string[] {
+export function expandHttpMethods(methodKey: string, routeDef: RouteDefinition): string[] {
   if (methodKey === "ANY") {
     const methods =
       routeDef.methods && routeDef.methods.length > 0 ? routeDef.methods : DEFAULT_HTTP_METHODS;

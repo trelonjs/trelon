@@ -33,11 +33,9 @@ describe("createTrelonApp with defineTrelon and error boundaries", () => {
       {
         routes: {
           "/users": {
-            GET: {
-              route: t
-                .get("/users")
-                .handler(async ({ ctx }) => Response.json({ success: true, db: (ctx as any).db })),
-            },
+            GET: t
+              .get("/users")
+              .handler(async ({ ctx }) => Response.json({ success: true, db: (ctx as any).db })),
           },
         },
       },
@@ -75,51 +73,41 @@ describe("createTrelonApp with defineTrelon and error boundaries", () => {
       {
         routes: {
           "/validation-error": {
-            GET: {
-              route: t.get("/validation-error").handler(async () => {
-                throw new ValidationError(
-                  [{ message: "Field 'name' is required", path: ["name"] }],
-                  "body",
-                );
-              }),
-            },
+            GET: t.get("/validation-error").handler(async () => {
+              throw new ValidationError(
+                [{ message: "Field 'name' is required", path: ["name"] }],
+                "body",
+              );
+            }),
           },
           "/unsupported-media-type": {
-            POST: {
-              route: t.post("/unsupported-media-type").handler(async () => {
-                throw new UnsupportedMediaTypeError("Expected application/json");
-              }),
-            },
+            POST: t.post("/unsupported-media-type").handler(async () => {
+              throw new UnsupportedMediaTypeError("Expected application/json");
+            }),
           },
           "/thrown-response": {
-            GET: {
-              route: t.get("/thrown-response").handler(async () => {
-                throw new Response("Custom Forbidden", { status: 403 });
-              }),
-            },
+            GET: t.get("/thrown-response").handler(async () => {
+              throw new Response("Custom Forbidden", { status: 403 });
+            }),
           },
           "/thrown-response-with-schema": {
-            GET: {
-              route: t
-                .get("/thrown-response-with-schema")
-                .query({
-                  "~standard": {
-                    version: 1,
-                    vendor: "test",
-                    validate: (value: unknown) => ({ value: value as Record<string, unknown> }),
-                  },
-                })
-                .handler(async () => {
-                  throw new Response("Schema Forbidden", { status: 403 });
-                }),
-            },
+            GET: t
+              .get("/thrown-response-with-schema")
+              .query({
+                "~standard": {
+                  version: 1,
+                  vendor: "test",
+                  validate: (value: unknown) => ({ value: value as Record<string, unknown> }),
+                },
+              })
+              .handler(async () => {
+                throw new Response("Schema Forbidden", { status: 403 });
+              }),
           },
           "/crash": {
-            GET: {
-              route: t.get("/crash").handler(async () => {
-                throw new Error("Database crashed unexpectedly");
-              }),
-            },
+            GET: t.get("/crash").handler(async () => {
+              throw new Error("Database crashed unexpectedly");
+            }),
           },
         },
       },
@@ -167,9 +155,7 @@ describe("createTrelonApp with defineTrelon and error boundaries", () => {
     const app = createTrelonApp({
       routes: {
         "/ping": {
-          GET: {
-            route: t.get("/ping").handler(async () => Response.json({ pong: true })),
-          },
+          GET: t.get("/ping").handler(async () => Response.json({ pong: true })),
         },
       },
     });
@@ -188,9 +174,7 @@ describe("createTrelonApp with defineTrelon and error boundaries", () => {
         {
           routes: {
             "/ping": {
-              GET: {
-                route: t.get("/ping").handler(async () => Response.json({ ok: true })),
-              },
+              GET: t.get("/ping").handler(async () => Response.json({ ok: true })),
             },
           },
         },
@@ -208,14 +192,10 @@ describe("createTrelonApp with defineTrelon and error boundaries", () => {
       {
         routes: {
           "/": {
-            GET: {
-              route: t.get("/").handler(async () => Response.json({ api: true })),
-            },
+            GET: t.get("/").handler(async () => Response.json({ api: true })),
           },
           "/hello": {
-            GET: {
-              route: t.get("/hello").handler(async () => Response.json({ hello: true })),
-            },
+            GET: t.get("/hello").handler(async () => Response.json({ hello: true })),
           },
         },
       },
@@ -262,9 +242,7 @@ describe("createTrelonApp with defineTrelon and error boundaries", () => {
       {
         routes: {
           "/hello": {
-            GET: {
-              route: t.get("/hello").handler(async () => Response.json({ hello: true })),
-            },
+            GET: t.get("/hello").handler(async () => Response.json({ hello: true })),
           },
         },
       },

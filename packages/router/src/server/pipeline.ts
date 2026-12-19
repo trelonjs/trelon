@@ -26,20 +26,15 @@ function syncCtxState(
   state: Record<string, unknown>,
   services?: Record<string, unknown> | undefined,
 ): void {
-  (ctx as any).state = state;
-  (ctx as any).services = services ?? EMPTY_SERVICES;
+  ctx.state = state;
+  ctx.services = services ?? EMPTY_SERVICES;
 }
 
 function shouldValidateResponse(
   options?: ResponseOptions | undefined,
   schemas?: RouteSchemas | undefined,
 ): boolean {
-  if (!schemas?.returns) return false;
-  // Hard gate: strictly disabled in production for zero overhead
-  if (isProduction()) return false;
-  // If explicitly disabled via response.validate: false
-  if (options?.validate === false) return false;
-  return true;
+  return Boolean(schemas?.returns) && !isProduction() && options?.validate !== false;
 }
 
 async function extractResponsePayload(res: Response): Promise<unknown> {

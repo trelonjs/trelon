@@ -63,12 +63,10 @@ describe("Composed Onion Pipeline Integration", () => {
       },
       routes: {
         "/admin/users/:id": {
-          GET: {
-            layouts: ["/*", "/admin/*", "/_auth/*"],
-            route,
-          },
+          GET: route,
         },
       },
+      routeLayouts: { "/admin/users/:id": { GET: ["/*", "/admin/*", "/_auth/*"] } },
     });
 
     const res = await app.request("/admin/users/123", {
@@ -130,12 +128,10 @@ describe("Composed Onion Pipeline Integration", () => {
       },
       routes: {
         "/guarded": {
-          GET: {
-            layouts: ["/_auth/*"],
-            route,
-          },
+          GET: route,
         },
       },
+      routeLayouts: { "/guarded": { GET: ["/_auth/*"] } },
     });
 
     const res = await app.request("/guarded");
@@ -162,9 +158,7 @@ describe("Composed Onion Pipeline Integration", () => {
     const app = createTrelonApp({
       routes: {
         "/fail": {
-          GET: {
-            route: failingRoute,
-          },
+          GET: failingRoute,
         },
       },
     });
@@ -196,9 +190,7 @@ describe("Composed Onion Pipeline Integration", () => {
     const app = createTrelonApp({
       routes: {
         "/inspect/:category/:itemId": {
-          GET: {
-            route,
-          },
+          GET: route,
         },
       },
     });
@@ -230,9 +222,7 @@ describe("Composed Onion Pipeline Integration", () => {
     const app = createTrelonApp({
       routes: {
         "/mw-fail": {
-          GET: {
-            route,
-          },
+          GET: route,
         },
       },
     });
@@ -273,12 +263,10 @@ describe("Composed Onion Pipeline Integration", () => {
       },
       routes: {
         "/nested-short-circuit": {
-          GET: {
-            layouts: ["/*", "/inner/*"],
-            route,
-          },
+          GET: route,
         },
       },
+      routeLayouts: { "/nested-short-circuit": { GET: ["/*", "/inner/*"] } },
     });
 
     const res = await app.request("/nested-short-circuit");
@@ -295,9 +283,7 @@ describe("Composed Onion Pipeline Integration", () => {
       {
         routes: {
           "/boot-fail": {
-            GET: {
-              route: t.get("/boot-fail").handler(async () => json({ ok: true })),
-            },
+            GET: t.get("/boot-fail").handler(async () => json({ ok: true })),
           },
         },
       },
@@ -345,7 +331,7 @@ describe("Composed Onion Pipeline Integration", () => {
     const app = createTrelonApp({
       routes: {
         "/headers-test": {
-          GET: { route },
+          GET: route,
         },
       },
     });

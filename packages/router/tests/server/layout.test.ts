@@ -39,13 +39,7 @@ describe("Layout resolver (packages/router/src/server/layout.ts)", () => {
       handler: async () => new Response("ok"),
     };
 
-    const middlewares = resolveMiddlewares(
-      {
-        layouts: ["/*", "/admin/*"],
-        route: routeDef,
-      },
-      manifest,
-    );
+    const middlewares = resolveMiddlewares(routeDef, manifest, ["/*", "/admin/*"]);
 
     expect(middlewares.map((middleware) => middleware.handler)).toEqual([mwRoot, mwAdmin, mwRoute]);
     expect(middlewares.map((middleware) => middleware.mountPath)).toEqual([
@@ -88,13 +82,7 @@ describe("Layout resolver (packages/router/src/server/layout.ts)", () => {
       handler: async () => new Response("ok"),
     };
 
-    const middlewares = resolveMiddlewares(
-      {
-        layouts: ["/*"],
-        route: routeDef,
-      },
-      manifest,
-    );
+    const middlewares = resolveMiddlewares(routeDef, manifest, ["/*"]);
 
     expect(middlewares).toHaveLength(1);
     expect(typeof middlewares[0]?.handler).toBe("function");
@@ -121,7 +109,7 @@ describe("Layout resolver (packages/router/src/server/layout.ts)", () => {
       handler: async () => new Response("ok"),
     };
 
-    const middlewares = resolveMiddlewares({ route: routeDef }, { routes: {} });
+    const middlewares = resolveMiddlewares(routeDef, { routes: {} });
     expect(middlewares).toHaveLength(1);
     expect(typeof middlewares[0]?.handler).toBe("function");
     expect(middlewares[0]?.mountPath).toBeUndefined();

@@ -34,11 +34,7 @@ describe("createContext & context resolution", () => {
     const app = createTrelonApp(
       {
         routes: {
-          "/test": {
-            GET: {
-              route,
-            },
-          },
+          "/test": { GET: route },
         },
       },
       defineTrelon().context(context),
@@ -78,11 +74,7 @@ describe("createContext & context resolution", () => {
 
     const app = createTrelonApp({
       routes: {
-        "/escape": {
-          GET: {
-            route,
-          },
-        },
+        "/escape": { GET: route },
       },
     });
 

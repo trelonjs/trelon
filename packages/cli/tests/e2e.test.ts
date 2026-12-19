@@ -133,67 +133,51 @@ describe("E2E CLI scanner and runtime dispatch", () => {
       },
       routes: {
         "/": {
-          GET: {
-            layouts: ["/*"],
-            route: t.get("/").handler(({ state }: any) => Response.json({ ok: true, state })),
-          },
+          GET: t.get("/").handler(({ state }: any) => Response.json({ ok: true, state })),
         },
         "/sitemap.xml": {
-          GET: {
-            layouts: ["/*"],
-            route: t
-              .get("/sitemap.xml")
-              .handler(
-                () => new Response("<xml />", { headers: { "content-type": "application/xml" } }),
-              ),
-          },
+          GET: t
+            .get("/sitemap.xml")
+            .handler(
+              () => new Response("<xml />", { headers: { "content-type": "application/xml" } }),
+            ),
         },
         "/_private": {
-          GET: {
-            layouts: ["/*"],
-            route: t.get("/_private").handler(() => Response.json({ private: true })),
-          },
+          GET: t.get("/_private").handler(() => Response.json({ private: true })),
         },
         "/profile": {
-          GET: {
-            layouts: ["/*", "/_auth/*"],
-            route: t
-              .get("/profile")
-              .handler(({ state }: any) => Response.json({ user: "alice", state })),
-          },
+          GET: t
+            .get("/profile")
+            .handler(({ state }: any) => Response.json({ user: "alice", state })),
         },
         "/assets/*": {
-          GET: {
-            layouts: ["/*"],
-            route: t
-              .get("/assets/*")
-              .handler(({ req }: any) => Response.json({ file: req.params._splat })),
-          },
+          GET: t
+            .get("/assets/*")
+            .handler(({ req }: any) => Response.json({ file: req.params._splat })),
         },
         "/users/:id": {
-          GET: {
-            layouts: ["/*"],
-            route: t
-              .get("/users/:id")
-              .handler(({ req }: any) => Response.json({ id: req.params.id })),
-          },
+          GET: t.get("/users/:id").handler(({ req }: any) => Response.json({ id: req.params.id })),
         },
         "/admin": {
-          GET: {
-            layouts: ["/*", "/admin/*"],
-            route: t
-              .get("/admin")
-              .handler(({ state }: any) => Response.json({ adminArea: true, state })),
-          },
+          GET: t
+            .get("/admin")
+            .handler(({ state }: any) => Response.json({ adminArea: true, state })),
         },
         "/admin/settings": {
-          GET: {
-            layouts: ["/*", "/admin/*"],
-            route: t
-              .get("/admin/settings")
-              .handler(({ state }: any) => Response.json({ settings: true, state })),
-          },
+          GET: t
+            .get("/admin/settings")
+            .handler(({ state }: any) => Response.json({ settings: true, state })),
         },
+      },
+      routeLayouts: {
+        "/": { GET: ["/*"] },
+        "/sitemap.xml": { GET: ["/*"] },
+        "/_private": { GET: ["/*"] },
+        "/profile": { GET: ["/*", "/_auth/*"] },
+        "/assets/*": { GET: ["/*"] },
+        "/users/:id": { GET: ["/*"] },
+        "/admin": { GET: ["/*", "/admin/*"] },
+        "/admin/settings": { GET: ["/*", "/admin/*"] },
       },
     };
 
@@ -333,21 +317,13 @@ describe("E2E CLI scanner and runtime dispatch", () => {
     expect(genResult.manifestWritten).toBe(true);
 
     // Verify generated manifest contains expected layout bindings
-    expect(genResult.content).toContain('"/health": {\n      GET: {\n        layouts: [],');
-    expect(genResult.content).toContain('"/": {\n      GET: {\n        layouts: [],');
-    expect(genResult.content).toContain(
-      '"/posts/:id/preview": {\n      GET: {\n        layouts: ["/*"],',
-    );
-    expect(genResult.content).toContain('"/posts": {\n      GET: {\n        layouts: ["/*"],');
-    expect(genResult.content).toContain(
-      '"/tasks/:id/complete": {\n      PATCH: {\n        layouts: ["/*", "/tasks/*"],',
-    );
-    expect(genResult.content).toContain(
-      '"/posts/:id/details": {\n      GET: {\n        layouts: ["/*", "/_auth/*"],',
-    );
-    expect(genResult.content).toContain(
-      '"/posts/:id": {\n      GET: {\n        layouts: ["/*", "/posts/*"],',
-    );
+    expect(genResult.content).toContain('"/health": { GET: [] },');
+    expect(genResult.content).toContain('"/": { GET: [] },');
+    expect(genResult.content).toContain('"/posts/:id/preview": { GET: ["/*"] },');
+    expect(genResult.content).toContain('"/posts": { GET: ["/*"] },');
+    expect(genResult.content).toContain('"/tasks/:id/complete": { PATCH: ["/*", "/tasks/*"] },');
+    expect(genResult.content).toContain('"/posts/:id/details": { GET: ["/*", "/_auth/*"] },');
+    expect(genResult.content).toContain('"/posts/:id": { GET: ["/*", "/posts/*"] },');
 
     // Build mock manifest and create app to verify runtime HTTP dispatch
     const rootLayout = t
@@ -382,78 +358,64 @@ describe("E2E CLI scanner and runtime dispatch", () => {
       },
       routes: {
         "/health": {
-          GET: {
-            layouts: [],
-            route: t
-              .get("/health")
-              .handler(({ state }: any) =>
-                Response.json({ trail: [...(state?.trail ?? []), "health"] }),
-              ),
-          },
+          GET: t
+            .get("/health")
+            .handler(({ state }: any) =>
+              Response.json({ trail: [...(state?.trail ?? []), "health"] }),
+            ),
         },
         "/": {
-          GET: {
-            layouts: [],
-            route: t
-              .get("/")
-              .handler(({ state }: any) =>
-                Response.json({ trail: [...(state?.trail ?? []), "root-index"] }),
-              ),
-          },
+          GET: t
+            .get("/")
+            .handler(({ state }: any) =>
+              Response.json({ trail: [...(state?.trail ?? []), "root-index"] }),
+            ),
         },
         "/posts/:id/preview": {
-          GET: {
-            layouts: ["/*"],
-            route: t.get("/posts/:id/preview").handler(({ req, state }: any) =>
-              Response.json({
-                id: req.params.id,
-                trail: [...(state?.trail ?? []), "posts:id:preview"],
-              }),
-            ),
-          },
+          GET: t.get("/posts/:id/preview").handler(({ req, state }: any) =>
+            Response.json({
+              id: req.params.id,
+              trail: [...(state?.trail ?? []), "posts:id:preview"],
+            }),
+          ),
         },
         "/posts": {
-          GET: {
-            layouts: ["/*"],
-            route: t
-              .get("/posts")
-              .handler(({ state }: any) =>
-                Response.json({ trail: [...(state?.trail ?? []), "posts:index"] }),
-              ),
-          },
+          GET: t
+            .get("/posts")
+            .handler(({ state }: any) =>
+              Response.json({ trail: [...(state?.trail ?? []), "posts:index"] }),
+            ),
         },
         "/tasks/:id/complete": {
-          PATCH: {
-            layouts: ["/*", "/tasks/*"],
-            route: t.patch("/tasks/:id/complete").handler(({ req, state }: any) =>
-              Response.json({
-                id: req.params.id,
-                trail: [...(state?.trail ?? []), "tasks:id:complete"],
-              }),
-            ),
-          },
+          PATCH: t.patch("/tasks/:id/complete").handler(({ req, state }: any) =>
+            Response.json({
+              id: req.params.id,
+              trail: [...(state?.trail ?? []), "tasks:id:complete"],
+            }),
+          ),
         },
         "/posts/:id/details": {
-          GET: {
-            layouts: ["/*", "/_auth/*"],
-            route: t.get("/posts/:id/details").handler(({ req, state }: any) =>
-              Response.json({
-                id: req.params.id,
-                trail: [...(state?.trail ?? []), "auth:posts:details"],
-              }),
-            ),
-          },
+          GET: t.get("/posts/:id/details").handler(({ req, state }: any) =>
+            Response.json({
+              id: req.params.id,
+              trail: [...(state?.trail ?? []), "auth:posts:details"],
+            }),
+          ),
         },
         "/posts/:id": {
-          GET: {
-            layouts: ["/*", "/posts/*"],
-            route: t
-              .get("/posts/:id")
-              .handler(({ req, state }: any) =>
-                Response.json({ id: req.params.id, trail: [...(state?.trail ?? []), "posts:id"] }),
-              ),
-          },
+          GET: t
+            .get("/posts/:id")
+            .handler(({ req, state }: any) =>
+              Response.json({ id: req.params.id, trail: [...(state?.trail ?? []), "posts:id"] }),
+            ),
         },
+      },
+      routeLayouts: {
+        "/posts/:id/preview": { GET: ["/*"] },
+        "/posts": { GET: ["/*"] },
+        "/tasks/:id/complete": { PATCH: ["/*", "/tasks/*"] },
+        "/posts/:id/details": { GET: ["/*", "/_auth/*"] },
+        "/posts/:id": { GET: ["/*", "/posts/*"] },
       },
     };
 

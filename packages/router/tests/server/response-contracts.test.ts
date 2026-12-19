@@ -67,7 +67,7 @@ describe("Response Contracts & Validation Pipeline", () => {
     const app = createTrelonApp({
       routes: {
         "/user": {
-          GET: { route },
+          GET: route,
         },
       },
     });
@@ -96,7 +96,7 @@ describe("Response Contracts & Validation Pipeline", () => {
       {
         routes: {
           "/user-invalid": {
-            GET: { route },
+            GET: route,
           },
         },
       },
@@ -132,7 +132,7 @@ describe("Response Contracts & Validation Pipeline", () => {
     const app = createTrelonApp({
       routes: {
         "/raw-response": {
-          GET: { route },
+          GET: route,
         },
       },
     });
@@ -163,7 +163,7 @@ describe("Response Contracts & Validation Pipeline", () => {
       {
         routes: {
           "/prod-bypass": {
-            GET: { route },
+            GET: route,
           },
         },
       },
@@ -192,7 +192,7 @@ describe("Response Contracts & Validation Pipeline", () => {
       {
         routes: {
           "/explicit-disable": {
-            GET: { route },
+            GET: route,
           },
         },
       },
@@ -263,17 +263,15 @@ describe("Response Contracts & Validation Pipeline", () => {
       },
       routes: {
         "/transformed-failure": {
-          GET: {
-            layouts: ["/*"],
-            route,
-          },
+          GET: route,
         },
         "/request-validation-failure": {
-          GET: {
-            layouts: ["/*"],
-            route: reqValidationRoute,
-          },
+          GET: reqValidationRoute,
         },
+      },
+      routeLayouts: {
+        "/transformed-failure": { GET: ["/*"] },
+        "/request-validation-failure": { GET: ["/*"] },
       },
     });
 
@@ -314,7 +312,7 @@ describe("Response Contracts & Validation Pipeline", () => {
     const app = createTrelonApp({
       routes: {
         "/unmapped-status": {
-          GET: { route },
+          GET: route,
         },
       },
     });

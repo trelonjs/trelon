@@ -234,10 +234,8 @@ type GetRouteLayoutIds<TPath extends string, TMethod extends HttpMethod> = Route
 }
   ? TPath extends keyof R
     ? TMethod extends keyof R[TPath]
-      ? R[TPath][TMethod] extends { layouts: infer L }
-        ? L extends readonly (infer Id extends string)[]
-          ? Id
-          : never
+      ? R[TPath][TMethod] extends readonly (infer Id extends string)[]
+        ? Id
         : never
       : never
     : never
@@ -668,6 +666,31 @@ export type ValidateMiddlewareFn<F> =
     ? CompileError<`Middleware must return a valid Response, next(), or next.provide()`>
     : F;
 
+type ValidateMiddlewareUse<
+  TBranchAllowed extends boolean,
+  TBranchError extends string,
+  TState,
+  TServices,
+  TParams,
+  TQuery,
+  TBody,
+  TMw,
+  TPreconditionError extends string,
+> = [ValidateMiddlewareFn<TMw>] extends [never]
+  ? ValidateMiddlewareFn<TMw>
+  : TBranchAllowed extends false
+    ? CompileError<TBranchError>
+    : CheckMiddlewarePreconditions<
+          TState,
+          TServices,
+          NormalizeParams<TParams>,
+          NormalizeQuery<TQuery>,
+          TBody,
+          ExtractPreconditionsFromMiddleware<TMw>
+        > extends false
+      ? CompileError<TPreconditionError>
+      : TMw;
+
 export type ValidateRouteMiddlewareUse<
   TPath extends string,
   TMethod extends HttpMethod,
@@ -677,20 +700,17 @@ export type ValidateRouteMiddlewareUse<
   TRouteServices,
   TRouteState,
   TMw,
-> = [ValidateMiddlewareFn<TMw>] extends [never]
-  ? ValidateMiddlewareFn<TMw>
-  : IsBranchAllowedForRoute<TPath, TMethod, ExtractLayoutIdFromMiddleware<TMw>> extends false
-    ? CompileError<`Cannot mount layout-scoped middleware: route "${TPath}" is outside layout branch "${NonNullable<ExtractLayoutIdFromMiddleware<TMw>>}"`>
-    : CheckMiddlewarePreconditions<
-          InferRouteState<TPath, TMethod> & TRouteState,
-          InferRouteServices<TPath, TMethod> & TRouteServices,
-          NormalizeParams<TParams>,
-          NormalizeQuery<TQuery>,
-          TBody,
-          ExtractPreconditionsFromMiddleware<TMw>
-        > extends false
-      ? CompileError<`Cannot mount middleware: route does not satisfy declared preconditions`>
-      : TMw;
+> = ValidateMiddlewareUse<
+  IsBranchAllowedForRoute<TPath, TMethod, ExtractLayoutIdFromMiddleware<TMw>>,
+  `Cannot mount layout-scoped middleware: route "${TPath}" is outside layout branch "${NonNullable<ExtractLayoutIdFromMiddleware<TMw>>}"`,
+  InferRouteState<TPath, TMethod> & TRouteState,
+  InferRouteServices<TPath, TMethod> & TRouteServices,
+  TParams,
+  TQuery,
+  TBody,
+  TMw,
+  `Cannot mount middleware: route does not satisfy declared preconditions`
+>;
 
 export type ValidateLayoutMiddlewareUse<
   TPath extends string,
@@ -700,20 +720,17 @@ export type ValidateLayoutMiddlewareUse<
   TServices,
   TState,
   TMw,
-> = [ValidateMiddlewareFn<TMw>] extends [never]
-  ? ValidateMiddlewareFn<TMw>
-  : IsBranchAllowedForLayout<TPath, ExtractLayoutIdFromMiddleware<TMw>> extends false
-    ? CompileError<`Cannot mount layout-scoped middleware: layout "${TPath}" is outside layout branch "${NonNullable<ExtractLayoutIdFromMiddleware<TMw>>}"`>
-    : CheckMiddlewarePreconditions<
-          InferLayoutState<TPath> & TState,
-          InferLayoutServices<TPath> & TServices,
-          NormalizeParams<TParams>,
-          NormalizeQuery<TQuery>,
-          TBody,
-          ExtractPreconditionsFromMiddleware<TMw>
-        > extends false
-      ? CompileError<`Cannot mount middleware: layout does not satisfy declared preconditions`>
-      : TMw;
+> = ValidateMiddlewareUse<
+  IsBranchAllowedForLayout<TPath, ExtractLayoutIdFromMiddleware<TMw>>,
+  `Cannot mount layout-scoped middleware: layout "${TPath}" is outside layout branch "${NonNullable<ExtractLayoutIdFromMiddleware<TMw>>}"`,
+  InferLayoutState<TPath> & TState,
+  InferLayoutServices<TPath> & TServices,
+  TParams,
+  TQuery,
+  TBody,
+  TMw,
+  `Cannot mount middleware: layout does not satisfy declared preconditions`
+>;
 
 type RequiredOrDefault<TReq, TDefault> = [TReq] extends [undefined] ? TDefault : NonNullable<TReq>;
 

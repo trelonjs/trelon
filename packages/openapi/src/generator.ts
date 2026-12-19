@@ -1,5 +1,5 @@
-import type { TrelonDefinition } from "@trelon/router";
-import type { RouteManifest, RouteManifestEntry } from "@trelon/router/server";
+import type { RouteDefinition, TrelonDefinition } from "@trelon/router";
+import type { RouteManifest } from "@trelon/router/server";
 import type { OpenAPIV3_1 } from "openapi-types";
 import type ts from "typescript";
 
@@ -68,39 +68,29 @@ export async function generateOpenApi(
   const routeEntries: Array<{
     canonicalPath: string;
     methodKey: string;
-    entry: RouteManifestEntry;
+    routeDef: RouteDefinition;
+    layoutIds: readonly string[];
   }> = [];
   for (const [canonicalPath, methodsMap] of Object.entries(manifest.routes)) {
-    for (const [methodKey, entry] of Object.entries(methodsMap)) {
-      routeEntries.push({ canonicalPath, methodKey, entry });
+    for (const [methodKey, routeDef] of Object.entries(methodsMap)) {
+      routeEntries.push({
+        canonicalPath,
+        methodKey,
+        routeDef,
+        layoutIds: manifest.routeLayouts?.[canonicalPath]?.[methodKey] ?? [],
+      });
     }
   }
 
   const builtOperations = await Promise.all(
-    routeEntries.map(async ({ canonicalPath, methodKey, entry }) => {
-      const routeDef = entry.route;
-      const chain = collectRouteChain(manifest, entry);
+    routeEntries.map(async ({ canonicalPath, methodKey, routeDef, layoutIds }) => {
+      const chain = collectRouteChain(manifest, routeDef, layoutIds);
       const meta = collectChainMeta(chain);
       if (meta.hide) return [];
 
       // .all.ts routes are omitted unless explicitly annotated with .meta(openapi(...))
       if (methodKey === "ALL" && !routeDef.metadata?.[OPENAPI_META_KEY]) return [];
 
-      const inputs = await resolveInputSchemas(chain, components);
-      const responses = await buildResponses({
-        routeDef,
-        layoutIds: entry.layouts ?? [],
-        meta,
-        canonicalPath,
-        methodKey,
-        hasInputs: hasInputSchemas(chain),
-        hasOnError,
-        analyzer,
-        components,
-        createValidationErrorRef: () => validationErrorRefs.create(),
-      });
-
-      const expandedPaths = expandOpenApiPaths(effectiveBasePath, canonicalPath);
       const httpMethods = expandHttpMethods(methodKey, routeDef).filter((method) => {
         if (method === "query") {
           console.warn(
@@ -112,7 +102,21 @@ export async function generateOpenApi(
       });
       if (httpMethods.length === 0) return [];
 
-      const multiOperation = httpMethods.length > 1 || expandedPaths.length > 1;
+      const inputs = await resolveInputSchemas(chain, components);
+      const responses = await buildResponses({
+        routeDef,
+        layoutIds,
+        meta,
+        canonicalPath,
+        methodKey,
+        hasInputs: hasInputSchemas(chain),
+        hasOnError,
+        analyzer,
+        components,
+        createValidationErrorRef: () => validationErrorRefs.create(),
+      });
+
+      const expandedPaths = expandOpenApiPaths(effectiveBasePath, canonicalPath);
       const operations: Array<{
         path: string;
         method: string;
@@ -152,16 +156,11 @@ export async function generateOpenApi(
         };
 
         for (const method of httpMethods) {
+          const suffix =
+            (httpMethods.length > 1 ? `_${method}` : "") +
+            (expandedPaths.length > 1 ? `_${variantIndex}` : "");
           const operationId =
-            meta.operationId === undefined
-              ? undefined
-              : !multiOperation
-                ? meta.operationId
-                : expandedPaths.length > 1 && httpMethods.length > 1
-                  ? `${meta.operationId}_${method}_${variantIndex}`
-                  : httpMethods.length > 1
-                    ? `${meta.operationId}_${method}`
-                    : `${meta.operationId}_${variantIndex}`;
+            meta.operationId === undefined ? undefined : `${meta.operationId}${suffix}`;
 
           operations.push({
             path: variant.openApiPath,

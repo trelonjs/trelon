@@ -18,36 +18,12 @@ declare module "../src/types.js" {
       "/_auth/*": readonly ["/*"];
     };
     RouteByPathMethod: {
-      "/admin/users": {
-        GET: {
-          layouts: readonly ["/*", "/admin/*", "/admin/users/*"];
-        };
-      };
-      "/admin/settings/profile": {
-        GET: {
-          layouts: readonly ["/*", "/admin/*"];
-        };
-      };
-      "/admin/assets/*": {
-        GET: {
-          layouts: readonly ["/*", "/admin/*"];
-        };
-      };
-      "/public": {
-        GET: {
-          layouts: readonly ["/*"];
-        };
-      };
-      "/users/:id": {
-        GET: {
-          layouts: readonly ["/*"];
-        };
-      };
-      "/_auth/me": {
-        GET: {
-          layouts: readonly ["/*", "/_auth/*"];
-        };
-      };
+      "/admin/users": { GET: readonly ["/*", "/admin/*", "/admin/users/*"] };
+      "/admin/settings/profile": { GET: readonly ["/*", "/admin/*"] };
+      "/admin/assets/*": { GET: readonly ["/*", "/admin/*"] };
+      "/public": { GET: readonly ["/*"] };
+      "/users/:id": { GET: readonly ["/*"] };
+      "/_auth/me": { GET: readonly ["/*", "/_auth/*"] };
     };
   }
 }

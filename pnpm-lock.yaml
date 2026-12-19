@@ -455,6 +455,9 @@ importers:
       '@trelon/router':
         specifier: workspace:*
         version: link:../router
+      '@trelon/utils':
+        specifier: workspace:*
+        version: link:../utils
       publint:
         specifier: 'catalog:'
         version: 0.3.25
@@ -698,6 +701,9 @@ importers:
       '@trelon/router':
         specifier: workspace:*
         version: link:../router
+      '@trelon/utils':
+        specifier: workspace:*
+        version: link:../utils
       publint:
         specifier: 'catalog:'
         version: 0.3.25

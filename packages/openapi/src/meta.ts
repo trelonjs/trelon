@@ -45,7 +45,7 @@ export const openapi: OpenApiMetaHelper = Object.assign(createMeta, {
   hide: (): OpenApiMetaRecord => createMeta({ hide: true }),
 });
 
-function canonicalStringify(value: unknown): string {
+export function canonicalStringify(value: unknown): string {
   if (Array.isArray(value)) {
     return `[${value.map(canonicalStringify).join(",")}]`;
   }
@@ -60,10 +60,6 @@ function canonicalStringify(value: unknown): string {
   return JSON.stringify(value);
 }
 
-function dedupeStrings(items: readonly string[]): string[] {
-  return [...new Set(items)];
-}
-
 export function dedupeObjects<T>(items: readonly T[]): T[] {
   const seen = new Set<string>();
   const out: T[] = [];
@@ -76,8 +72,6 @@ export function dedupeObjects<T>(items: readonly T[]): T[] {
   }
   return out;
 }
-
-type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
 function mergeResponseMeta(
   prev: OpenAPIV3_1.ResponseObject | OpenApiResponseMeta,
@@ -105,7 +99,7 @@ function mergeResponseMeta(
  * inner layout middlewares -> inner layout -> route middlewares -> route.
  */
 export function mergeOpenApiMeta(entries: readonly OpenApiMeta[]): OpenApiMeta {
-  const merged: Mutable<OpenApiMeta> = {};
+  const merged: { -readonly [K in keyof OpenApiMeta]: OpenApiMeta[K] } = {};
 
   for (const entry of entries) {
     if (!entry) continue;
@@ -117,7 +111,7 @@ export function mergeOpenApiMeta(entries: readonly OpenApiMeta[]): OpenApiMeta {
     if (entry.hide !== undefined) merged.hide = entry.hide;
 
     if (entry.tags) {
-      merged.tags = dedupeStrings([...(merged.tags ?? []), ...entry.tags]);
+      merged.tags = [...new Set([...(merged.tags ?? []), ...entry.tags])];
     }
     if (entry.security) {
       merged.security = dedupeObjects([...(merged.security ?? []), ...entry.security]);

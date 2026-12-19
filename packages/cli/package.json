@@ -55,6 +55,7 @@
   "devDependencies": {
     "@arethetypeswrong/cli": "catalog:",
     "@trelon/router": "workspace:*",
+    "@trelon/utils": "workspace:*",
     "publint": "catalog:",
     "rimraf": "^6.1.4",
     "tsdown": "catalog:",

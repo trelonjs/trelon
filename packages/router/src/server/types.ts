@@ -2,14 +2,10 @@ import type { Hono } from "hono";
 
 import type { LayoutDefinition, RouteDefinition, TrelonDefinition } from "../types.js";
 
-export interface RouteManifestEntry {
-  readonly layouts?: readonly string[] | undefined;
-  readonly route: RouteDefinition;
-}
-
 export interface RouteManifest {
   readonly layouts?: Record<string, LayoutDefinition> | undefined;
-  readonly routes: Record<string, Record<string, RouteManifestEntry>>;
+  readonly routes: Record<string, Record<string, RouteDefinition>>;
+  readonly routeLayouts?: Record<string, Record<string, readonly string[]>> | undefined;
 }
 
 export type TrelonApp = Hono;

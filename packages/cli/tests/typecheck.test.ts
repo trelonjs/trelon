@@ -643,18 +643,17 @@ export default t.get("/posts/:id/preview").handler(async (cx) => {
       // Bypasses /* completely -> has NO layout services or layout state
       writeFileSync(
         join(routesDir, "health_.get.ts"),
-        `import { t } from "@trelon/router";
-import type { RouteByPathMethod } from "../.trelon/routes.gen.js";
+        `import { t, type RouterRegister } from "@trelon/router";
 
-type HealthLayouts = RouteByPathMethod["/health"]["GET"]["layouts"];
+type HealthLayouts = RouterRegister["RouteByPathMethod"]["/health"]["GET"];
 type AssertEmpty = HealthLayouts extends readonly [] ? true : false;
 const _assertEmpty: AssertEmpty = true;
 
-type PreviewLayouts = RouteByPathMethod["/posts/:id/preview"]["GET"]["layouts"];
+type PreviewLayouts = RouterRegister["RouteByPathMethod"]["/posts/:id/preview"]["GET"];
 type AssertRootOnly = PreviewLayouts extends readonly ["/*"] ? true : false;
 const _assertRootOnly: AssertRootOnly = true;
 
-type BaseLayouts = RouteByPathMethod["/posts/:id"]["GET"]["layouts"];
+type BaseLayouts = RouterRegister["RouteByPathMethod"]["/posts/:id"]["GET"];
 type AssertBoth = BaseLayouts extends readonly ["/*", "/posts/*"] ? true : false;
 const _assertBoth: AssertBoth = true;
 

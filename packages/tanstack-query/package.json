@@ -55,6 +55,7 @@
     "@standard-schema/spec": "catalog:",
     "@tanstack/query-core": "^5.108.6",
     "@trelon/router": "workspace:*",
+    "@trelon/utils": "workspace:*",
     "publint": "catalog:",
     "rimraf": "^6.1.4",
     "tsdown": "catalog:",

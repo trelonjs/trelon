@@ -7,24 +7,22 @@ import trelon from "../trelon.js";
 import layout_0 from "../routes/$.js";
 import route_0 from "../routes/users.get.js";
 
-export type LayoutTree = {
-  "/*": typeof layout_0;
-};
+const layoutParents = {
+  "/*": [],
+} as const;
 
-export const layoutManifest = {
-  "/*": layout_0,
+const routeLayouts = {
+  "/users": { GET: ["/*"] },
 } as const;
 
 export const routeManifest = {
-  layouts: layoutManifest,
-  routes: {
-    "/users": {
-      GET: {
-        layouts: ["/*"],
-        route: route_0,
-      },
-    },
+  layouts: {
+    "/*": layout_0,
   },
+  routes: {
+    "/users": { GET: route_0 },
+  },
+  routeLayouts,
 } as const;
 
 export type RouteManifest = typeof routeManifest;
@@ -36,29 +34,15 @@ export default app;
 export const createApp = (overrideTrelon?: typeof trelon) =>
   createTrelonApp(routeManifest, overrideTrelon ?? trelon);
 
-export type RoutePath = "/users";
-
-export type LayoutHierarchy = {
-  "/*": readonly [];
-};
-
-export type RouteByPathMethod = {
-  "/users": {
-    GET: {
-      layouts: readonly ["/*"];
-    };
-  };
-};
-
-export type AppContext = typeof trelon.$Infer.Context;
-
 declare module "@trelon/router" {
   interface RouterRegister {
-    RoutePath: RoutePath;
-    LayoutTree: LayoutTree;
-    LayoutHierarchy: LayoutHierarchy;
-    RouteByPathMethod: RouteByPathMethod;
-    AppContext: AppContext;
+    AppContext: typeof trelon.$Infer.Context;
+    LayoutTree: {
+      "/*": typeof layout_0;
+    };
+    LayoutHierarchy: typeof layoutParents;
+    RouteByPathMethod: typeof routeLayouts;
+    RoutePath: keyof typeof routeLayouts;
   }
 }
 "
@@ -83,76 +67,46 @@ import route_5 from "../routes/posts_.$id.sub.get.js";
 import route_6 from "../routes/tasks/$id_.complete.patch.js";
 import route_7 from "../routes/unknown_.$id.get.js";
 
-export type LayoutTree = {
-  "/*": typeof layout_0;
-  "/_auth/*": typeof layout_1;
-  "/posts/:id/*": typeof layout_2;
-  "/posts/*": typeof layout_3;
-  "/tasks/*": typeof layout_4;
-  "/tasks/:id/*": typeof layout_5;
-};
+const layoutParents = {
+  "/*": [],
+  "/_auth/*": ["/*"],
+  "/posts/:id/*": ["/*", "/posts/*"],
+  "/posts/*": ["/*"],
+  "/tasks/*": ["/*"],
+  "/tasks/:id/*": ["/*", "/tasks/*"],
+} as const;
 
-export const layoutManifest = {
-  "/*": layout_0,
-  "/_auth/*": layout_1,
-  "/posts/:id/*": layout_2,
-  "/posts/*": layout_3,
-  "/tasks/*": layout_4,
-  "/tasks/:id/*": layout_5,
+const routeLayouts = {
+  "/posts/:id": { GET: ["/*", "/_auth/*"] },
+  "/health": { GET: [] },
+  "/": { GET: [] },
+  "/posts": { GET: ["/*"] },
+  "/posts/:id/preview": { GET: ["/*"] },
+  "/posts/:id/sub": { GET: ["/*"] },
+  "/tasks/:id/complete": { PATCH: ["/*", "/tasks/*"] },
+  "/unknown/:id": { GET: ["/*"] },
 } as const;
 
 export const routeManifest = {
-  layouts: layoutManifest,
-  routes: {
-    "/posts/:id": {
-      GET: {
-        layouts: ["/*", "/_auth/*"],
-        route: route_0,
-      },
-    },
-    "/health": {
-      GET: {
-        layouts: [],
-        route: route_1,
-      },
-    },
-    "/": {
-      GET: {
-        layouts: [],
-        route: route_2,
-      },
-    },
-    "/posts": {
-      GET: {
-        layouts: ["/*"],
-        route: route_3,
-      },
-    },
-    "/posts/:id/preview": {
-      GET: {
-        layouts: ["/*"],
-        route: route_4,
-      },
-    },
-    "/posts/:id/sub": {
-      GET: {
-        layouts: ["/*"],
-        route: route_5,
-      },
-    },
-    "/tasks/:id/complete": {
-      PATCH: {
-        layouts: ["/*", "/tasks/*"],
-        route: route_6,
-      },
-    },
-    "/unknown/:id": {
-      GET: {
-        layouts: ["/*"],
-        route: route_7,
-      },
-    },
+  layouts: {
+    "/*": layout_0,
+    "/_auth/*": layout_1,
+    "/posts/:id/*": layout_2,
+    "/posts/*": layout_3,
+    "/tasks/*": layout_4,
+    "/tasks/:id/*": layout_5,
   },
+  routes: {
+    "/posts/:id": { GET: route_0 },
+    "/health": { GET: route_1 },
+    "/": { GET: route_2 },
+    "/posts": { GET: route_3 },
+    "/posts/:id/preview": { GET: route_4 },
+    "/posts/:id/sub": { GET: route_5 },
+    "/tasks/:id/complete": { PATCH: route_6 },
+    "/unknown/:id": { GET: route_7 },
+  },
+  routeLayouts,
 } as const;
 
 export type RouteManifest = typeof routeManifest;
@@ -164,69 +118,20 @@ export default app;
 export const createApp = (overrideTrelon?: typeof trelon) =>
   createTrelonApp(routeManifest, overrideTrelon ?? trelon);
 
-export type RoutePath = "/posts/:id" | "/health" | "/" | "/posts" | "/posts/:id/preview" | "/posts/:id/sub" | "/tasks/:id/complete" | "/unknown/:id";
-
-export type LayoutHierarchy = {
-  "/*": readonly [];
-  "/_auth/*": readonly ["/*"];
-  "/posts/:id/*": readonly ["/*", "/posts/*"];
-  "/posts/*": readonly ["/*"];
-  "/tasks/*": readonly ["/*"];
-  "/tasks/:id/*": readonly ["/*", "/tasks/*"];
-};
-
-export type RouteByPathMethod = {
-  "/posts/:id": {
-    GET: {
-      layouts: readonly ["/*", "/_auth/*"];
-    };
-  };
-  "/health": {
-    GET: {
-      layouts: readonly [];
-    };
-  };
-  "/": {
-    GET: {
-      layouts: readonly [];
-    };
-  };
-  "/posts": {
-    GET: {
-      layouts: readonly ["/*"];
-    };
-  };
-  "/posts/:id/preview": {
-    GET: {
-      layouts: readonly ["/*"];
-    };
-  };
-  "/posts/:id/sub": {
-    GET: {
-      layouts: readonly ["/*"];
-    };
-  };
-  "/tasks/:id/complete": {
-    PATCH: {
-      layouts: readonly ["/*", "/tasks/*"];
-    };
-  };
-  "/unknown/:id": {
-    GET: {
-      layouts: readonly ["/*"];
-    };
-  };
-};
-
-export type AppContext = typeof trelon.$Infer.Context;
-
 declare module "@trelon/router" {
   interface RouterRegister {
-    RoutePath: RoutePath;
-    LayoutTree: LayoutTree;
-    LayoutHierarchy: LayoutHierarchy;
-    RouteByPathMethod: RouteByPathMethod;
-    AppContext: AppContext;
+    AppContext: typeof trelon.$Infer.Context;
+    LayoutTree: {
+      "/*": typeof layout_0;
+      "/_auth/*": typeof layout_1;
+      "/posts/:id/*": typeof layout_2;
+      "/posts/*": typeof layout_3;
+      "/tasks/*": typeof layout_4;
+      "/tasks/:id/*": typeof layout_5;
+    };
+    LayoutHierarchy: typeof layoutParents;
+    RouteByPathMethod: typeof routeLayouts;
+    RoutePath: keyof typeof routeLayouts;
   }
 }
 "
@@ -242,38 +147,28 @@ import route_0 from "../routes/admin/index.get.js";
 import route_1 from "../routes/admin/users.$id.get.js";
 import route_2 from "../routes/index.get.js";
 
-export type LayoutTree = {
-  "/*": typeof layout_0;
-  "/admin/*": typeof layout_1;
-};
+const layoutParents = {
+  "/*": [],
+  "/admin/*": ["/*"],
+} as const;
 
-export const layoutManifest = {
-  "/*": layout_0,
-  "/admin/*": layout_1,
+const routeLayouts = {
+  "/admin": { GET: ["/*", "/admin/*"] },
+  "/admin/users/:id": { GET: ["/*", "/admin/*"] },
+  "/": { GET: ["/*"] },
 } as const;
 
 export const routeManifest = {
-  layouts: layoutManifest,
-  routes: {
-    "/admin": {
-      GET: {
-        layouts: ["/*", "/admin/*"],
-        route: route_0,
-      },
-    },
-    "/admin/users/:id": {
-      GET: {
-        layouts: ["/*", "/admin/*"],
-        route: route_1,
-      },
-    },
-    "/": {
-      GET: {
-        layouts: ["/*"],
-        route: route_2,
-      },
-    },
+  layouts: {
+    "/*": layout_0,
+    "/admin/*": layout_1,
   },
+  routes: {
+    "/admin": { GET: route_0 },
+    "/admin/users/:id": { GET: route_1 },
+    "/": { GET: route_2 },
+  },
+  routeLayouts,
 } as const;
 
 export type RouteManifest = typeof routeManifest;
@@ -285,40 +180,16 @@ export default app;
 export const createApp = (overrideTrelon?: typeof trelon) =>
   createTrelonApp(routeManifest, overrideTrelon ?? trelon);
 
-export type RoutePath = "/admin" | "/admin/users/:id" | "/";
-
-export type LayoutHierarchy = {
-  "/*": readonly [];
-  "/admin/*": readonly ["/*"];
-};
-
-export type RouteByPathMethod = {
-  "/admin": {
-    GET: {
-      layouts: readonly ["/*", "/admin/*"];
-    };
-  };
-  "/admin/users/:id": {
-    GET: {
-      layouts: readonly ["/*", "/admin/*"];
-    };
-  };
-  "/": {
-    GET: {
-      layouts: readonly ["/*"];
-    };
-  };
-};
-
-export type AppContext = typeof trelon.$Infer.Context;
-
 declare module "@trelon/router" {
   interface RouterRegister {
-    RoutePath: RoutePath;
-    LayoutTree: LayoutTree;
-    LayoutHierarchy: LayoutHierarchy;
-    RouteByPathMethod: RouteByPathMethod;
-    AppContext: AppContext;
+    AppContext: typeof trelon.$Infer.Context;
+    LayoutTree: {
+      "/*": typeof layout_0;
+      "/admin/*": typeof layout_1;
+    };
+    LayoutHierarchy: typeof layoutParents;
+    RouteByPathMethod: typeof routeLayouts;
+    RoutePath: keyof typeof routeLayouts;
   }
 }
 "
@@ -331,24 +202,22 @@ import trelon from "../trelon.js";
 import layout_0 from "../routes/_auth.js";
 import route_0 from "../routes/_auth/login.post.js";
 
-export type LayoutTree = {
-  "/_auth/*": typeof layout_0;
-};
+const layoutParents = {
+  "/_auth/*": [],
+} as const;
 
-export const layoutManifest = {
-  "/_auth/*": layout_0,
+const routeLayouts = {
+  "/login": { POST: ["/_auth/*"] },
 } as const;
 
 export const routeManifest = {
-  layouts: layoutManifest,
-  routes: {
-    "/login": {
-      POST: {
-        layouts: ["/_auth/*"],
-        route: route_0,
-      },
-    },
+  layouts: {
+    "/_auth/*": layout_0,
   },
+  routes: {
+    "/login": { POST: route_0 },
+  },
+  routeLayouts,
 } as const;
 
 export type RouteManifest = typeof routeManifest;
@@ -360,29 +229,15 @@ export default app;
 export const createApp = (overrideTrelon?: typeof trelon) =>
   createTrelonApp(routeManifest, overrideTrelon ?? trelon);
 
-export type RoutePath = "/login";
-
-export type LayoutHierarchy = {
-  "/_auth/*": readonly [];
-};
-
-export type RouteByPathMethod = {
-  "/login": {
-    POST: {
-      layouts: readonly ["/_auth/*"];
-    };
-  };
-};
-
-export type AppContext = typeof trelon.$Infer.Context;
-
 declare module "@trelon/router" {
   interface RouterRegister {
-    RoutePath: RoutePath;
-    LayoutTree: LayoutTree;
-    LayoutHierarchy: LayoutHierarchy;
-    RouteByPathMethod: RouteByPathMethod;
-    AppContext: AppContext;
+    AppContext: typeof trelon.$Infer.Context;
+    LayoutTree: {
+      "/_auth/*": typeof layout_0;
+    };
+    LayoutHierarchy: typeof layoutParents;
+    RouteByPathMethod: typeof routeLayouts;
+    RoutePath: keyof typeof routeLayouts;
   }
 }
 "

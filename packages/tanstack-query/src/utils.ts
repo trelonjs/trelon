@@ -32,9 +32,7 @@ const MUTATION_METHODS: ReadonlySet<string> = new Set(MUTATION_VERBS);
 
 type AnyMethod = (...args: any[]) => Promise<ClientResponse<any, ClientResponseFormat>>;
 
-export type AdapterInput<F> = F extends (...args: any[]) => Promise<ClientResponse<any, any>>
-  ? InferRequestType<F>
-  : never;
+export type AdapterInput<F> = InferRequestType<F>;
 
 export type AdapterOutput<F> = F extends (...args: any[]) => Promise<ClientResponse<any, any>>
   ? SafeData<ReturnType<F>>
@@ -89,7 +87,7 @@ type Decorate<F, K extends string> = K extends QueryMethodKey
     ? TanStackMutationLeaf<F>
     : F;
 
-export type TanStackQueryBranch<TClient> = TanStackQueryUtils<TClient> & KeyLeaf;
+export type TanStackQueryBranch<TClient> = TanStackQueryUtils<TClient>;
 
 export type TanStackQueryUtils<TClient> = [TClient] extends [(...args: any[]) => any]
   ? KeyLeaf
@@ -119,7 +117,8 @@ function buildLeafHelpers(
   methodKey: string,
   keyPrefix: readonly unknown[],
 ): Record<PropertyKey, unknown> {
-  const key = () => [...keyPrefix, ...buildBranchKey(segments)];
+  const baseKey = [...keyPrefix, ...buildBranchKey(segments)];
+  const key = () => [...baseKey];
   const call = (vars: unknown, options?: ClientRequestOptions) =>
     callable(vars as never, options as never);
 
@@ -138,7 +137,7 @@ function buildLeafHelpers(
 
   if (MUTATION_METHODS.has(methodKey)) {
     const mutationKey = (options?: Pick<MutationCallOptions, "mutationKey">) =>
-      options?.mutationKey ?? [...keyPrefix, ...buildBranchKey(segments), methodKey];
+      options?.mutationKey ?? [...baseKey, methodKey];
     const mutationOptions = (options?: MutationCallOptions<unknown>) => ({
       mutationKey: mutationKey(options),
       mutationFn: createMutationFn(call, options?.request, options?.mapInput),
@@ -209,7 +208,8 @@ export function createQueryUtils(
     const cached = branches.get(id);
     if (cached) return cached;
 
-    const keyFn = () => [...keyPrefix, ...buildBranchKey(path)];
+    const baseKey = [...keyPrefix, ...buildBranchKey(path)];
+    const keyFn = () => [...baseKey];
     const key = new Proxy(keyFn, {
       get(fn, prop, receiver) {
         if (typeof prop !== "string") return Reflect.get(fn, prop, receiver);

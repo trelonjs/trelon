@@ -106,10 +106,10 @@ export default defineConfig({
 export function contextTemplate(bindings: BootBinding[]): string {
   const imports = bindings.map((b) => `import { ${b.factoryName} } from "${b.importPath}";`);
 
-  const bootBody =
-    bindings.length > 0 ? bindings.map((b) => `    ${b.key}: ${b.factoryName}(),`).join("\n") : "";
-
-  const bootBlock = bindings.length > 0 ? `  boot: () => ({\n${bootBody}\n  }),\n` : "";
+  const bootBlock =
+    bindings.length > 0
+      ? `  boot: () => ({\n${bindings.map((b) => `    ${b.key}: ${b.factoryName}(),`).join("\n")}\n  }),\n`
+      : "";
   const importBlock = imports.length > 0 ? `${imports.join("\n")}\n\n` : "";
 
   return `${importBlock}import { createContext } from "@trelon/router";
@@ -192,24 +192,22 @@ import trelon from "../trelon.js";
 import layout_0 from "../routes/$.js";
 import route_0 from "../routes/index.get.js";
 
-export type LayoutTree = {
-  "/*": typeof layout_0;
-};
+const layoutParents = {
+  "/*": [],
+} as const;
 
-export const layoutManifest = {
-  "/*": layout_0,
+const routeLayouts = {
+  "/": { GET: ["/*"] },
 } as const;
 
 export const routeManifest = {
-  layouts: layoutManifest,
-  routes: {
-    "/": {
-      GET: {
-        layouts: ["/*"],
-        route: route_0,
-      },
-    },
+  layouts: {
+    "/*": layout_0,
   },
+  routes: {
+    "/": { GET: route_0 },
+  },
+  routeLayouts,
 } as const;
 
 export type RouteManifest = typeof routeManifest;
@@ -221,29 +219,15 @@ export default app;
 export const createApp = (overrideTrelon?: typeof trelon) =>
   createTrelonApp(routeManifest, overrideTrelon ?? trelon);
 
-export type RoutePath = "/";
-
-export type LayoutHierarchy = {
-  "/*": readonly [];
-};
-
-export type RouteByPathMethod = {
-  "/": {
-    GET: {
-      layouts: readonly ["/*"];
-    };
-  };
-};
-
-export type AppContext = typeof trelon.$Infer.Context;
-
 declare module "@trelon/router" {
   interface RouterRegister {
-    RoutePath: RoutePath;
-    LayoutTree: LayoutTree;
-    LayoutHierarchy: LayoutHierarchy;
-    RouteByPathMethod: RouteByPathMethod;
-    AppContext: AppContext;
+    AppContext: typeof trelon.$Infer.Context;
+    LayoutTree: {
+      "/*": typeof layout_0;
+    };
+    LayoutHierarchy: typeof layoutParents;
+    RouteByPathMethod: typeof routeLayouts;
+    RoutePath: keyof typeof routeLayouts;
   }
 }
 `;

@@ -5,32 +5,22 @@ import route_0 from "../routes/greeting.get.js";
 import route_1 from "../routes/ping.get.js";
 import route_2 from "../routes/users.get.js";
 
-export type LayoutTree = {};
+const layoutParents = {} as const;
 
-export const layoutManifest = {} as const;
+const routeLayouts = {
+  "/greeting": { GET: [] },
+  "/ping": { GET: [] },
+  "/users": { GET: [] },
+} as const;
 
 export const routeManifest = {
-  layouts: layoutManifest,
+  layouts: {},
   routes: {
-    "/greeting": {
-      GET: {
-        layouts: [],
-        route: route_0,
-      },
-    },
-    "/ping": {
-      GET: {
-        layouts: [],
-        route: route_1,
-      },
-    },
-    "/users": {
-      GET: {
-        layouts: [],
-        route: route_2,
-      },
-    },
+    "/greeting": { GET: route_0 },
+    "/ping": { GET: route_1 },
+    "/users": { GET: route_2 },
   },
+  routeLayouts,
 } as const;
 
 export type RouteManifest = typeof routeManifest;
@@ -42,36 +32,12 @@ export default app;
 export const createApp = (overrideTrelon?: typeof trelon) =>
   createTrelonApp(routeManifest, overrideTrelon ?? trelon);
 
-export type RoutePath = "/greeting" | "/ping" | "/users";
-
-export type LayoutHierarchy = {};
-
-export type RouteByPathMethod = {
-  "/greeting": {
-    GET: {
-      layouts: readonly [];
-    };
-  };
-  "/ping": {
-    GET: {
-      layouts: readonly [];
-    };
-  };
-  "/users": {
-    GET: {
-      layouts: readonly [];
-    };
-  };
-};
-
-export type AppContext = typeof trelon.$Infer.Context;
-
 declare module "@trelon/router" {
   interface RouterRegister {
-    RoutePath: RoutePath;
-    LayoutTree: LayoutTree;
-    LayoutHierarchy: LayoutHierarchy;
-    RouteByPathMethod: RouteByPathMethod;
-    AppContext: AppContext;
+    AppContext: typeof trelon.$Infer.Context;
+    LayoutTree: {};
+    LayoutHierarchy: typeof layoutParents;
+    RouteByPathMethod: typeof routeLayouts;
+    RoutePath: keyof typeof routeLayouts;
   }
 }

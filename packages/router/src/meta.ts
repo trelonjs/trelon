@@ -1,4 +1,5 @@
-import { isPlainObject } from "./shared/object.js";
+import { isPlainObject } from "@trelon/utils";
+
 import type {
   MiddlewareDefinition,
   MiddlewareHandler,

@@ -20,12 +20,10 @@ describe("createTrelonApp runtime plugins", () => {
         layouts: { "/*": rootLayout },
         routes: {
           "/ping": {
-            GET: {
-              layouts: ["/*"],
-              route: t.get("/ping").handler(() => ok({ pong: true })),
-            },
+            GET: t.get("/ping").handler(() => ok({ pong: true })),
           },
         },
+        routeLayouts: { "/ping": { GET: ["/*"] } },
       },
       trelon,
       {

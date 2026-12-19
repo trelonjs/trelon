@@ -11,44 +11,32 @@ import routeUserCreate from "./routes/users.post.js";
 import routeUserById from "./routes/users/$id.get.js";
 import routeText from "./routes/text.get.js";
 
-export type LayoutTree = {};
+const layoutParents = {} as const;
 
-export const layoutManifest = {} as const;
+const routeLayouts = {
+  "/users": { GET: [], POST: [] },
+  "/users/:id": { GET: [] },
+  "/text": { GET: [] },
+} as const;
 
 export const routeManifest = {
-  layouts: layoutManifest,
+  layouts: {},
   routes: {
-    "/users": {
-      GET: { layouts: [], route: routeUserList },
-      POST: { layouts: [], route: routeUserCreate },
-    },
-    "/users/:id": {
-      GET: { layouts: [], route: routeUserById },
-    },
-    "/text": {
-      GET: { layouts: [], route: routeText },
-    },
+    "/users": { GET: routeUserList, POST: routeUserCreate },
+    "/users/:id": { GET: routeUserById },
+    "/text": { GET: routeText },
   },
+  routeLayouts,
 } as const;
 
 export type RouteManifest = typeof routeManifest;
 export type AppManifest = RouteManifest;
 
-export type RoutePath = "/users" | "/users/:id" | "/text";
-
-export type LayoutHierarchy = {};
-
-export type RouteByPathMethod = {
-  "/users": { GET: { layouts: readonly [] }; POST: { layouts: readonly [] } };
-  "/users/:id": { GET: { layouts: readonly [] } };
-  "/text": { GET: { layouts: readonly [] } };
-};
-
 declare module "@trelon/router" {
   interface RouterRegister {
-    RoutePath: RoutePath;
-    LayoutTree: LayoutTree;
-    LayoutHierarchy: LayoutHierarchy;
-    RouteByPathMethod: RouteByPathMethod;
+    LayoutTree: {};
+    LayoutHierarchy: typeof layoutParents;
+    RouteByPathMethod: typeof routeLayouts;
+    RoutePath: keyof typeof routeLayouts;
   }
 }

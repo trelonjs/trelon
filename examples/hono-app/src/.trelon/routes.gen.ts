@@ -6,36 +6,26 @@ import route_0 from "../routes/hello.get.js";
 import route_1 from "../routes/index.get.js";
 import route_2 from "../routes/profile.get.js";
 
-export type LayoutTree = {
-  "/profile/*": typeof layout_0;
-};
+const layoutParents = {
+  "/profile/*": [],
+} as const;
 
-export const layoutManifest = {
-  "/profile/*": layout_0,
+const routeLayouts = {
+  "/hello": { GET: [] },
+  "/": { GET: [] },
+  "/profile": { GET: ["/profile/*"] },
 } as const;
 
 export const routeManifest = {
-  layouts: layoutManifest,
-  routes: {
-    "/hello": {
-      GET: {
-        layouts: [],
-        route: route_0,
-      },
-    },
-    "/": {
-      GET: {
-        layouts: [],
-        route: route_1,
-      },
-    },
-    "/profile": {
-      GET: {
-        layouts: ["/profile/*"],
-        route: route_2,
-      },
-    },
+  layouts: {
+    "/profile/*": layout_0,
   },
+  routes: {
+    "/hello": { GET: route_0 },
+    "/": { GET: route_1 },
+    "/profile": { GET: route_2 },
+  },
+  routeLayouts,
 } as const;
 
 export type RouteManifest = typeof routeManifest;
@@ -47,38 +37,14 @@ export default app;
 export const createApp = (overrideTrelon?: typeof trelon) =>
   createTrelonApp(routeManifest, overrideTrelon ?? trelon);
 
-export type RoutePath = "/hello" | "/" | "/profile";
-
-export type LayoutHierarchy = {
-  "/profile/*": readonly [];
-};
-
-export type RouteByPathMethod = {
-  "/hello": {
-    GET: {
-      layouts: readonly [];
-    };
-  };
-  "/": {
-    GET: {
-      layouts: readonly [];
-    };
-  };
-  "/profile": {
-    GET: {
-      layouts: readonly ["/profile/*"];
-    };
-  };
-};
-
-export type AppContext = typeof trelon.$Infer.Context;
-
 declare module "@trelon/router" {
   interface RouterRegister {
-    RoutePath: RoutePath;
-    LayoutTree: LayoutTree;
-    LayoutHierarchy: LayoutHierarchy;
-    RouteByPathMethod: RouteByPathMethod;
-    AppContext: AppContext;
+    AppContext: typeof trelon.$Infer.Context;
+    LayoutTree: {
+      "/profile/*": typeof layout_0;
+    };
+    LayoutHierarchy: typeof layoutParents;
+    RouteByPathMethod: typeof routeLayouts;
+    RoutePath: keyof typeof routeLayouts;
   }
 }

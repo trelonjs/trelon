@@ -191,9 +191,7 @@ export function createBenchCases(createTrelonApp: CreateTrelonApp): BenchCase[] 
   const plainTrelonApp = createTrelonApp({
     routes: {
       "/plain": {
-        GET: {
-          route: t.get("/plain").handler(() => json({ message: "ok" })),
-        },
+        GET: t.get("/plain").handler(() => json({ message: "ok" })),
       },
     },
   });
@@ -219,12 +217,10 @@ export function createBenchCases(createTrelonApp: CreateTrelonApp): BenchCase[] 
   const routeMwTrelonApp = createTrelonApp({
     routes: {
       "/route-mw": {
-        GET: {
-          route: t
-            .get("/route-mw")
-            .use(routeMw)
-            .handler(() => json({ message: "ok" })),
-        },
+        GET: t
+          .get("/route-mw")
+          .use(routeMw)
+          .handler(() => json({ message: "ok" })),
       },
     },
   });
@@ -261,14 +257,10 @@ export function createBenchCases(createTrelonApp: CreateTrelonApp): BenchCase[] 
     },
     routes: {
       "/layout-state/profile": {
-        GET: {
-          route: t
-            .get("/layout-state/profile")
-            .handler(({ state }: any) => json({ user: state.user })),
-          layouts: ["/layout-state"],
-        },
+        GET: t.get("/layout-state/profile").handler(({ state }: any) => json({ user: state.user })),
       },
     },
+    routeLayouts: { "/layout-state/profile": { GET: ["/layout-state"] } },
   } as unknown as RouteManifest);
 
   const layoutStateHonoApp = new Hono<{ Variables: Record<string, any> }>();
@@ -305,15 +297,13 @@ export function createBenchCases(createTrelonApp: CreateTrelonApp): BenchCase[] 
     },
     routes: {
       "/composed/item": {
-        GET: {
-          route: t
-            .get("/composed/item")
-            .use(composedRouteMw)
-            .handler(({ state }: any) => json({ user: state.user, reqId: state.reqId })),
-          layouts: ["/composed"],
-        },
+        GET: t
+          .get("/composed/item")
+          .use(composedRouteMw)
+          .handler(({ state }: any) => json({ user: state.user, reqId: state.reqId })),
       },
     },
+    routeLayouts: { "/composed/item": { GET: ["/composed"] } },
   } as unknown as RouteManifest);
 
   const composedHonoApp = new Hono<{ Variables: Record<string, any> }>();
@@ -357,15 +347,13 @@ export function createBenchCases(createTrelonApp: CreateTrelonApp): BenchCase[] 
     },
     routes: {
       "/service/calc": {
-        GET: {
-          route: t.get("/service/calc").handler(({ state, calcService }: any) => {
-            const sum = calcService.compute(10, 20);
-            return json({ userId: state.user.id, sum });
-          }),
-          layouts: ["/service"],
-        },
+        GET: t.get("/service/calc").handler(({ state, calcService }: any) => {
+          const sum = calcService.compute(10, 20);
+          return json({ userId: state.user.id, sum });
+        }),
       },
     },
+    routeLayouts: { "/service/calc": { GET: ["/service"] } },
   } as unknown as RouteManifest);
 
   const serviceHonoApp = new Hono<{ Variables: Record<string, any> }>();
@@ -395,12 +383,10 @@ export function createBenchCases(createTrelonApp: CreateTrelonApp): BenchCase[] 
   const bodyTrelonApp = createTrelonApp({
     routes: {
       "/body/validate": {
-        POST: {
-          route: t
-            .post("/body/validate")
-            .body(personBodySchema)
-            .handler(({ req }) => json({ received: req.body })),
-        },
+        POST: t
+          .post("/body/validate")
+          .body(personBodySchema)
+          .handler(({ req }) => json({ received: req.body })),
       },
     },
   });
@@ -442,11 +428,9 @@ export function createBenchCases(createTrelonApp: CreateTrelonApp): BenchCase[] 
     {
       routes: {
         "/context/data": {
-          GET: {
-            route: t.get("/context/data").handler(({ ctx }: any) => {
-              return json({ version: ctx.version, requestId: ctx.requestId });
-            }),
-          },
+          GET: t.get("/context/data").handler(({ ctx }: any) => {
+            return json({ version: ctx.version, requestId: ctx.requestId });
+          }),
         },
       },
     },
@@ -479,21 +463,17 @@ export function createBenchCases(createTrelonApp: CreateTrelonApp): BenchCase[] 
   const dynamicTrelonApp = createTrelonApp({
     routes: {
       "/users/:id/posts/:postId": {
-        GET: {
-          route: t.get("/users/:id/posts/:postId").handler(({ req }) => {
-            return json({ id: req.params.id, postId: req.params.postId });
-          }),
-        },
+        GET: t.get("/users/:id/posts/:postId").handler(({ req }) => {
+          return json({ id: req.params.id, postId: req.params.postId });
+        }),
       },
       "/users/:id/posts/:postId/coerced": {
-        GET: {
-          route: t
-            .get("/users/:id/posts/:postId/coerced")
-            .params(paramsCoerceSchema)
-            .handler(({ req }) => {
-              return json({ id: req.params.id, postId: req.params.postId });
-            }),
-        },
+        GET: t
+          .get("/users/:id/posts/:postId/coerced")
+          .params(paramsCoerceSchema)
+          .handler(({ req }) => {
+            return json({ id: req.params.id, postId: req.params.postId });
+          }),
       },
     },
   });
@@ -534,29 +514,23 @@ export function createBenchCases(createTrelonApp: CreateTrelonApp): BenchCase[] 
   const queryTrelonApp = createTrelonApp({
     routes: {
       "/search": {
-        GET: {
-          route: t.get("/search").handler(({ req }) => {
-            const q = (req.query as Record<string, unknown>).q;
-            const limit = (req.query as Record<string, unknown>).limit;
-            const page = (req.query as Record<string, unknown>).page;
-            return json({ q, limit, page });
-          }),
-        },
+        GET: t.get("/search").handler(({ req }) => {
+          const q = (req.query as Record<string, unknown>).q;
+          const limit = (req.query as Record<string, unknown>).limit;
+          const page = (req.query as Record<string, unknown>).page;
+          return json({ q, limit, page });
+        }),
       },
       "/ignored-query": {
-        GET: {
-          route: t.get("/ignored-query").handler(() => json({ ok: true })),
-        },
+        GET: t.get("/ignored-query").handler(() => json({ ok: true })),
       },
       "/search/coerced": {
-        GET: {
-          route: t
-            .get("/search/coerced")
-            .query(queryCoerceSchema)
-            .handler(({ req }) => {
-              return json({ q: req.query.q, limit: req.query.limit, page: req.query.page });
-            }),
-        },
+        GET: t
+          .get("/search/coerced")
+          .query(queryCoerceSchema)
+          .handler(({ req }) => {
+            return json({ q: req.query.q, limit: req.query.limit, page: req.query.page });
+          }),
       },
     },
   });
@@ -618,17 +592,15 @@ export function createBenchCases(createTrelonApp: CreateTrelonApp): BenchCase[] 
     },
     routes: {
       "/cookies/session": {
-        GET: {
-          route: t.get("/cookies/session").handler(({ cookies }: any) => {
-            const user = cookies.get("session_user");
-            cookies.set("visited", "true", { path: "/" });
-            cookies.set("theme", "dark", { path: "/" });
-            return json({ user });
-          }),
-          layouts: ["/cookies"],
-        },
+        GET: t.get("/cookies/session").handler(({ cookies }: any) => {
+          const user = cookies.get("session_user");
+          cookies.set("visited", "true", { path: "/" });
+          cookies.set("theme", "dark", { path: "/" });
+          return json({ user });
+        }),
       },
     },
+    routeLayouts: { "/cookies/session": { GET: ["/cookies"] } },
   } as unknown as RouteManifest);
 
   const cookieHonoApp = new Hono();

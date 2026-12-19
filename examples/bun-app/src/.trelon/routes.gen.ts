@@ -4,26 +4,20 @@ import trelon from "../trelon.js";
 import route_0 from "../routes/health.get.js";
 import route_1 from "../routes/index.get.js";
 
-export type LayoutTree = {};
+const layoutParents = {} as const;
 
-export const layoutManifest = {} as const;
+const routeLayouts = {
+  "/health": { GET: [] },
+  "/": { GET: [] },
+} as const;
 
 export const routeManifest = {
-  layouts: layoutManifest,
+  layouts: {},
   routes: {
-    "/health": {
-      GET: {
-        layouts: [],
-        route: route_0,
-      },
-    },
-    "/": {
-      GET: {
-        layouts: [],
-        route: route_1,
-      },
-    },
+    "/health": { GET: route_0 },
+    "/": { GET: route_1 },
   },
+  routeLayouts,
 } as const;
 
 export type RouteManifest = typeof routeManifest;
@@ -35,31 +29,12 @@ export default app;
 export const createApp = (overrideTrelon?: typeof trelon) =>
   createTrelonApp(routeManifest, overrideTrelon ?? trelon);
 
-export type RoutePath = "/health" | "/";
-
-export type LayoutHierarchy = {};
-
-export type RouteByPathMethod = {
-  "/health": {
-    GET: {
-      layouts: readonly [];
-    };
-  };
-  "/": {
-    GET: {
-      layouts: readonly [];
-    };
-  };
-};
-
-export type AppContext = typeof trelon.$Infer.Context;
-
 declare module "@trelon/router" {
   interface RouterRegister {
-    RoutePath: RoutePath;
-    LayoutTree: LayoutTree;
-    LayoutHierarchy: LayoutHierarchy;
-    RouteByPathMethod: RouteByPathMethod;
-    AppContext: AppContext;
+    AppContext: typeof trelon.$Infer.Context;
+    LayoutTree: {};
+    LayoutHierarchy: typeof layoutParents;
+    RouteByPathMethod: typeof routeLayouts;
+    RoutePath: keyof typeof routeLayouts;
   }
 }
