@@ -18,8 +18,8 @@ import {
   type ValidationFailure,
 } from "./validation.js";
 
-const EMPTY_STATE: Record<string, unknown> = Object.freeze({});
-const EMPTY_SERVICES: Record<string, unknown> = Object.freeze({});
+export const EMPTY_STATE: Record<string, unknown> = Object.freeze({});
+export const EMPTY_SERVICES: Record<string, unknown> = Object.freeze({});
 
 function syncCtxState(
   ctx: Record<string, unknown>,
@@ -28,6 +28,12 @@ function syncCtxState(
 ): void {
   ctx.state = state;
   ctx.services = services ?? EMPTY_SERVICES;
+}
+
+function resetCtxState(ctx: Record<string, unknown>): void {
+  if (ctx.state !== EMPTY_STATE || ctx.services !== EMPTY_SERVICES) {
+    syncCtxState(ctx, EMPTY_STATE);
+  }
 }
 
 function shouldValidateResponse(
@@ -192,12 +198,27 @@ export function createPipeline(
 
   // Fast-path: routes with 0 middlewares bypass onion dispatch closure allocations completely
   if (middlewares.length === 0) {
-    if (!hasRouteSchemas) {
+    if (!hasRouteSchemas && !responseValidationEnabled) {
       return function executeDirect(
         req: TrelonRequest,
         ctx: Record<string, unknown>,
       ): Response | Promise<Response> {
-        syncCtxState(ctx, EMPTY_STATE);
+        resetCtxState(ctx);
+        const res = terminalHandler(layerArgs(req, ctx, EMPTY_STATE) as any);
+        if (res instanceof Promise) {
+          const checked = res.then(ensureResponse);
+          return onReject ? checked.catch(onReject) : checked;
+        }
+        return ensureResponse(res);
+      };
+    }
+
+    if (!hasRouteSchemas) {
+      return function executeDirectWithResponseValidation(
+        req: TrelonRequest,
+        ctx: Record<string, unknown>,
+      ): Response | Promise<Response> {
+        resetCtxState(ctx);
         const res = executeTerminal(layerArgs(req, ctx, EMPTY_STATE));
         return onReject && res instanceof Promise ? res.catch(onReject) : res;
       };
@@ -208,7 +229,7 @@ export function createPipeline(
       ctx: Record<string, unknown>,
     ): Response | Promise<Response> {
       const honoContext = ctx.context as Context | undefined;
-      syncCtxState(ctx, EMPTY_STATE);
+      resetCtxState(ctx);
       const outcome = validateSchemasResult(routeSchemas, req, honoContext);
       if (outcome instanceof Promise) {
         const settled = outcome.then((failure) =>
@@ -262,7 +283,7 @@ export function createPipeline(
         },
       );
 
-      syncCtxState(ctx, EMPTY_STATE);
+      resetCtxState(ctx);
       try {
         const res = middleware(layerArgs(req, ctx, EMPTY_STATE) as any, next);
         return res instanceof Promise

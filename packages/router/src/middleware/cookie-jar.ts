@@ -1,9 +1,42 @@
+import {
+  parse as parseCookies,
+  serialize as serializeCookie,
+  type CookieSerializeOptions,
+} from "cookie-es";
 import type { Context } from "hono";
 import { generateCookie, generateSignedCookie } from "hono/cookie";
-import { parse, parseSigned } from "hono/utils/cookie";
+import { parse as parseCookiesHono, parseSigned } from "hono/utils/cookie";
 import type { Cookie, CookieOptions, CookiePrefixOptions, SignedCookie } from "hono/utils/cookie";
 
 import type { MiddlewareResponse } from "../types.js";
+
+const MAX_COOKIE_AGE_SECONDS = 400 * 24 * 60 * 60;
+const MAX_COOKIE_EXPIRES_MS = MAX_COOKIE_AGE_SECONDS * 1000;
+/** Literal quotes or control chars (excluding HTAB) need Hono's pre-decode quote stripping and validation. */
+// oxlint-disable-next-line no-control-regex
+const NEEDS_HONO_PARSE = /["\x00-\x08\x0a-\x1f\x7f]/;
+
+function parseRequestCookieHeader(header: string): Cookie {
+  if (NEEDS_HONO_PARSE.test(header)) {
+    return parseCookiesHono(header);
+  }
+  return parseCookies(header) as Cookie;
+}
+
+function formatCookie(name: string, value: string, opt: CookieOptions): string {
+  if (
+    opt.prefix ||
+    opt.priority !== undefined ||
+    (opt.maxAge !== undefined &&
+      (opt.maxAge < 0 || opt.maxAge > MAX_COOKIE_AGE_SECONDS || !Number.isInteger(opt.maxAge))) ||
+    (opt.expires !== undefined && opt.expires.getTime() - Date.now() > MAX_COOKIE_EXPIRES_MS) ||
+    (name.charCodeAt(0) === 95 && name.charCodeAt(1) === 95)
+  ) {
+    return generateCookie(name, value, opt);
+  }
+  const options = opt.path === undefined ? { path: "/", ...opt } : opt;
+  return serializeCookie(name, value, options as CookieSerializeOptions);
+}
 
 type CookieSecret = string | BufferSource;
 
@@ -106,20 +139,10 @@ export class CookieJar implements TrelonCookieJar {
   get(name: string, prefixOptions?: CookiePrefixOptions): string | undefined;
   get(): Cookie;
   get(name?: string, prefixOptions?: CookiePrefixOptions): string | Cookie | undefined {
-    if (typeof name === "string") {
-      if (this._requestCookies === undefined) {
-        const header = this._readCookieHeader();
-        if (!header) {
-          this._requestCookies = NO_REQUEST_COOKIES;
-          return undefined;
-        }
-        const key = prefixedName(name, prefixOptions);
-        const parsed = parse(header, key);
-        return Object.hasOwn(parsed, key) ? parsed[key] : undefined;
-      }
-      return this._requestCookies[prefixedName(name, prefixOptions)];
-    }
     const requestCookies = this._parseRequestCookies();
+    if (typeof name === "string") {
+      return requestCookies[prefixedName(name, prefixOptions)];
+    }
     return Object.assign(Object.create(null), requestCookies) as Cookie;
   }
 
@@ -154,7 +177,7 @@ export class CookieJar implements TrelonCookieJar {
   }
 
   set(name: string, value: string, opt?: CookieOptions): this {
-    (this._pending ??= []).push(generateCookie(name, value, this._withWriteDefaults(opt)));
+    (this._pending ??= []).push(formatCookie(name, value, this._withWriteDefaults(opt)));
     return this;
   }
 
@@ -188,7 +211,7 @@ export class CookieJar implements TrelonCookieJar {
   delete(name: string, opt?: CookieOptions): string | undefined {
     const options = this._withWriteDefaults(opt);
     const previousValue = this.get(name, options.prefix);
-    (this._pending ??= []).push(generateCookie(name, "", { ...options, maxAge: 0 }));
+    (this._pending ??= []).push(formatCookie(name, "", { ...options, maxAge: 0 }));
     return previousValue;
   }
 
@@ -223,7 +246,7 @@ export class CookieJar implements TrelonCookieJar {
   _parseRequestCookies(): Cookie {
     if (this._requestCookies === undefined) {
       const header = this._readCookieHeader();
-      this._requestCookies = header ? parse(header) : NO_REQUEST_COOKIES;
+      this._requestCookies = header ? parseRequestCookieHeader(header) : NO_REQUEST_COOKIES;
     }
     return this._requestCookies;
   }

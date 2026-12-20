@@ -16,6 +16,7 @@
     "bench:node": "pnpm --filter=@trelon/router bench:node",
     "bench:check": "pnpm --filter=@trelon/router bench:check",
     "bench:update": "pnpm --filter=@trelon/router bench:update",
+    "bench:types": "pnpm --filter=@trelon/router bench:types",
     "typecheck": "pnpm build-packages && pnpm -r --if-present run typecheck",
     "lint": "oxlint .",
     "lint:fix": "oxlint --fix .",

@@ -35,9 +35,12 @@ export type FormatOf<T> = unknown extends T
           ? "text"
           : "json";
 
-const JSON_HEADERS = { "content-type": "application/json; charset=utf-8" };
-const TEXT_HEADERS = { "content-type": "text/plain; charset=utf-8" };
-const HTML_HEADERS = { "content-type": "text/html; charset=utf-8" };
+const JSON_CONTENT_TYPE = "application/json; charset=utf-8";
+const TEXT_CONTENT_TYPE = "text/plain; charset=utf-8";
+const HTML_CONTENT_TYPE = "text/html; charset=utf-8";
+const JSON_HEADERS = { "content-type": JSON_CONTENT_TYPE };
+const TEXT_HEADERS = { "content-type": TEXT_CONTENT_TYPE };
+const HTML_HEADERS = { "content-type": HTML_CONTENT_TYPE };
 
 const isJsonValue = (value: unknown): boolean =>
   isPlainObjectOrArray(value) || typeof value === "number" || typeof value === "boolean";
@@ -53,18 +56,42 @@ function classify(data: unknown): { body: BodyInit | null; format: ResponseForma
   return { body: data as BodyInit, format: "text", json: false };
 }
 
-export function stamp<T, TStatus extends number, TFormat extends ResponseFormat>(
+function attachExpando<T, TStatus extends number, TFormat extends ResponseFormat>(
   response: Response,
   data: T,
   status: TStatus,
   format: TFormat,
 ): TypedResponse<T, TStatus, TFormat> {
   const typed = response as TypedResponse<T, TStatus, TFormat>;
-  typed.headers.set(RESPONSE_FORMAT_HEADER, format);
   (typed as any)._data = data;
   (typed as any)._status = status;
   (typed as any)._format = format;
   return typed;
+}
+
+export function stamp<T, TStatus extends number, TFormat extends ResponseFormat>(
+  response: Response,
+  data: T,
+  status: TStatus,
+  format: TFormat,
+): TypedResponse<T, TStatus, TFormat> {
+  response.headers.set(RESPONSE_FORMAT_HEADER, format);
+  return attachExpando(response, data, status, format);
+}
+
+// Fresh plain object per call so Response implementations like srvx's FastResponse can safely keep/mutate init.
+function quickResponse<T, TStatus extends number, TFormat extends ResponseFormat>(
+  body: BodyInit,
+  data: T,
+  status: TStatus,
+  contentType: string,
+  format: TFormat,
+): TypedResponse<T, TStatus, TFormat> {
+  const response = new Response(body, {
+    status,
+    headers: { "content-type": contentType, [RESPONSE_FORMAT_HEADER]: format },
+  });
+  return attachExpando(response, data, status, format);
 }
 
 function buildResponse<T, TStatus extends number, TFormat extends ResponseFormat>(
@@ -76,12 +103,20 @@ function buildResponse<T, TStatus extends number, TFormat extends ResponseFormat
   format: TFormat,
 ): TypedResponse<T, TStatus, TFormat> {
   const status = (init?.status ?? defaultStatus) as TStatus;
+  if (headers === undefined || headers instanceof Headers || Array.isArray(headers)) {
+    const response = new Response(body, {
+      ...init,
+      status,
+      ...(headers !== undefined ? { headers } : {}),
+    });
+    return stamp(response, data, status, format);
+  }
   const response = new Response(body, {
     ...init,
     status,
-    ...(headers !== undefined ? { headers } : {}),
+    headers: { ...headers, [RESPONSE_FORMAT_HEADER]: format },
   });
-  return stamp(response, data, status, format);
+  return attachExpando(response, data, status, format);
 }
 
 function createReply<TStatus extends number>(defaultStatus: TStatus) {
@@ -99,11 +134,21 @@ export function json<T, const TInit extends ResponseInit = ResponseInit>(
   data: T,
   init?: TInit,
 ): TypedResponse<T, ExtractStatus<200, TInit>, "json"> {
+  const payload = JSON.stringify(data);
+  if (init === undefined) {
+    return quickResponse(
+      payload,
+      data,
+      200 as ExtractStatus<200, TInit>,
+      JSON_CONTENT_TYPE,
+      "json",
+    );
+  }
   return buildResponse(
-    JSON.stringify(data),
+    payload,
     init,
     200,
-    withDefaultHeaders(init?.headers, JSON_HEADERS),
+    withDefaultHeaders(init.headers, JSON_HEADERS),
     data,
     "json",
   );
@@ -123,11 +168,14 @@ export function text<const TInit extends ResponseInit = ResponseInit>(
   data: string,
   init?: TInit,
 ): TypedResponse<string, ExtractStatus<200, TInit>, "text"> {
+  if (init === undefined) {
+    return quickResponse(data, data, 200 as ExtractStatus<200, TInit>, TEXT_CONTENT_TYPE, "text");
+  }
   return buildResponse(
     data,
     init,
     200,
-    withDefaultHeaders(init?.headers, TEXT_HEADERS),
+    withDefaultHeaders(init.headers, TEXT_HEADERS),
     data,
     "text",
   );
@@ -137,11 +185,14 @@ export function html<const TInit extends ResponseInit = ResponseInit>(
   data: string,
   init?: TInit,
 ): TypedResponse<string, ExtractStatus<200, TInit>, "html"> {
+  if (init === undefined) {
+    return quickResponse(data, data, 200 as ExtractStatus<200, TInit>, HTML_CONTENT_TYPE, "html");
+  }
   return buildResponse(
     data,
     init,
     200,
-    withDefaultHeaders(init?.headers, HTML_HEADERS),
+    withDefaultHeaders(init.headers, HTML_HEADERS),
     data,
     "html",
   );

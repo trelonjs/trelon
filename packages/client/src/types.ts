@@ -32,23 +32,30 @@ export type CreateClientOptions = SharedClientOptions & { baseUrl?: string };
 
 export type ClientResponseFormat = ResponseFormat;
 
-export type ClientResponse<TJson = unknown, TFormat extends ClientResponseFormat = "json"> = Omit<
-  Response,
-  "json" | "text"
-> & {
+type BaseClientResponse = Omit<Response, "json" | "text">;
+
+export interface ClientResponse<
+  TJson = unknown,
+  TFormat extends ClientResponseFormat = "json",
+> extends BaseClientResponse {
   readonly _data?: TJson;
   readonly _format?: TFormat;
   json: TFormat extends "json" ? () => Promise<TJson> : never;
   text(): TFormat extends "text" | "html"
     ? Promise<TJson extends string ? TJson : string>
     : Promise<string>;
-};
+}
 
-type RequiredKeys<T> = {
-  [K in keyof T]-?: {} extends Pick<T, K> ? never : K;
-}[keyof T];
+type UnwrapPromise<T> =
+  T extends Promise<infer U>
+    ? U extends PromiseLike<any>
+      ? Awaited<U>
+      : U
+    : T extends PromiseLike<any>
+      ? Awaited<T>
+      : T;
 
-type HasRequiredKeys<T> = [RequiredKeys<T>] extends [never] ? false : true;
+type HasRequiredKeys<T> = [T] extends [never] ? false : {} extends T ? false : true;
 
 type ExtractReturnsSuccess<TReturns> =
   TReturns extends Record<number, any>
@@ -90,7 +97,7 @@ type ExtractSingleHandlerFormat<T> = T extends {
     : "json";
 
 type ExtractHandlerFormat<TReturn> =
-  Awaited<TReturn> extends infer T
+  UnwrapPromise<TReturn> extends infer T
     ? [T] extends [never]
       ? "json"
       : [ExtractSingleHandlerFormat<T>] extends [never]
@@ -99,7 +106,7 @@ type ExtractHandlerFormat<TReturn> =
     : "json";
 
 type ExtractHandlerData<TReturn> =
-  Awaited<TReturn> extends infer T
+  UnwrapPromise<TReturn> extends infer T
     ? [T] extends [never]
       ? unknown
       : [ExtractSingleHandlerData<T>] extends [never]
@@ -121,9 +128,16 @@ type RouteHandlerReturn<Route> = Route extends {
     ? R
     : unknown;
 
-export type InferredJsonOutput<Route> = [ExtractReturnsSuccess<RouteReturns<Route>>] extends [never]
-  ? ExtractHandlerData<RouteHandlerReturn<Route>>
-  : ExtractReturnsSuccess<RouteReturns<Route>>;
+type ResolveReturnsData<Returns, Fallback> = [Returns] extends [undefined | never]
+  ? Fallback
+  : [ExtractReturnsSuccess<Returns>] extends [never]
+    ? Fallback
+    : ExtractReturnsSuccess<Returns>;
+
+export type InferredJsonOutput<Route> = ResolveReturnsData<
+  RouteReturns<Route>,
+  ExtractHandlerData<RouteHandlerReturn<Route>>
+>;
 
 export type InferredResponseFormat<Route> = ExtractHandlerFormat<RouteHandlerReturn<Route>>;
 
@@ -157,54 +171,94 @@ type RouteBodyIn<Route> = Route extends {
       ? B
       : unknown;
 
-type ParamArg<Route> =
-  RouteParamsIn<Route> extends infer P
-    ? HasRequiredKeys<P> extends true
-      ? { param: P }
-      : { param?: P }
-    : {};
+type ParamArgOf<P> = HasRequiredKeys<P> extends true ? { param: P } : { param?: P };
 
-type QueryArg<Route> =
-  RouteQueryIn<Route> extends infer Q
-    ? [Q] extends [Record<string, unknown>]
-      ? HasRequiredKeys<Q> extends true
-        ? { query: Q }
-        : { query?: Q }
-      : { query?: Record<string, unknown> }
-    : { query?: Record<string, unknown> };
+type QueryArgOf<Q> = [Q] extends [Record<string, unknown>]
+  ? HasRequiredKeys<Q> extends true
+    ? { query: Q }
+    : { query?: Q }
+  : { query?: Record<string, unknown> };
 
-type BodyArg<Route, Method> = Method extends "GET" | "HEAD" | "OPTIONS"
+type BodyArgOf<B, Method> = Method extends "GET" | "HEAD" | "OPTIONS"
   ? {}
-  : RouteBodyIn<Route> extends infer B
-    ? [unknown] extends [B]
+  : [unknown] extends [B]
+    ? { body?: unknown }
+    : [keyof B] extends [never]
       ? { body?: unknown }
-      : [keyof B] extends [never]
-        ? { body?: unknown }
-        : B extends Record<string, FormBodyField>
-          ? { body: FormBodyInput<B> }
-          : HasRequiredKeys<B> extends true
-            ? { body: B }
-            : { body?: B }
-    : { body?: unknown };
+      : B extends Record<string, FormBodyField>
+        ? { body: FormBodyInput<B> }
+        : HasRequiredKeys<B> extends true
+          ? { body: B }
+          : { body?: B };
 
-export type ClientArgsFor<Route, Method> = Simplify<
-  ParamArg<Route> & QueryArg<Route> & BodyArg<Route, Method> & { headers?: HeaderValue }
->;
+type ParamArg<Route> = ParamArgOf<RouteParamsIn<Route>>;
+
+type QueryArg<Route> = QueryArgOf<RouteQueryIn<Route>>;
+
+type BodyArg<Route, Method> = BodyArgOf<RouteBodyIn<Route>, Method>;
+
+type FastExtractSingle<T> = T extends {
+  readonly _data?: infer D;
+  readonly _status?: infer S;
+  readonly _format?: infer F;
+}
+  ? S extends SuccessStatusCode
+    ? {
+        data: D;
+        format: F extends ClientResponseFormat ? F : "json";
+      }
+    : never
+  : {
+      data: ExtractSingleHandlerData<T>;
+      format: ExtractSingleHandlerFormat<T>;
+    };
+
+type ExtractResponseFromInfer<Returns, HR> =
+  UnwrapPromise<HR> extends infer T
+    ? [T] extends [never]
+      ? ClientResponse<ResolveReturnsData<Returns, unknown>, "json">
+      : FastExtractSingle<T> extends infer Pair
+        ? [Pair] extends [never]
+          ? ClientResponse<ResolveReturnsData<Returns, unknown>, "json">
+          : [Pair] extends [{ data: any; format: ClientResponseFormat }]
+            ? ClientResponse<ResolveReturnsData<Returns, Pair["data"]>, Pair["format"]>
+            : ClientResponse<unknown, "json">
+        : ClientResponse<unknown, "json">
+    : ClientResponse<unknown, "json">;
+
+type MethodFn<Args, Res> =
+  HasRequiredKeys<Args> extends true
+    ? (args: Args, options?: ClientRequestOptions) => Promise<Res>
+    : (args?: Args, options?: ClientRequestOptions) => Promise<Res>;
+
+export type ClientArgsFor<Route, Method> = ParamArg<Route> &
+  QueryArg<Route> &
+  BodyArg<Route, Method> & { headers?: HeaderValue };
 
 export type ClientMethodReturn<Route> = Promise<
   ClientResponse<InferredJsonOutput<Route>, InferredResponseFormat<Route>>
 >;
 
-export type ClientMethodFn<Entry, Method> =
-  HasRequiredKeys<ClientArgsFor<Entry, Method>> extends true
-    ? (
-        args: ClientArgsFor<Entry, Method>,
-        options?: ClientRequestOptions,
-      ) => ClientMethodReturn<Entry>
-    : (
-        args?: ClientArgsFor<Entry, Method>,
-        options?: ClientRequestOptions,
-      ) => ClientMethodReturn<Entry>;
+type FastClientMethodFn<P, Q, B, Returns, HR, Method> =
+  Simplify<
+    ParamArgOf<P> & QueryArgOf<Q> & BodyArgOf<B, Method> & { headers?: HeaderValue }
+  > extends infer Args
+    ? MethodFn<Args, ExtractResponseFromInfer<Returns, HR>>
+    : never;
+
+export type ClientMethodFn<Entry, Method> = Entry extends {
+  readonly $Infer?: {
+    readonly ParamsIn: infer P;
+    readonly QueryIn: infer Q;
+    readonly BodyIn: infer B;
+    readonly Returns: infer Returns;
+    readonly HandlerReturn: infer HR;
+  };
+}
+  ? FastClientMethodFn<P, Q, B, Returns, HR, Method>
+  : ClientArgsFor<Entry, Method> extends infer Args
+    ? MethodFn<Args, ClientResponse<InferredJsonOutput<Entry>, InferredResponseFormat<Entry>>>
+    : never;
 
 type MethodToClientKey = {
   [K in HttpMethodName]: `$${Lowercase<K>}`;
@@ -224,21 +278,17 @@ type SegmentKey<Segment extends string> = Segment extends `:${infer Name}`
     ? "_splat" | "*"
     : Segment extends `.${infer DotName}`
       ? `$${ReplaceHyphens<DotName>}` | Segment
-      : ReplaceHyphens<Segment> | Segment;
+      : Segment extends `${string}-${string}`
+        ? ReplaceHyphens<Segment> | Segment
+        : Segment;
 
-type PathToChain<
-  Path extends string,
-  Methods,
-  Remaining extends string = Path extends `/${infer R}` ? R : Path,
-> = Remaining extends ""
-  ? ClientMethods<Methods>
+type ChainNode<Remaining extends string, Leaf> = Remaining extends ""
+  ? Leaf
   : Remaining extends `${infer Segment}/${infer Rest}`
     ? Segment extends ""
-      ? PathToChain<Path, Methods, Rest>
-      : { [K in SegmentKey<Segment>]: PathToChain<Path, Methods, Rest> }
-    : {
-        [K in SegmentKey<Remaining>]: ClientMethods<Methods>;
-      };
+      ? ChainNode<Rest, Leaf>
+      : { [K in SegmentKey<Segment>]: ChainNode<Rest, Leaf> }
+    : { [K in SegmentKey<Remaining>]: Leaf };
 
 type UnionToIntersection<U> = (U extends unknown ? (value: U) => void : never) extends (
   value: infer I,
@@ -256,13 +306,15 @@ export type InferRoutes<TApp> = TApp extends { routes: infer R }
       ? TApp
       : never;
 
-type ClientFromRoutes<Routes extends Record<string, any>> = UnionToIntersection<
-  | {
-      [Path in keyof Routes & string]: PathToChain<Path, Routes[Path]>;
-    }[keyof Routes & string]
-  | {
-      [Path in keyof Routes & string]: ClientMethods<Routes[Path]>;
-    }
+type ClientFromRoutes<Routes extends Record<string, any>> = {
+  [Path in keyof Routes & string]: ClientMethods<Routes[Path]>;
+} & UnionToIntersection<
+  {
+    [Path in keyof Routes & string]: ChainNode<
+      Path extends `/${infer R}` ? R : Path,
+      ClientMethods<Routes[Path]>
+    >;
+  }[keyof Routes & string]
 >;
 
 export type Client<TApp = never> = [TApp] extends [never]

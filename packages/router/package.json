@@ -76,6 +76,7 @@
     "bench:node": "pnpm bench:build && node --expose-gc bench/harness.ts",
     "bench:check": "pnpm bench:build && node --expose-gc bench/harness.ts --check",
     "bench:update": "pnpm bench:build && node --expose-gc bench/harness.ts --update-baseline --rounds 15",
+    "bench:types": "pnpm --filter @trelon/router... --filter @trelon/client... build && node bench/ts-vs-trpc.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p bench/tsconfig.json && tsc --noEmit -p tests/server/tsconfig.json && attw --pack . --profile esm-only",
     "test": "vitest run",
     "lint": "oxlint .",
@@ -83,6 +84,7 @@
   },
   "dependencies": {
     "@standard-schema/spec": "catalog:",
+    "cookie-es": "3.1.1",
     "hono": "catalog:",
     "srvx": "^1.0.11"
   },

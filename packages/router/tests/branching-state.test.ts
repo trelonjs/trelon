@@ -415,4 +415,22 @@ describe("Middleware branching state and services union inference", () => {
     expect(patchRoute).toBeDefined();
     expect(deleteRoute).toBeDefined();
   });
+
+  it("preserves disjoint union service narrowing in middleware args", () => {
+    type ServiceUnion = { logger: () => string } | { metrics: () => number };
+
+    const mw = t
+      .middleware()
+      .requires<{ services: ServiceUnion }>()
+      .handler((cx, next) => {
+        if ("logger" in cx) {
+          expectTypeOf(cx.logger).toEqualTypeOf<() => string>();
+          return next({ logged: cx.logger() });
+        }
+        expectTypeOf(cx.metrics).toEqualTypeOf<() => number>();
+        return next({ count: cx.metrics() });
+      });
+
+    expect(mw).toBeDefined();
+  });
 });

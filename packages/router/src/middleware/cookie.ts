@@ -29,10 +29,13 @@ export function cookie(
 ): MiddlewareDefinition<{ cookies: TrelonCookieJar }> {
   const config = resolveCookieJarConfig(options);
 
-  return middleware(async ({ req, ctx }, next) => {
+  return middleware(({ req, ctx }, next) => {
     const jar = new CookieJar(req.raw.headers, config);
     try {
-      return jar.flush(await next.provide({ cookies: jar }));
+      return next.provide({ cookies: jar }).then(
+        (res) => jar.flush(res),
+        (error) => rethrowWithCookies(jar, error, ctx as Record<string, unknown>),
+      );
     } catch (error) {
       rethrowWithCookies(jar, error, ctx as Record<string, unknown>);
     }

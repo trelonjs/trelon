@@ -40,8 +40,11 @@ describe("CookieJar reads", () => {
     "session=abc123; theme=dark",
     "__Secure-token=sec123; __Host-id=host456",
     "dup=first; dup=second",
+    "dup-ctrl=bad\x01; dup-ctrl=good",
+    'dup-quote="bad; dup-quote=good',
     'quoted="hello world"',
     "encoded=a%20b%2Fc",
+    "encoded-quotes=%22hello%22",
     "bad=%E0%A4%A; ok=1",
     "  spaced  =  value  ; other=2",
     "novalue; ok=1",
@@ -60,8 +63,11 @@ describe("CookieJar reads", () => {
       "session",
       "theme",
       "dup",
+      "dup-ctrl",
+      "dup-quote",
       "quoted",
       "encoded",
+      "encoded-quotes",
       "bad",
       "ok",
       "spaced",
@@ -107,6 +113,8 @@ describe("CookieJar writes", () => {
     ["with-path", "value", { path: "/admin" }],
     ["with-domain", "value", { domain: "example.com" }],
     ["with-max-age", "value", { maxAge: 3600 }],
+    ["with-fractional-max-age", "value", { maxAge: 1.5 }],
+    ["with-negative-max-age", "value", { maxAge: -1 }],
     ["with-expires", "value", { expires: EXPIRES_IN_ONE_WEEK }],
     ["needs-encoding", "a b/c=d;e", undefined],
     ["partitioned", "value", { partitioned: true, secure: true }],
@@ -165,7 +173,11 @@ describe("CookieJar writes", () => {
 
   it("rejects values Hono rejects", () => {
     const jar = createJar();
-    expect(() => jar.set("a", "1", { maxAge: 400 * 24 * 60 * 60 + 1 })).toThrow();
+    const overMaxDays = 400 * 24 * 60 * 60 + 1;
+    expect(() => jar.set("a", "1", { maxAge: overMaxDays })).toThrow();
+    expect(() =>
+      jar.set("a", "1", { expires: new Date(Date.now() + overMaxDays * 1000) }),
+    ).toThrow();
   });
 });
 

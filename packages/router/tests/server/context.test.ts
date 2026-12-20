@@ -63,4 +63,37 @@ describe("createContext & context resolution", () => {
     expect(bootCalls).toBe(1);
     expect(requestCalls).toBe(2);
   });
+
+  it("preserves boot and request state/services for custom notFound handlers", async () => {
+    const syncApp = createTrelonApp(
+      { routes: {} },
+      defineTrelon()
+        .context(createContext({ boot: () => ({ state: "boot-state", services: "boot-svc" }) }))
+        .notFound(({ ctx }) =>
+          json({ state: (ctx as any).state, services: (ctx as any).services }, { status: 404 }),
+        ),
+    );
+
+    const syncRes = await syncApp.request("/missing");
+    expect(syncRes.status).toBe(404);
+    expect(await syncRes.json()).toEqual({ state: "boot-state", services: "boot-svc" });
+
+    const asyncApp = createTrelonApp(
+      { routes: {} },
+      defineTrelon()
+        .context(
+          createContext({
+            boot: async () => ({ state: "boot-state", services: "boot-svc" }),
+            request: async () => ({ state: "req-state" }),
+          }),
+        )
+        .notFound(({ ctx }) =>
+          json({ state: (ctx as any).state, services: (ctx as any).services }, { status: 404 }),
+        ),
+    );
+
+    const asyncRes = await asyncApp.request("/missing");
+    expect(asyncRes.status).toBe(404);
+    expect(await asyncRes.json()).toEqual({ state: "req-state", services: "boot-svc" });
+  });
 });
