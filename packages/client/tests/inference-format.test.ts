@@ -21,6 +21,10 @@ const binaryOrNotFoundRoute = t.get("/file").handler(async () => {
   if (Math.random() > 0.5) return notFound({ error: "missing" });
   return blob(new Blob(["bytes"]));
 });
+const jsonOrTextRoute = t.get("/mixed").handler(async () => {
+  if (Math.random() > 0.5) return json({ ok: true });
+  return text("fallback");
+});
 
 const manifest = {
   layouts: {},
@@ -28,6 +32,7 @@ const manifest = {
     "/text": { GET: textRoute },
     "/json": { GET: jsonRoute },
     "/file": { GET: binaryOrNotFoundRoute },
+    "/mixed": { GET: jsonOrTextRoute },
   },
 } as const;
 
@@ -83,5 +88,12 @@ describe("json accessor narrowing", () => {
 
     type FileJson = Awaited<ReturnType<typeof api.file.$get>>["json"];
     expectTypeOf<FileJson>().toEqualTypeOf<never>();
+  });
+
+  it("aggregates multiple 2xx response shapes into a single ClientResponse", () => {
+    expectTypeOf<InferResponseType<typeof api.mixed.$get>>().toEqualTypeOf<
+      { ok: boolean } | string
+    >();
+    expectTypeOf<InferResponseFormat<typeof api.mixed.$get>>().toEqualTypeOf<"json" | "text">();
   });
 });

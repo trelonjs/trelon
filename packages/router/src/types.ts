@@ -156,9 +156,9 @@ export type Overwrite<T, U> = unknown extends U
       ? U
       : [T] extends [never]
         ? U
-        : [keyof T] extends [never]
+        : [AllUnionKeys<T>] extends [never]
           ? U
-          : [keyof U] extends [never]
+          : [AllUnionKeys<U>] extends [never]
             ? T
             : Simplify<Omit<T, keyof U> & U>;
 
@@ -433,7 +433,13 @@ type BaseHandlerArgs<TReq, TState> = {
   state: Simplify<MergeUnion<TState>>;
 };
 
-type WithServices<TBase, TServices> = [keyof TServices] extends [never] ? TBase : TBase & TServices;
+type WithServices<TBase, TServices> = [AllUnionKeys<TServices>] extends [never]
+  ? TBase
+  : TServices extends any
+    ? [keyof TServices] extends [never]
+      ? TBase
+      : TBase & TServices
+    : never;
 
 export type RouteHandlerArgs<
   TParams = {},

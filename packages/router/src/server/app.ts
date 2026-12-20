@@ -57,7 +57,7 @@ export function createTrelonApp(
     if (!hasRequestHook) {
       const boot = bootManager.getBootSync();
       if (boot) {
-        return { ...boot, context: c, state: EMPTY_STATE, services: EMPTY_SERVICES };
+        return { state: EMPTY_STATE, services: EMPTY_SERVICES, ...boot, context: c };
       }
     }
     return null;
@@ -70,11 +70,11 @@ export function createTrelonApp(
     const bootData = bootManager.getBootSync() ?? (await bootManager.getBoot());
     const reqData = contextDef?.request ? await contextDef.request(req) : {};
     return {
+      state: EMPTY_STATE,
+      services: EMPTY_SERVICES,
       ...bootData,
       ...reqData,
       context: c,
-      state: EMPTY_STATE,
-      services: EMPTY_SERVICES,
     };
   }
 

@@ -5,37 +5,31 @@ import {
 } from "cookie-es";
 import type { Context } from "hono";
 import { generateCookie, generateSignedCookie } from "hono/cookie";
-import { parseSigned } from "hono/utils/cookie";
+import { parse as parseCookiesHono, parseSigned } from "hono/utils/cookie";
 import type { Cookie, CookieOptions, CookiePrefixOptions, SignedCookie } from "hono/utils/cookie";
 
 import type { MiddlewareResponse } from "../types.js";
 
 const MAX_COOKIE_AGE_SECONDS = 400 * 24 * 60 * 60;
-
-function unquote(value: string): string {
-  return value.length >= 2 &&
-    value.charCodeAt(0) === 34 &&
-    value.charCodeAt(value.length - 1) === 34
-    ? value.slice(1, -1)
-    : value;
-}
+const MAX_COOKIE_EXPIRES_MS = MAX_COOKIE_AGE_SECONDS * 1000;
+/** Literal quotes or control chars (excluding HTAB) need Hono's pre-decode quote stripping and validation. */
+// oxlint-disable-next-line no-control-regex
+const NEEDS_HONO_PARSE = /["\x00-\x08\x0a-\x1f\x7f]/;
 
 function parseRequestCookieHeader(header: string): Cookie {
-  const parsed = parseCookies(header);
-  for (const key in parsed) {
-    const val = parsed[key];
-    if (val !== undefined && val.length >= 2 && val.charCodeAt(0) === 34) {
-      parsed[key] = unquote(val);
-    }
+  if (NEEDS_HONO_PARSE.test(header)) {
+    return parseCookiesHono(header);
   }
-  return parsed as Cookie;
+  return parseCookies(header) as Cookie;
 }
 
 function formatCookie(name: string, value: string, opt: CookieOptions): string {
   if (
     opt.prefix ||
     opt.priority !== undefined ||
-    (opt.maxAge !== undefined && opt.maxAge > MAX_COOKIE_AGE_SECONDS) ||
+    (opt.maxAge !== undefined &&
+      (opt.maxAge < 0 || opt.maxAge > MAX_COOKIE_AGE_SECONDS || !Number.isInteger(opt.maxAge))) ||
+    (opt.expires !== undefined && opt.expires.getTime() - Date.now() > MAX_COOKIE_EXPIRES_MS) ||
     (name.charCodeAt(0) === 95 && name.charCodeAt(1) === 95)
   ) {
     return generateCookie(name, value, opt);

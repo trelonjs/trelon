@@ -220,8 +220,8 @@ type ExtractResponseFromInfer<Returns, HR> =
       : FastExtractSingle<T> extends infer Pair
         ? [Pair] extends [never]
           ? ClientResponse<ResolveReturnsData<Returns, unknown>, "json">
-          : Pair extends { data: infer D; format: infer F extends ClientResponseFormat }
-            ? ClientResponse<ResolveReturnsData<Returns, D>, F>
+          : [Pair] extends [{ data: any; format: ClientResponseFormat }]
+            ? ClientResponse<ResolveReturnsData<Returns, Pair["data"]>, Pair["format"]>
             : ClientResponse<unknown, "json">
         : ClientResponse<unknown, "json">
     : ClientResponse<unknown, "json">;

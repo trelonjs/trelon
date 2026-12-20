@@ -147,8 +147,7 @@ function layerArgs(
     params: req.params,
     query: req.query,
   };
-  if (services) Object.assign(args, services);
-  return args;
+  return services ? { ...args, ...services } : args;
 }
 
 /** Wires `next`/`next.provide` over a layer's downstream dispatch, rejecting a second call. */

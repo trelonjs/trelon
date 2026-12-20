@@ -351,4 +351,29 @@ describe("Composed Onion Pipeline Integration", () => {
     expect(capturedMissing).toBeNull();
     expect(capturedHasCustom).toBe(true);
   });
+
+  it("preserves an own __proto__ service as a data property in layerArgs", async () => {
+    const provided = JSON.parse('{"__proto__":{"tag":"svc"}}') as Record<string, unknown>;
+    const mw = t.middleware((_cx, next) => next.provide(provided));
+    const app = createTrelonApp({
+      routes: {
+        "/proto-svc": {
+          GET: t
+            .get("/proto-svc")
+            .use(mw)
+            .handler((args) =>
+              json({
+                hasOwn: Object.hasOwn(args, "__proto__"),
+                tag: (args as unknown as Record<string, { tag: string }>).__proto__?.tag,
+                protoIsObject: Object.getPrototypeOf(args) === Object.prototype,
+              }),
+            ),
+        },
+      },
+    });
+
+    const res = await app.request("/proto-svc");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ hasOwn: true, tag: "svc", protoIsObject: true });
+  });
 });
