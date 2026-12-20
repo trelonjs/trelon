@@ -83,7 +83,12 @@ const nextConfig: NextConfig = {
       // Reference pages are now named after their package.
       {
         source: "/docs/reference/cli-and-config",
-        destination: "/docs/reference/config",
+        destination: "/docs/reference/cli",
+        permanent: true,
+      },
+      {
+        source: "/docs/reference/config",
+        destination: "/docs/reference/cli",
         permanent: true,
       },
       {

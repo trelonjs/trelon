@@ -231,7 +231,7 @@ LLM-friendly docs: [`/llms.txt`](https://trelon.dev/llms.txt) · [`/llms-full.tx
 - **[Cascading Layouts](https://trelon.dev/docs/guides/pipeline/layouts)** & **[Reusable Middleware](https://trelon.dev/docs/guides/pipeline/middlewares)**: Cascading state, scoped middleware, and compile-time preconditions.
 - **[Typed Client](https://trelon.dev/docs/guides/client/typed-client)**: Inference, path conventions, and response typing.
 - **[Deployments](https://trelon.dev/docs/guides/deployment-and-testing/deployment)**: Nitro presets for every major runtime.
-- **[CLI & Config](https://trelon.dev/docs/reference/config)**: `trelon generate`, scaffolding, and CI typechecking.
+- **[CLI & Config](https://trelon.dev/docs/reference/cli)**: `trelon generate`, `trelon.config.ts`, scaffolding, and CI typechecking.
 
 ---
 

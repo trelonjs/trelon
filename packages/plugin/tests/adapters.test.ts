@@ -54,12 +54,14 @@ export default {
   plugins: [
     {
       name: "nitro-test-plugin",
-      generate(ctx: any) {
-        writeFileSync(join(ctx.paths.outputDir, "nitro-plugin.json"), '{"ok":true}');
+      buildStart() {
         return {
           imports: ['import nitroRuntime from "./nitro-runtime.js";'],
           runtimePlugins: ["nitroRuntime"],
         };
+      },
+      generate(ctx: any) {
+        writeFileSync(join(ctx.paths.outputDir, "nitro-plugin.json"), '{"ok":true}');
       },
     },
   ],

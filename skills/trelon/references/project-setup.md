@@ -80,7 +80,7 @@ export default defineConfig({
   outputDir: ".trelon", // relative to serverDir
   app: "trelon.ts", // relative to serverDir
   // extension: true, // true (".js"), false (Next.js/extensionless), or a custom string
-  // server: true, // emit serve.ts shim when running standalone
+  // server: true, // emit dist/serve.mjs when running standalone
 });
 ```
 
@@ -164,8 +164,7 @@ pnpm add -D @trelon/cli @trelon/plugin vite typescript
 ```
 
 Add `@trelon/client` when a frontend in the same repo calls the API, and `nitro` (dev) when you need a
-platform build. `hono` and `srvx` arrive as dependencies of `@trelon/router`; do not install them
-directly.
+platform build. `hono` arrives as a dependency of `@trelon/router`; do not install it directly.
 
 Then create, in order: `trelon.config.ts`, `vite.config.ts`, `tsconfig.json` (with `.trelon` included),
 `src/context.ts`, `src/trelon.ts`, and a first route.

@@ -2,25 +2,38 @@ import { resolve } from "pathe";
 
 import type { ScanResult } from "./scan-types.js";
 
-export interface PluginGenerateContext {
-  readonly scanResult: ScanResult;
+export interface PluginStartContext {
   readonly config: ResolvedTrelonConfig;
   readonly paths: TrelonPaths;
   readonly cwd: string;
+  readonly watch: boolean;
 }
 
-export interface PluginGenerateResult {
+export interface PluginStartResult {
   /** Extra import statements emitted into `routes.gen.ts`. */
   readonly imports?: readonly string[] | undefined;
   /** Runtime plugin expressions passed into `createTrelonApp(routeManifest, trelon, { plugins })`. */
   readonly runtimePlugins?: readonly string[] | undefined;
 }
 
+export interface PluginGenerateContext {
+  readonly scanResult: ScanResult;
+  readonly config: ResolvedTrelonConfig;
+  readonly paths: TrelonPaths;
+  readonly cwd: string;
+  readonly watch: boolean;
+}
+
 export interface TrelonPlugin {
   readonly name: string;
-  generate?(
-    ctx: PluginGenerateContext,
-  ): Promise<PluginGenerateResult | void> | PluginGenerateResult | void;
+  /** Runs once per runner session before the first `routes.gen.ts` is emitted. */
+  buildStart?(
+    ctx: PluginStartContext,
+  ): Promise<PluginStartResult | void> | PluginStartResult | void;
+  /** Runs after `routes.gen.ts` is written to emit derived artifacts without mutating the manifest. */
+  generate?(ctx: PluginGenerateContext): Promise<void> | void;
+  /** Runs when the runner is disposed to release background workers or resources. */
+  buildEnd?(): Promise<void> | void;
 }
 
 export interface TrelonConfig {

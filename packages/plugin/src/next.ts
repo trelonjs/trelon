@@ -54,8 +54,9 @@ async function generateAndWatch(cwd: string, configFile: string | undefined): Pr
 export async function closeTrelonWatcher(): Promise<void> {
   const watcher = routesWatcher;
   routesWatcher = undefined;
-  manifestRunner?.dispose();
+  const runner = manifestRunner;
   manifestRunner = undefined;
+  await runner?.dispose();
   await watcher?.close();
 }
 

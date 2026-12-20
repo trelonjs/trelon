@@ -124,12 +124,14 @@ export default {
   plugins: [
     {
       name: "test-plugin",
-      generate(ctx: any) {
-        writeFileSync(join(ctx.paths.outputDir, "plugin-ran.txt"), "ok");
+      buildStart() {
         return {
           imports: ['import testRuntime from "./test-runtime.js";'],
           runtimePlugins: ["testRuntime"],
         };
+      },
+      generate(ctx: any) {
+        writeFileSync(join(ctx.paths.outputDir, "plugin-ran.txt"), "ok");
       },
     },
   ],

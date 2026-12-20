@@ -26,8 +26,8 @@ on top.
     ### Install dependencies
 
     You need the router at runtime, the Vite plugin and CLI at build time, and a Standard Schema
-    validator of your choice. `srvx` and `hono` come in as dependencies of `@trelon/router` — you do
-    not install them directly.
+    validator of your choice. `hono` comes in as a dependency of `@trelon/router` — you do not
+    install it directly.
 
     <Tabs items={["pnpm", "npm", "bun", "yarn"]} groupId="package-manager">
       <Tab value="pnpm">
@@ -80,9 +80,9 @@ on top.
     }
     ```
 
-    The `start` script points at the serve shim the plugin emits during `vite build`. If you deploy
-    through Nitro or a fullstack framework instead, that platform owns the entry point and `start` is
-    unnecessary.
+    The `start` script points at `dist/serve.mjs`, emitted by the plugin during `vite build`. If you
+    deploy through Nitro or a fullstack framework instead, that platform owns the entry point and
+    `start` is unnecessary.
 
   </Step>
 
@@ -129,7 +129,7 @@ on top.
     ```
 
     In dev the plugin installs middleware on the Vite server and watches `src/routes/`. In build it
-    emits the app plus the `serve.mjs` shim.
+    emits the app and `dist/serve.mjs`.
 
   </Step>
 
@@ -151,7 +151,7 @@ on top.
     ```
 
     If your API lives somewhere else, change `serverDir` here rather than in plugin options. See
-    [Config](/docs/reference/config) for the full option list.
+    [@trelon/cli](/docs/reference/cli) for the full option list.
 
   </Step>
 
@@ -301,7 +301,7 @@ Express-to-Trelon concept table, is in [Host Pass-Through](/docs/ecosystem/host-
   />
   <Card
     title="Config Reference"
-    href="/docs/reference/config"
+    href="/docs/reference/cli"
     description="Every trelon.config.ts option plus the CI typecheck workflow."
   />
   <Card
