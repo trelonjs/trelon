@@ -1,5 +1,11 @@
 # create-trelon
 
+## 0.4.1
+
+### Patch Changes
+
+- a84d532: - Consolidated framework, host, database, and logger definitions into registry modules and trimmed redundant template helpers.
+
 ## 0.4.0
 
 ### Minor Changes

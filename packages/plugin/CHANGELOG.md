@@ -1,5 +1,16 @@
 # @trelon/plugin
 
+## 0.4.1
+
+### Patch Changes
+
+- a84d532: - Simplified entry and plugin wiring, and bumped `unplugin` to `^3.8.0`.
+  - Kept the Vite dev handler invalidated on watched file changes so edits to imported non-route helpers reload properly.
+- Updated dependencies [a84d532]
+- Updated dependencies [a84d532]
+  - @trelon/cli@0.4.1
+  - @trelon/router@0.4.1
+
 ## 0.4.0
 
 ### Minor Changes
