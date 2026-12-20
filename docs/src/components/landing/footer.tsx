@@ -5,7 +5,7 @@ import { DiscordIcon } from "@/components/icons/discord-icon";
 import { GithubIcon } from "@/components/icons/github-icon";
 import { XIcon } from "@/components/icons/x-icon";
 import { Logo } from "@/components/logo";
-import { gitConfig, playgroundUrl } from "@/lib/shared";
+import { gitConfig, playgroundUrl, sponsorUrl } from "@/lib/shared";
 
 import { SectionSeparator } from "./section-separator";
 
@@ -52,7 +52,7 @@ const RESOURCES = [
   { label: "Playground", href: playgroundUrl, icon: BookOpen, external: true },
   {
     label: "Agent skill",
-    href: "https://github.com/trelonjs/trelon/tree/main/skills",
+    href: `${repoUrl}/tree/${gitConfig.branch}/skills`,
     icon: Package,
     external: true,
   },
@@ -169,7 +169,7 @@ export function Footer() {
               ·
             </span>
             <a
-              href="https://github.com/sponsors/tzsk"
+              href={sponsorUrl}
               target="_blank"
               rel="noreferrer"
               className="transition-colors hover:text-fd-foreground"

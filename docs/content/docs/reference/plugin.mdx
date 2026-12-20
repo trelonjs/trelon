@@ -48,7 +48,7 @@ export default defineConfig({
     server: {
       description: "Enable dev server middleware and production serve shim where supported.",
       type: "boolean",
-      default: "true",
+      default: "auto-detected",
     },
     serverEntry: {
       description:
@@ -70,7 +70,7 @@ export default defineConfig({
       description:
         "With Nitro: whether Trelon owns the app pipeline (true) or registers as a handler (false).",
       type: "boolean",
-      default: "true",
+      default: "auto-detected",
     },
   }}
 />

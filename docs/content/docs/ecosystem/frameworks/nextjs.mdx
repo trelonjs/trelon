@@ -44,25 +44,26 @@ export default defineTrelon().basePath("/api").context(context);
 ```ts title="src/app/api/[[...slug]]/route.ts"
 import { app } from "@/server/.trelon/routes.gen";
 
-const handler = (req: Request) => app.fetch(req);
+const handle = (request: Request) => app.fetch(request);
 
-export const GET = handler;
-export const POST = handler;
-export const PUT = handler;
-export const PATCH = handler;
-export const DELETE = handler;
-export const OPTIONS = handler;
+export const GET = handle;
+export const POST = handle;
+export const PUT = handle;
+export const PATCH = handle;
+export const DELETE = handle;
+export const OPTIONS = handle;
+export const HEAD = handle;
 ```
 
 ---
 
 ## 3. Calling the Typed Client
 
-```ts title="src/client.ts"
+```ts title="src/api.ts"
 import { createClient } from "@trelon/client";
 import type { AppManifest } from "@/server/.trelon/routes.gen";
 
-export const api = createClient<AppManifest>({ baseUrl: "/api" });
+export const api = createClient<AppManifest>({ baseUrl: "http://localhost:3000/api" });
 ```
 
 In Client Components, call `api.users.$get()`. In Server Components on the same host, pass an absolute `baseUrl` (or call your service layer directly).

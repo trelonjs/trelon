@@ -77,7 +77,7 @@ export function FeaturesSection() {
               Everything you need to ship <SectionAccent>type-safe Hono APIs</SectionAccent>
             </>
           }
-          description="Standard Schema validation (Zod, Valibot, ArkType), built-in security middlewares, and full-stack inference from routes/ to client."
+          description="Standard Schema validation (Zod, Valibot, ArkType), built-in security middleware, and full-stack inference from routes/ to client."
         />
 
         <div className="landing-animate-in landing-delay-2 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">

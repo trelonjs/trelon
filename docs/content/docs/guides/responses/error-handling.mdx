@@ -20,7 +20,7 @@ Three of the options on this page — `.onError()`, `.notFound()`, and the `resp
 | `ValidationError` (input schemas)        | `422`             | `{ "errors": [...] }`    | No (built-in JSON envelope) |
 | `ResponseValidationError` (`.returns()`) | `500`             | built-in JSON envelope   | No (built-in JSON envelope) |
 | `UnsupportedMediaTypeError`              | `415`             | built-in JSON envelope   | No (built-in JSON envelope) |
-| Thrown `Response`                        | As thrown         | as returned              | No (returned as-is)         |
+| Thrown `Response`                        | As thrown         | As returned              | No (returned as-is)         |
 | Unhandled `Error` / domain exceptions    | `500` (or custom) | your `.onError()` output | **Yes**                     |
 
 ---
@@ -108,14 +108,16 @@ reading `.message`; under `strict`, bare `error.message` is a type error.
 
 ## Next Guides
 
-<Card
-  title="Response"
-  href="/docs/guides/responses/response"
-  description="Return the right status from the happy path with reply helpers and .returns() contracts."
-/>
+<Cards>
+  <Card
+    title="Response"
+    href="/docs/guides/responses/response"
+    description="Return the right status from the happy path with reply helpers and .returns() contracts."
+  />
 
-<Card
-  title="Application"
-  href="/docs/guides/getting-started/application"
-  description="Where .onError() and .notFound() are attached to defineTrelon()."
-/>
+  <Card
+    title="Application"
+    href="/docs/guides/getting-started/application"
+    description="Where .onError() and .notFound() are attached to defineTrelon()."
+  />
+</Cards>

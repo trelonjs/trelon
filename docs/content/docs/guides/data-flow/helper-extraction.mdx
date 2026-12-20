@@ -58,7 +58,7 @@ For helpers in separate service files (or unit tests), slice only the facets a f
 
 ```ts title="src/services/billing.ts"
 export async function chargeCustomer(
-  { ctx, req }: Pick<CheckoutContext, "ctx" | "req">,
+  { ctx, req }: Pick<RouteContext, "ctx" | "req">,
   amountCents: number,
 ) {
   return ctx.stripe.charges.create({
@@ -72,14 +72,16 @@ export async function chargeCustomer(
 
 ## Next Guides
 
-<Card
-  title="Testing"
-  href="/docs/guides/deployment-and-testing/testing"
-  description="Extracted helpers are the easiest thing to unit test — see the Pick-based pattern in context."
-/>
+<Cards>
+  <Card
+    title="Testing"
+    href="/docs/guides/deployment-and-testing/testing"
+    description="Extracted helpers are the easiest thing to unit test — see the Pick-based pattern in context."
+  />
 
-<Card
-  title="Middlewares"
-  href="/docs/guides/pipeline/middlewares"
-  description="When shared logic needs the request lifecycle rather than plain arguments, extract a middleware instead."
-/>
+  <Card
+    title="Middlewares"
+    href="/docs/guides/pipeline/middlewares"
+    description="When shared logic needs the request lifecycle rather than plain arguments, extract a middleware instead."
+  />
+</Cards>

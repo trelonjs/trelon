@@ -10,7 +10,7 @@ export const playgroundUrl = "https://play.trelon.dev";
 
 // fill this with your actual GitHub info, for example:
 export const gitConfig = {
-  user: "trelon",
+  user: "trelonjs",
   repo: "trelon",
   branch: "main",
 };

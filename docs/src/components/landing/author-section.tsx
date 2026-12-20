@@ -3,7 +3,7 @@ import Image from "next/image";
 
 import { GithubIcon } from "@/components/icons/github-icon";
 import { XIcon } from "@/components/icons/x-icon";
-import { gitConfig } from "@/lib/shared";
+import { gitConfig, sponsorUrl } from "@/lib/shared";
 
 import { SectionSeparator } from "./section-separator";
 
@@ -69,7 +69,7 @@ export function AuthorSection() {
                 <span>@KaziAhmedDev</span>
               </a>
               <a
-                href="https://github.com/sponsors/tzsk"
+                href={sponsorUrl}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/20 bg-rose-500/10 px-3.5 py-2 text-xs font-medium text-rose-600 dark:text-rose-400 transition-all hover:bg-rose-500/20 hover:-translate-y-0.5"

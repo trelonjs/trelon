@@ -147,7 +147,7 @@ import { forbidden } from "@trelon/router/reply";
 import { z } from "zod";
 
 // 1. Portable unit: depends only on ctx/req, mountable anywhere
-export const requestTimer = middleware(async ({ ctx }, next) => {
+export const requestTimer = middleware(async (_cx, next) => {
   const start = performance.now();
   const res = await next();
   res.headers.set("x-response-time", `${(performance.now() - start).toFixed(1)}ms`);
@@ -291,7 +291,7 @@ Each is a plain `MiddlewareDefinition`: mount with `.use()`, on a layout or a ro
 | `etag(options?)`         | `etag`                                 | `ETag` + `304`                                                                    |
 | `timing(options?)`       | `timing`                               | `Server-Timing`                                                                   |
 | `compress(options?)`     | `compress`                             | gzip / deflate                                                                    |
-| `jwt({ secret, alg })`   | `jwt`                                  | Verifies HS* tokens → `state.jwtPayload`; also exports `sign`, `verify`, `decode` |
+| `jwt({ secret, alg? })`  | `jwt`                                  | Verifies HS* tokens → `state.jwtPayload`; also exports `sign`, `verify`, `decode` |
 | `jwk({ jwks_uri, alg })` | `jwk`                                  | Verifies RS*/ES* tokens → `state.jwtPayload`                                      |
 
 `jwk()` requires an explicit asymmetric `alg` allow-list; `jwt()` defaults to `"HS256"`. Narrowing `alg`

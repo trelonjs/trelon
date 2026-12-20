@@ -147,16 +147,16 @@ In this tutorial, you will build a `/admin/reports` endpoint using the four core
 
     ```bash
     # 1. No token -> 401 from src/routes/admin.ts
-    curl -i -X POST http://localhost:3000/admin/reports
+    curl -i -X POST http://localhost:5173/admin/reports
 
     # 2. Suspended user -> 403 from requireActiveUser
-    curl -i -X POST http://localhost:3000/admin/reports \
+    curl -i -X POST http://localhost:5173/admin/reports \
       -H "Authorization: Bearer token-bob" \
       -H "Content-Type: application/json" \
       -d '{"title":"Q4 Metrics"}'
 
     # 3. Active user -> 201 Created
-    curl -i -X POST http://localhost:3000/admin/reports \
+    curl -i -X POST http://localhost:5173/admin/reports \
       -H "Authorization: Bearer token-alice" \
       -H "Content-Type: application/json" \
       -d '{"title":"Q4 Metrics"}'

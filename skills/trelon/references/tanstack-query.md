@@ -138,7 +138,7 @@ Any client with `onRequest`/`onResponse`, or a custom `fetch` that builds a `Req
 in-process tests), takes an absolute `baseUrl` such as `"http://localhost:3000/api"`; a relative
 `baseUrl` like `"/api"` throws `TypeError` outside the browser. When keeping a relative `baseUrl` —
 the usual choice behind a proxy or in the browser — resolve before constructing:
-`app.fetch(new Request(new URL(input, origin), init))` in the `fetch` override.
+`app.fetch(input instanceof Request ? input : new Request(new URL(input, origin), init))` in the `fetch` override.
 
 ---
 

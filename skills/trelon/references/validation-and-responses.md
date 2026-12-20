@@ -191,7 +191,7 @@ To reshape `ValidationError`, catch it in a layout around `await next()` — see
 [context-and-middleware.md](context-and-middleware.md).
 
 **Status discipline**: `401` means "who are you", `403` means "not for you", `404` hides existence,
-`409` means try again at a different address, `422` means the payload parsed but was rejected. Returning
+`409` means uniqueness or state conflict, `422` means the payload parsed but was rejected. Returning
 `400` for a failed schema silently breaks clients that branch on `422`.
 
 ---

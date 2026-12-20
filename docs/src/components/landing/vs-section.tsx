@@ -55,7 +55,7 @@ const ROWS: Row[] = [
     trpc: "no",
     orpc: "no",
     hono: "partial",
-    note: "Host pass-through via server.node.ts.",
+    note: "Host pass-through via server.node.ts or server.ts.",
   },
   {
     label: "Publish an OpenAPI spec",

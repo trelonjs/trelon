@@ -4,12 +4,12 @@ import { SectionSeparator } from "./section-separator";
 
 /**
  * Two sources, both verifiable:
- *   - throughput: packages/runtime/bench/baseline.json (Node 24.7.0, 15 rounds, vs. raw Hono)
+ *   - throughput: packages/router/bench/baseline.json (Node 24.7.0, 15 rounds, vs. raw Hono)
  *   - size: bundlephobia.com/package/@trelon/client (3,683 B min / 1,576 B gzip)
  */
 const PROOFS = [
   {
-    value: "0.4%",
+    value: "1.6%",
     label: "overhead on a plain route",
     detail: "229k vs 233k req/s against raw Hono",
     href: "/docs/how-it-works/architecture",
@@ -80,7 +80,7 @@ export function ProofSection() {
         </dl>
         <p className="mt-8 font-mono text-[11px] text-fd-muted-foreground/70">
           Throughput vs. an equivalent raw Hono app on the same hardware (
-          <span className="text-fd-muted-foreground">packages/runtime/bench/baseline.json</span>).
+          <span className="text-fd-muted-foreground">packages/router/bench/baseline.json</span>).
           Size measured by{" "}
           <a
             href="https://bundlephobia.com/package/@trelon/client"

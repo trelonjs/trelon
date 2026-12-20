@@ -110,7 +110,8 @@ export default defineConfig({
       default: '"/.openapi"',
     },
     scalar: {
-      description: "Scalar UI configuration, forwarded to the runtime plugin.",
+      description:
+        "Scalar UI configuration, forwarded to the runtime plugin. Function-valued options are rejected at generation time.",
       type: "ScalarOptions",
       default: "undefined",
     },
@@ -342,7 +343,7 @@ A common pattern is a layout that refines a middleware's response description wi
 middleware's schema:
 
 ```ts
-const requireAuth = t.middleware(/* ... */).meta(
+const requireAuth = middleware(/* ... */).meta(
   openapi({
     security: [{ bearerAuth: [] }],
     responses: { 401: { description: "Missing token", schema: authErrorSchema } },

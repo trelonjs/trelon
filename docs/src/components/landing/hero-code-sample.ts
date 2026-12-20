@@ -11,7 +11,7 @@ export const heroCodeTabs: HeroCodeTab[] = [
   {
     id: "layout",
     label: "Layout",
-    filename: "routes/admin.ts",
+    filename: "src/routes/admin.ts",
     badge: "Cascades",
     typeHintLabel: "yields",
     typeHint: "state: { user: User } · audit: AuditLog",
@@ -19,15 +19,15 @@ export const heroCodeTabs: HeroCodeTab[] = [
   {
     id: "guard",
     label: "Guard",
-    filename: "middleware/plan.ts",
+    filename: "src/middleware/plan.ts",
     badge: "Branch-bound",
     typeHintLabel: "scope",
-    typeHint: 'LayoutTree<"/admin/*"> · tsc rejects /public/*',
+    typeHint: 'RouterRegister["LayoutTree"]["/admin/*"] · tsc rejects /public/*',
   },
   {
     id: "route",
     label: "Route",
-    filename: "routes/admin/reports.post.ts",
+    filename: "src/routes/admin/reports.post.ts",
     badge: "Zero casts",
     typeHintLabel: "inferred",
     typeHint: "({ state: { user, plan }, audit, req: { body: { title } } })",
@@ -35,7 +35,7 @@ export const heroCodeTabs: HeroCodeTab[] = [
   {
     id: "client",
     label: "Client",
-    filename: "client.ts",
+    filename: "src/client.ts",
     badge: "No codegen",
     typeHintLabel: "res.json()",
     typeHint: "Promise<{ id: string; by: string; title: string }>",

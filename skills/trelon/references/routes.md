@@ -85,7 +85,6 @@ builder ID is `"/<segment>/*"`.
 
 ```ts title="src/routes/admin.ts"
 import { t } from "@trelon/router";
-import { unauthorized } from "@trelon/router/reply";
 
 import { requireUser } from "../middleware/auth.js";
 
@@ -200,9 +199,9 @@ on the mid-segment and directory forms (`posts_.…`, `tasks/$id_.…`).
 | Message                                                                               | Cause                                                                       |
 | :------------------------------------------------------------------------------------ | :-------------------------------------------------------------------------- |
 | `Route collision detected: Method and path "GET /users" is defined in multiple files` | Two files map to one endpoint, e.g. `users.get.ts` and `users/index.get.ts` |
-| `Sibling layout collision: admin.ts and admin/$.ts both target /admin/*`              | Both layout spellings for one branch                                        |
+| `Layout collision detected: Multiple layouts defined for segment "<segment>"`         | Both layout spellings for one branch (e.g. `admin.ts` and `admin/$.ts`)     |
 | `Invalid layout file … trailing underscores`                                          | Breakout syntax used on a layout                                            |
-| `Route path mismatch`                                                                 | The literal path string disagrees with the file's location                  |
+| `Mismatched route path in "<file>": Expected path pattern …`                          | The literal path string disagrees with the file's location                  |
 
 ---
 

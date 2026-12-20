@@ -24,30 +24,9 @@ Request ──► Trelon routes ── match ──► Trelon handler
                   └── no match ──► Host app ──► legacy handler / host 404
 ```
 
-```ts title="src/server.node.ts (Express)"
-import express from "express";
-
-const app = express();
-app.use(express.json());
-
-app.get("/legacy/users", (_req, res) => res.json({ legacy: true }));
-
-export default app;
-```
-
-```ts title="src/server.node.ts (Fastify)"
-import Fastify from "fastify";
-
-const app = Fastify();
-app.get("/legacy/users", async () => ({ legacy: true }));
-
-await app.ready();
-
-export default app.routing;
-```
-
-Trelon's plugin resolves the host's request listener itself (a function, or an object exposing `routing`
-as Fastify does). Export the app; do not wrap it.
+Export your existing app as the default export from `src/server.node.ts` (Express/Fastify) or
+`src/server.ts` (Hono/Elysia/Fetch). See [integrations.md](integrations.md#7-host-pass-through) for
+the Express and Fastify snippets (including `await app.ready(); export default app.routing`).
 
 Scaffold this directly with `pnpm create trelon@latest my-app --host express -y`
 (`express | fastify | hono | elysia`).

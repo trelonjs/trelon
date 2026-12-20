@@ -24,9 +24,10 @@ pnpm create trelon@latest my-app --framework tanstack-start -y
 import { defineConfig } from "vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import { trelon } from "@trelon/plugin/vite";
+import { nitro } from "nitro/vite";
 
 export default defineConfig({
-  plugins: [trelon(), tanstackStart()],
+  plugins: [trelon(), tanstackStart(), nitro()],
 });
 ```
 
@@ -45,10 +46,18 @@ export default defineTrelon().basePath("/api").context(context);
 import { createFileRoute } from "@tanstack/react-router";
 import { app } from "../../server/.trelon/routes.gen.js";
 
+const handle = ({ request }: { request: Request }) => app.fetch(request);
+
 export const Route = createFileRoute("/api/$")({
   server: {
     handlers: {
-      ANY: ({ request }) => app.fetch(request),
+      GET: handle,
+      POST: handle,
+      PUT: handle,
+      PATCH: handle,
+      DELETE: handle,
+      OPTIONS: handle,
+      HEAD: handle,
     },
   },
 });

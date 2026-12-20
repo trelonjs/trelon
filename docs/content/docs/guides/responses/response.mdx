@@ -29,7 +29,7 @@ export default t.get("/items/:id").handler(async ({ ctx, req }) => {
 
 Common helpers include:
 
-- **Content:** `json(data, init?)`, `text(str, init?)`, `html(str, init?)`, `noContent(init?)` (204), `redirect(url, status?)`
+- **Content:** `json(data, init?)`, `text(str, init?)`, `html(str, init?)`, `noContent(init?)` (204), `redirect(url, init?)`
 - **Status JSON shortcuts:** `ok` (200), `created` (201), `accepted` (202), `badRequest` (400), `unauthorized` (401), `forbidden` (403), `notFound` (404), `methodNotAllowed` (405), `conflict` (409), `payloadTooLarge` (413), `unsupportedMediaType` (415), `unprocessable` (422), `tooManyRequests` (429), `internalServerError` (500)
 
 The 422 helper is named `unprocessable` — there is no `unprocessableEntity` export. See the [router reference](/docs/reference/router-api#tree-shakeable-reply-helpers-trelonrouterreply) for full signatures.

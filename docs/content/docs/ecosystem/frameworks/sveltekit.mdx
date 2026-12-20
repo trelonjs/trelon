@@ -45,13 +45,7 @@ export default defineTrelon().basePath("/api").context(context);
 import type { RequestHandler } from "./$types";
 import { app } from "../../../server/.trelon/routes.gen";
 
-const handle: RequestHandler = ({ request }) => app.fetch(request);
-
-export const GET = handle;
-export const POST = handle;
-export const PUT = handle;
-export const PATCH = handle;
-export const DELETE = handle;
+export const fallback: RequestHandler = ({ request }) => app.fetch(request);
 ```
 
 ---

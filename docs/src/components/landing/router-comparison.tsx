@@ -198,7 +198,7 @@ export function RouterComparison() {
 
               {/* File Tree Rows */}
               <div className="space-y-0.5 p-2 sm:p-2.5">
-                <TreeItem name="_root.tsx" route="/*" badge="LAYOUT" role="Root Layout" />
+                <TreeItem name="__root.tsx" route="/*" badge="LAYOUT" role="Root Layout" />
                 <TreeItem name="index.tsx" route="/" badge="PAGE" role="Home Page" />
                 <TreeItem name="posts.tsx" route="/posts/*" badge="LAYOUT" role="Posts Layout" />
 
@@ -291,9 +291,9 @@ export function RouterComparison() {
 
               {/* File Tree Rows */}
               <div className="space-y-0.5 p-2 sm:p-2.5">
-                <TreeItem name="$.ts" route="/*" badge="MW" role="Root Middleware" />
+                <TreeItem name="$.ts" route="/*" badge="LAYOUT" role="Root Layout" />
                 <TreeItem name="index.get.ts" route="/" badge="GET" role="Index Handler" />
-                <TreeItem name="posts.ts" route="/posts/*" badge="MW" role="Posts Middleware" />
+                <TreeItem name="posts.ts" route="/posts/*" badge="LAYOUT" role="Posts Layout" />
 
                 <TreeItem
                   name="posts"
@@ -318,16 +318,16 @@ export function RouterComparison() {
                   />
                   <TreeItem
                     name="$postId.get.ts"
-                    route="/posts/$postId"
+                    route="/posts/:postId"
                     badge="GET"
                     role="Get Post"
                     depth={1}
                   />
                   <TreeItem
                     name="_auth.ts"
-                    route="/posts/*"
-                    badge="MW"
-                    role="Auth Middleware"
+                    route="/posts/_auth/*"
+                    badge="LAYOUT"
+                    role="Auth Layout"
                     depth={1}
                   />
 
@@ -341,14 +341,14 @@ export function RouterComparison() {
                   >
                     <TreeItem
                       name="$postId.put.ts"
-                      route="/posts/$postId"
+                      route="/posts/:postId"
                       badge="PUT"
                       role="Update Post"
                       depth={2}
                     />
                     <TreeItem
                       name="$postId.delete.ts"
-                      route="/posts/$postId"
+                      route="/posts/:postId"
                       badge="DELETE"
                       role="Delete Post"
                       depth={2}
@@ -421,7 +421,7 @@ export function RouterComparison() {
                 <Layers className="size-3.5" />
               </span>
               <span>Non-Verb Files</span>
-              <span className="font-normal text-fd-muted-foreground">(Middleware)</span>
+              <span className="font-normal text-fd-muted-foreground">(Layouts)</span>
             </div>
             <p className="mt-2 text-xs leading-relaxed text-fd-muted-foreground">
               Files without a verb (e.g.{" "}

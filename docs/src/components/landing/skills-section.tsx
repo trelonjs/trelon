@@ -66,15 +66,23 @@ export function SkillsSection() {
     promptPresets.find((p) => p.id === activePromptId)?.prompt ?? promptPresets[0].prompt;
 
   const handleCopyCommand = async () => {
-    await navigator.clipboard.writeText(command);
-    setCopiedCommand(true);
-    setTimeout(() => setCopiedCommand(false), 2000);
+    try {
+      await navigator.clipboard.writeText(command);
+      setCopiedCommand(true);
+      setTimeout(() => setCopiedCommand(false), 2000);
+    } catch {
+      // Clipboard access can be denied; ignore quietly.
+    }
   };
 
   const handleCopyPrompt = async () => {
-    await navigator.clipboard.writeText(activePrompt);
-    setCopiedPrompt(true);
-    setTimeout(() => setCopiedPrompt(false), 2000);
+    try {
+      await navigator.clipboard.writeText(activePrompt);
+      setCopiedPrompt(true);
+      setTimeout(() => setCopiedPrompt(false), 2000);
+    } catch {
+      // Clipboard access can be denied; ignore quietly.
+    }
   };
 
   return (

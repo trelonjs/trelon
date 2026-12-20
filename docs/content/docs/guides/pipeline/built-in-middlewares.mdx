@@ -4,7 +4,7 @@ description: "Configure first-party Trelon middleware for CORS, JWT/JWKS authent
 icon: PackageCheck
 ---
 
-Trelon ships tree-shakeable, Web-Standard middlewares under `@trelon/router/*` so you don't have to wrap common HTTP concerns yourself.
+Trelon ships tree-shakeable, Web-Standard middleware under `@trelon/router/middleware/*` so you don't have to wrap common HTTP concerns yourself.
 
 ---
 
@@ -45,13 +45,13 @@ export default t.layout("/api/*").use(
 );
 ```
 
-> **`alg` is required on `jwk()`**
+> **`alg` is required on `jwk()`, optional on `jwt()`**
 >
 > Hono's JWKS middleware requires an explicit `alg` allow-list; omitting it is a type error.
 > Narrowing it to the algorithms your identity provider actually signs with also prevents
-> algorithm-confusion attacks. `jwt()` has the same requirement for its symmetric `alg`.
+> algorithm-confusion attacks. On `jwt()`, `alg` is optional and defaults to `"HS256"`.
 
-For symmetric HMAC secrets, import `jwt` from `@trelon/router/middleware/jwt` and pass `{ secret, alg: "HS256" }`.
+For symmetric HMAC secrets, import `jwt` from `@trelon/router/middleware/jwt` and pass `{ secret }` (or `{ secret, alg: "HS256" }`).
 
 ---
 
