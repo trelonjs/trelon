@@ -18,6 +18,28 @@ const ESBUILD_WASM_MODULE_URL = `${ESBUILD_WASM_CDN_BASE}/esm/browser.min.js`;
 const ESBUILD_WASM_URL = `${ESBUILD_WASM_CDN_BASE}/esbuild.wasm`;
 
 type EsbuildWasm = typeof import("esbuild-wasm");
+type TrelonRuntimeBundle = {
+  exports: Record<string, string>;
+  files: Record<string, string>;
+};
+
+let trelonRuntime: TrelonRuntimeBundle | null = null;
+let runtimePromise: Promise<TrelonRuntimeBundle> | null = null;
+
+function ensureTrelonRuntime(): Promise<TrelonRuntimeBundle> {
+  if (!runtimePromise) {
+    runtimePromise = import("virtual:trelon-runtime")
+      .then((mod) => {
+        trelonRuntime = mod.default;
+        return mod.default;
+      })
+      .catch((err: unknown) => {
+        runtimePromise = null;
+        throw err;
+      });
+  }
+  return runtimePromise;
+}
 
 export interface RunnerError {
   file: string;
@@ -130,13 +152,33 @@ const vfsPlugin: Plugin = {
     builder.onResolve({ filter: /.*/ }, (args) => {
       const specifier = args.path;
       if (/^https?:\/\//.test(specifier)) return { path: specifier, external: true };
+      if (
+        args.namespace === "trelon-runtime" &&
+        (specifier.startsWith(".") || specifier.startsWith("/"))
+      ) {
+        const target = joinPath(specifier.startsWith("/") ? "" : dirname(args.importer), specifier);
+        if (trelonRuntime && Object.hasOwn(trelonRuntime.files, target)) {
+          return { path: target, namespace: "trelon-runtime" };
+        }
+        return {
+          errors: [
+            {
+              text: `Cannot resolve "${specifier}" in bundled workspace runtime.`,
+              location: { file: args.importer },
+            },
+          ],
+        };
+      }
       if (!specifier.startsWith("/") && !specifier.startsWith(".")) {
+        if (trelonRuntime && Object.hasOwn(trelonRuntime.exports, specifier)) {
+          return { path: trelonRuntime.exports[specifier]!, namespace: "trelon-runtime" };
+        }
         const pinned = resolvePin(specifier);
         if (pinned) return { path: pinned, external: true };
         return {
           errors: [
             {
-              text: `Bare import "${specifier}" is not available. Pinned packages: ${PIN_NAMES.join(", ")}.`,
+              text: `Bare import "${specifier}" is not available. Available packages: @trelon/router, @trelon/client, ${PIN_NAMES.join(", ")}.`,
               location: { file: args.importer || "playground-harness.ts" },
             },
           ],
@@ -161,6 +203,10 @@ const vfsPlugin: Plugin = {
     builder.onLoad({ filter: /^\/.*/, namespace: "vfs" }, (args) => {
       const contents = vfs.read(args.path) ?? "";
       return { contents, loader: loaderFor(args.path), resolveDir: dirname(args.path) };
+    });
+    builder.onLoad({ filter: /.*/, namespace: "trelon-runtime" }, (args) => {
+      const contents = trelonRuntime?.files[args.path] ?? "";
+      return { contents, loader: "js", resolveDir: dirname(args.path) };
     });
   },
 };
@@ -328,7 +374,7 @@ async function runSingleBuild(): Promise<void> {
 
   let esbuild: EsbuildWasm;
   try {
-    esbuild = await ensureEsbuild();
+    [esbuild] = await Promise.all([ensureEsbuild(), ensureTrelonRuntime()]);
   } catch (failure) {
     setStatus({
       phase: "error",

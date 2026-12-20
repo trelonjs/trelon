@@ -30,9 +30,10 @@ tinymce-free VFS (localStorage + lz-string in the URL hash)
   playground and the CLI never drift.
 - **The mock browser** is a thin URL bar over `app.fetch(new Request(url))`
   from `@trelon/router` + `@trelon/router/server` running inside a web worker.
-  esbuild-wasm bundles the virtual project; workspace dependencies are pinned
-  to published versions on esm.sh (see `src/pins.ts` and `SPECS` in
-  `vite.config.ts` — bump both together).
+  esbuild-wasm bundles the virtual project: `@trelon/router` and `@trelon/client`
+  are bundled straight from workspace `dist/` via `virtual:trelon-runtime`, while
+  third-party packages (`hono`, `@standard-schema/spec`, `zod`) stay pinned on
+  esm.sh in `src/pins.ts`.
 - **Persistence** is `lz-string`-compressed project state in the location
   hash, with a `localStorage` mirror as fallback. Share a link, get the
   project. A corrupt hash is ignored and rewritten with the current state.

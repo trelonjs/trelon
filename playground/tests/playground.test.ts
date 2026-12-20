@@ -62,21 +62,17 @@ describe("playground pins", () => {
     expect(list).toEqual(["routes/a.ts", "routes/b.ts"]);
   });
 
-  it("includes all specs and runtime dependencies in pinned names", () => {
-    expect(PIN_NAMES).toContain("hono");
-    expect(PIN_NAMES).toContain("@standard-schema/spec");
-    expect(PIN_NAMES).toContain("zod");
-    expect(PIN_NAMES).toContain("@trelon/router");
-    expect(PIN_NAMES).toContain("@trelon/client");
-    expect(resolvePin("@trelon/router/server")).toBe("https://esm.sh/@trelon/router@0.4.0/server");
+  it("includes third-party runtime dependencies in pinned names", () => {
+    expect(PIN_NAMES).toEqual(["hono", "@standard-schema/spec", "zod"]);
+    expect(resolvePin("@trelon/router/server")).toBeNull();
+    expect(resolvePin("@trelon/client")).toBeNull();
   });
 
   it("resolves pins to correct esm.sh URLs", () => {
-    expect(resolvePin("hono")).toBe("https://esm.sh/hono@4.13.7");
-    expect(resolvePin("hono/quick")).toBe("https://esm.sh/hono@4.13.7/quick");
+    expect(resolvePin("hono")).toBe("https://esm.sh/hono@5.0.3");
+    expect(resolvePin("hono/quick")).toBe("https://esm.sh/hono@5.0.3/quick");
     expect(resolvePin("@standard-schema/spec")).toBe("https://esm.sh/@standard-schema/spec@1.1.0");
     expect(resolvePin("zod")).toBe("https://esm.sh/zod@4.6.7");
-    expect(resolvePin("@trelon/router/reply")).toBe("https://esm.sh/@trelon/router@0.4.0/reply");
   });
 
   it("returns null for unknown bare imports and Object.prototype keys", () => {

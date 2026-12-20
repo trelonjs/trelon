@@ -18,3 +18,11 @@ declare module "virtual:trelon-dts" {
   const dts: Record<string, string>;
   export default dts;
 }
+
+declare module "virtual:trelon-runtime" {
+  const runtime: {
+    exports: Record<string, string>;
+    files: Record<string, string>;
+  };
+  export default runtime;
+}

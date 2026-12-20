@@ -48,7 +48,7 @@ export async function OpenGraphImage({ title, description }: OpenGraphImageProps
       width: 1200,
       height: 630,
       format: "webp",
-      stylesheets: [ogCss],
+      css: ogCss,
       fonts: [
         {
           name: "JetBrains Mono",
