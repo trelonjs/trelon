@@ -110,14 +110,13 @@ export default defineConfig({
       default: '"/.openapi"',
     },
     scalar: {
-      description:
-        "Scalar UI configuration, forwarded to the runtime plugin. Function-valued options are rejected at generation time.",
+      description: "Scalar UI configuration. Function-valued options are rejected.",
       type: "ScalarOptions",
       default: "undefined",
     },
     tsconfigPath: {
       description:
-        "Optional tsconfig used by the TypeScript response analyzer. Defaults to the project's tsconfig resolution.",
+        "Optional tsconfig used for response type inference. Defaults to the project's tsconfig resolution.",
       type: "string",
       default: "undefined",
     },
@@ -133,14 +132,14 @@ export default defineConfig({
 
 ## 3. Generated Artifacts
 
-On every generation pass the plugin writes two files into `outputDir` (`.trelon` by default):
+The plugin writes two files into `outputDir` (`.trelon` by default):
 
 | Artifact         | Purpose                                                                                                                            |
 | :--------------- | :--------------------------------------------------------------------------------------------------------------------------------- |
-| `openapi.json`   | The OpenAPI 3.1 document. Paths and schemas are deterministically sorted, so output is stable regardless of route insertion order. |
-| `openapi.gen.ts` | A module that imports `openapi.json` and exports `serveOpenApi(document, options)` as the runtime plugin. Do not edit it.          |
+| `openapi.json`   | The OpenAPI 3.1 document. Paths and schemas are deterministically sorted. Returns `503` if requested before first generation ends. |
+| `openapi.gen.ts` | Generated serving module mounted automatically — no changes to `trelon.ts` are needed. Do not edit it.                             |
 
-The plugin returns `imports` and `runtimePlugins` entries, so the compiled `routes.gen.ts` mounts the serving endpoints automatically — no changes to `trelon.ts` are needed.
+Config changes (such as toggling `enabled`) require a restart. See [Architecture](/docs/how-it-works/architecture#3-plugin-lifecycle--codegen) for how plugin generation stays out of the manifest hot path.
 
 ---
 
@@ -507,7 +506,7 @@ where `tsProgram` is present only when both `routesGenPath` and `cwd` are provid
 <TypeTable
   type={{
     manifest: {
-      description: "The route manifest from `routes.gen.ts` (or the manifest runner). Required.",
+      description: "The route manifest from `routes.gen.ts`. Required.",
       type: "RouteManifest",
       default: "—",
     },
@@ -528,13 +527,12 @@ where `tsProgram` is present only when both `routesGenPath` and `cwd` are provid
       default: "undefined",
     },
     tsconfigPath: {
-      description: "Explicit tsconfig path for the type analyzer.",
+      description: "Explicit tsconfig path for response type inference.",
       type: "string",
       default: "undefined",
     },
     previousProgram: {
-      description:
-        "Reuse a `ts.Program` from a previous call to speed up repeated generation (the plugin does this across watch iterations).",
+      description: "Reuse a `ts.Program` from a previous call to speed up repeated generation.",
       type: "ts.Program",
       default: "undefined",
     },
@@ -562,7 +560,7 @@ where `tsProgram` is present only when both `routesGenPath` and `cwd` are provid
 />
 
 <Callout type="info">
-  Response inference needs `routesGenPath` and `cwd` so the TypeScript analyzer can load
-  `routes.gen.ts`. Without them the document still builds — responses fall back to `.returns()`
-  contracts, `.meta()` annotations, and the automatic 422/500 rules.
+  Response inference needs `routesGenPath` and `cwd` to inspect `routes.gen.ts`. Without them the
+  document still builds — responses fall back to `.returns()` contracts, `.meta()` annotations, and
+  the automatic 422/500 rules.
 </Callout>

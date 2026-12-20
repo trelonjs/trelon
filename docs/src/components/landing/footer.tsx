@@ -30,7 +30,7 @@ const COLUMNS = [
       { label: "@trelon/router", href: "/docs/reference/router-api" },
       { label: "@trelon/client", href: "/docs/reference/client-api" },
       { label: "@trelon/plugin", href: "/docs/reference/plugin" },
-      { label: "Config", href: "/docs/reference/config" },
+      { label: "@trelon/cli", href: "/docs/reference/cli" },
       { label: "Troubleshooting", href: "/docs/reference/troubleshooting" },
     ],
   },

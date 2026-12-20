@@ -116,13 +116,7 @@ export const trelonPlugin = createUnplugin(
     let devHandler: Promise<ReturnType<typeof toNodeHandler> | undefined> | undefined;
     let frameworkDetected = false;
     let manifestRunner: ReturnType<typeof createManifestRunner> | undefined;
-    const getManifestRunner = () =>
-      (manifestRunner ??= createManifestRunner({
-        onManifestUpdated: (updated) => {
-          devHandler = undefined;
-          if (viteServer) invalidateManifest(viteServer, updated.manifestPath);
-        },
-      }));
+    const getManifestRunner = () => (manifestRunner ??= createManifestRunner());
 
     const loadProject = () =>
       (project ??= loadConfig(root, options.config).then((config) => ({
@@ -203,9 +197,10 @@ export const trelonPlugin = createUnplugin(
         }
       },
 
-      buildEnd() {
-        manifestRunner?.dispose();
+      async buildEnd() {
+        const runner = manifestRunner;
         manifestRunner = undefined;
+        await runner?.dispose();
       },
 
       async watchChange(file) {

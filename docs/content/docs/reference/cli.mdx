@@ -1,0 +1,95 @@
+---
+title: "@trelon/cli"
+description: "Reference for trelon.config.ts, the trelon generate CLI, and CI typecheck workflows."
+icon: Settings
+---
+
+import { TypeTable } from "@/components/type-table";
+
+import { Callout } from "fumadocs-ui/components/callout";
+
+`trelon.config.ts` tells Trelon where your application lives on disk. The CLI reads it, and the bundler plugins (`@trelon/plugin/vite`, `/next`, `/nitro`) read the same file so route discovery behaves identically in dev, build, and CI.
+
+---
+
+## 1. Resolution Order
+
+The first match wins:
+
+1. `--config <path>` passed to `trelon generate`
+2. `trelon.config.{ts,js,mjs,cjs}` in the project root
+3. Built-in defaults
+
+```ts title="trelon.config.ts"
+import { defineConfig } from "@trelon/cli";
+
+export default defineConfig({
+  serverDir: "src",
+  routesDir: "routes",
+  outputDir: ".trelon",
+  app: "trelon.ts",
+});
+```
+
+---
+
+## 2. Options
+
+| Option      | Type                | Default        | Description                                                                                                                                                                                                                                                              |
+| :---------- | :------------------ | :------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `serverDir` | `string`            | `"src"`        | Directory that contains your server code. The generated entry is written inside it, so `tsconfig.json` with `"include": ["src/**/*"]` picks up its types automatically.                                                                                                  |
+| `routesDir` | `string`            | `"routes"`     | Route directory, relative to `serverDir`. Files here map to HTTP endpoints and layouts.                                                                                                                                                                                  |
+| `outputDir` | `string`            | `".trelon"`    | Where `routes.gen.ts` is written, relative to `serverDir`. Add it to `.gitignore`; it is rebuilt on every dev start.                                                                                                                                                     |
+| `app`       | `string`            | `"trelon.ts"`  | The application definition file, relative to `serverDir`. This is the module that default-exports `defineTrelon(...)`.                                                                                                                                                   |
+| `server`    | `boolean`           | auto-detected  | Treat the project as a standalone server: serve the app in dev and emit `dist/serve.mjs` on Vite builds (other bundlers such as Rollup emit `src/.trelon/serve.ts` without configuring that output filename). Auto-detection turns this off inside fullstack frameworks. |
+| `extension` | `boolean \| string` | `true` (`.js`) | Import suffix in generated code: `true` → `.js`, `false` → none, a string → custom suffix.                                                                                                                                                                               |
+| `plugins`   | `TrelonPlugin[]`    | `[]`           | Generation plugins (for example OpenAPI) run by the CLI and the bundler plugins.                                                                                                                                                                                         |
+
+Path options (`routesDir`, `outputDir`, `app`) are resolved relative to `serverDir`; `serverDir` itself is relative to the project root.
+
+---
+
+## 3. `trelon generate`
+
+Scans route files and writes `routes.gen.ts` without starting a bundler. Use it in CI, or when your editor needs types before `pnpm dev` runs.
+
+```bash
+trelon generate [--config <path>] [--watch]
+```
+
+<TypeTable
+  type={{
+    "--config / -c": {
+      description: "Path to trelon.config.ts (or .js/.mjs/.cjs).",
+      type: "string",
+    },
+    "--watch / -w": {
+      description:
+        "Watch the routes directory and regenerate on change. Also scaffolds starter boilerplate into newly created empty route files.",
+      type: "boolean",
+      default: "false",
+    },
+  }}
+/>
+
+<Callout type="info" title="Scaffolding follows watch mode">
+  `trelon generate --watch` fills in empty route files with the matching `t.<verb>("...")` boilerplate,
+  so creating an empty file is enough to get a valid route. Without `--watch` the CLI only reports
+  mismatches between a file's location and its literal path string.
+</Callout>
+
+---
+
+## 4. CI Typecheck
+
+`routes.gen.ts` is generated, so a clean checkout does not have it. Run `trelon generate` before `tsc`:
+
+```json title="package.json"
+{
+  "scripts": {
+    "typecheck": "trelon generate && tsc --noEmit"
+  }
+}
+```
+
+Pair it with `vitest run` for a full CI gate — see [Testing](/docs/guides/deployment-and-testing/testing).

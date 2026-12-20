@@ -53,7 +53,11 @@ export async function runGenerate(options: {
     }
   };
 
-  await generate();
+  try {
+    await generate();
+  } finally {
+    if (!options.watch) await runner.dispose();
+  }
   if (!options.watch) return undefined;
 
   console.log(

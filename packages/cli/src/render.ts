@@ -1,4 +1,4 @@
-import type { PluginGenerateResult, ResolvedTrelonConfig } from "./config-shared.js";
+import type { PluginStartResult, ResolvedTrelonConfig } from "./config-shared.js";
 import { resolvePaths } from "./config-shared.js";
 import { formatRelativeImport } from "./paths.js";
 import type { DiscoveredLayout, ScanResult } from "./scan-types.js";
@@ -33,7 +33,7 @@ export function renderManifest(
   scanResult: ScanResult,
   config: ResolvedTrelonConfig,
   cwd: string = ".",
-  pluginResults?: readonly PluginGenerateResult[],
+  pluginResults?: readonly PluginStartResult[],
 ): string {
   const { outputDir, appFile } = resolvePaths(config, cwd);
   const importOf = (file: string) => quote(formatRelativeImport(outputDir, file, config.importExt));

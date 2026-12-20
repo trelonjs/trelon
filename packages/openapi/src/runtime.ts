@@ -5,6 +5,7 @@ import { joinRoutePath } from "@trelon/utils";
 import { DEFAULT_DOCS_PATH, DEFAULT_DOCS_TITLE, DEFAULT_SPEC_PATH } from "./constants.js";
 
 export type ScalarOptions = Omit<ApiReferenceConfiguration, "url">;
+export type OpenApiDocumentLoader = () => Promise<unknown>;
 
 export interface ServeOpenApiOptions {
   readonly specPath?: string | undefined;
@@ -17,7 +18,7 @@ export interface ServeOpenApiOptions {
  * under the application's configured `basePath`.
  */
 export function serveOpenApi(
-  document: unknown,
+  document: unknown | OpenApiDocumentLoader,
   options: ServeOpenApiOptions = {},
 ): TrelonRuntimePlugin {
   const specPath = options.specPath ?? DEFAULT_SPEC_PATH;
@@ -29,7 +30,22 @@ export function serveOpenApi(
       const fullSpecPath = joinRoutePath(ctx.basePath, specPath);
       const fullDocsPath = joinRoutePath(ctx.basePath, docsPath);
 
-      app.get(fullSpecPath, (c) => c.json(document));
+      app.get(fullSpecPath, async (c) => {
+        if (typeof document !== "function") {
+          return c.json(document);
+        }
+        try {
+          const loaded = await (document as OpenApiDocumentLoader)();
+          const resolved =
+            loaded && typeof loaded === "object" && "default" in loaded
+              ? (loaded as { default: unknown }).default
+              : loaded;
+          return c.json(resolved);
+        } catch (error) {
+          console.error("[trelon/openapi] Failed to load OpenAPI document:", error);
+          return c.json({ error: "OpenAPI document is not generated yet." }, 503);
+        }
+      });
       app.get(
         fullDocsPath,
         Scalar({

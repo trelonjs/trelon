@@ -9,7 +9,7 @@ import { Callout } from "fumadocs-ui/components/callout";
 
 `@trelon/plugin` scans `routesDir`, generates `routes.gen.ts` with HMR in development, and compiles server/host entries during production builds.
 
-Path layout (`serverDir`, `routesDir`, `outputDir`, `app`) lives in [trelon.config.ts](/docs/reference/config). URL prefixes use `defineTrelon().basePath(...)`.
+Path layout (`serverDir`, `routesDir`, `outputDir`, `app`) lives in [trelon.config.ts](/docs/reference/cli). URL prefixes use `defineTrelon().basePath(...)`.
 
 ---
 
@@ -46,7 +46,8 @@ export default defineConfig({
 <TypeTable
   type={{
     server: {
-      description: "Enable dev server middleware and production serve shim where supported.",
+      description:
+        "Enable dev server middleware and standalone `dist/serve.mjs` output where supported.",
       type: "boolean",
       default: "auto-detected",
     },

@@ -105,6 +105,25 @@ It exports four runtime/type values and one ambient augmentation:
 
 Because the file lives inside `src/`, a standard `"include": ["src/**/*"]` in `tsconfig.json` picks up the ambient augmentations automatically. You never import them to use them.
 
+---
+
+## 3. Plugin Lifecycle & Codegen
+
+Trelon plugins configured in `trelon.config.ts` follow a three-hook lifecycle modeled on Vite/Rollup:
+
+| Hook         | When it runs                                        | Responsibility                                                                                                                              |
+| :----------- | :-------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------ |
+| `buildStart` | Once per session, before the first `routes.gen.ts`  | Writes any runtime adapter module (for example `openapi.gen.ts`) and returns static `{ imports, runtimePlugins }` entries for the manifest. |
+| `generate`   | After `routes.gen.ts` is written (on boot & change) | Emits derived artifacts (for example `openapi.json`) without mutating `routes.gen.ts`.                                                      |
+| `buildEnd`   | When the runner shuts down                          | Releases background workers or other session resources.                                                                                     |
+
+Keeping manifest wiring in `buildStart` and derived output in `generate` means route edits never wait on slower plugins and `routes.gen.ts` is never rewritten after a plugin finishes:
+
+- **Static mount order**: `openapi.gen.ts` is imported inside `routes.gen.ts` and passed to `createTrelonApp(..., { plugins })` before `customNotFound` catch-alls (and before any host pass-through fallback), so plugin routes like `/.openapi.json` and `/.openapi` are never shadowed.
+- **Lazy document loading**: `openapi.gen.ts` passes `() => import("./openapi.json", { with: { type: "json" } })` to `serveOpenApi()` instead of a static JSON import, so the manifest graph loads cleanly even before `openapi.json` exists on disk. If requested before the first write completes (or if loading fails), the endpoint logs the error and returns `503`.
+- **Non-blocking watch generation**: In build mode (`watch: false`), `generate()` runs in-process and is awaited before bundling completes. In watch mode (`watch: true`), `@trelon/openapi` offloads `generate()` to a persistent `worker_threads` worker that reuses the incremental `ts.Program` across runs and applies latest-wins coalescing so rapid saves never stall the dev server event loop.
+- **Config changes require restart**: Because `buildStart` runs once per session, changing plugin config (such as toggling `enabled`) takes effect on the next restart.
+
 <Cards>
   <Card
     title="Request Lifecycle"
@@ -117,8 +136,8 @@ Because the file lives inside `src/`, a standard `"include": ["src/**/*"]` in `t
     description="Why literal path strings and LayoutHierarchy make the types cascade."
   />
   <Card
-    title="Config"
-    href="/docs/reference/config"
+    title="@trelon/cli"
+    href="/docs/reference/cli"
     description="Where serverDir, routesDir, outputDir, and app point."
   />
 </Cards>

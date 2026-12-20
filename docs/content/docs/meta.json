@@ -22,7 +22,7 @@
     "how-it-works/type-safety-model",
     "---Reference---",
     "reference/file-conventions",
-    "reference/config",
+    "reference/cli",
     "reference/router-api",
     "reference/client-api",
     "reference/plugin",

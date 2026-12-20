@@ -30,7 +30,7 @@ async function applyTrelonNitro(nitro: any, options: TrelonPluginOptions): Promi
   const paths = resolvePaths(config, cwd);
   const isDev = Boolean(nitro.options.dev);
   const syncRouting = () => nitro.routing?.sync?.();
-  const runner = createManifestRunner({ onManifestUpdated: () => syncRouting() });
+  const runner = createManifestRunner();
 
   // Host detection is deferred to render time so a server file added later is picked up.
   const hostImport = () =>
@@ -56,9 +56,15 @@ async function applyTrelonNitro(nitro: any, options: TrelonPluginOptions): Promi
 
   syncRouting();
 
+  let watcher: ReturnType<typeof watchRoutes> | undefined;
+  nitro.hooks.hook("close", async () => {
+    await runner.dispose();
+    await watcher?.close();
+  });
+
   if (!isDev) return;
 
-  const watcher = watchRoutes(config, cwd, () => {
+  watcher = watchRoutes(config, cwd, () => {
     void runner
       .run({ cwd, config, scaffold: true, watch: true })
       .then(() => syncRouting())
@@ -66,9 +72,5 @@ async function applyTrelonNitro(nitro: any, options: TrelonPluginOptions): Promi
         const message = error instanceof Error ? error.message : String(error);
         console.error(`[trelon] Route generation warning: ${message}`);
       });
-  });
-  nitro.hooks.hook("close", () => {
-    runner.dispose();
-    return watcher.close();
   });
 }

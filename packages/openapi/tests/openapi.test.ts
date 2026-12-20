@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { createManifestRunner, resolveConfig } from "@trelon/cli";
 import { t } from "@trelon/router";
 import { ok } from "@trelon/router/reply";
+import { createTrelonApp } from "@trelon/router/server";
 import { createJiti } from "jiti";
 import { join, resolve } from "pathe";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -11,6 +12,7 @@ import { z } from "zod";
 
 import { openapi as openapiMeta } from "../src/index.js";
 import { generateOpenApi, openapi } from "../src/plugin-entry.js";
+import { serveOpenApi } from "../src/runtime.js";
 
 const tempDirs: string[] = [];
 
@@ -301,28 +303,90 @@ describe("@trelon/openapi end-to-end", () => {
     expect(await uiRes.text()).toContain("@scalar/api-reference");
   }, 30_000);
 
-  it("skips generation and cleans stale artifacts when enabled flips to false", async () => {
+  it("skips generation and cleans stale artifacts when disabled on boot", async () => {
     const cwd = makeTempApp();
-    let enabled = true;
-
-    const config = resolveConfig({
-      plugins: [openapi({ enabled: () => enabled, title: "Toggle API", version: "1.0.0" })],
-    });
-
-    const runner = createManifestRunner();
-    await runner.run({ cwd, config, watch: false });
-
     const jsonPath = join(cwd, "src/.trelon/openapi.json");
     const genPath = join(cwd, "src/.trelon/openapi.gen.ts");
+
+    const enabledRunner = createManifestRunner();
+    await enabledRunner.run({
+      cwd,
+      config: resolveConfig({ plugins: [openapi({ title: "Toggle API", version: "1.0.0" })] }),
+      watch: false,
+    });
+    await enabledRunner.dispose();
     expect(existsSync(jsonPath)).toBe(true);
     expect(existsSync(genPath)).toBe(true);
 
-    enabled = false;
-    const afterDisable = await runner.run({ cwd, config, watch: false });
+    const disabledRunner = createManifestRunner();
+    const afterDisable = await disabledRunner.run({
+      cwd,
+      config: resolveConfig({
+        plugins: [openapi({ enabled: () => false, title: "Toggle API", version: "1.0.0" })],
+      }),
+      watch: false,
+    });
+    await disabledRunner.dispose();
     expect(existsSync(jsonPath)).toBe(false);
     expect(existsSync(genPath)).toBe(false);
     expect(afterDisable!.generateResult.content).not.toContain("openApiRuntimePlugin");
-    runner.dispose();
+  }, 30_000);
+
+  it("loads openapi.json lazily via dynamic loader and returns 503 on load failure", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    let available = false;
+
+    const app = createTrelonApp({ routes: {} }, t.app({ basePath: "/api" }), {
+      plugins: [
+        serveOpenApi(async () => {
+          if (!available) throw new Error("Cannot find module ./openapi.json");
+          return {
+            default: { openapi: "3.1.0", info: { title: "Lazy", version: "1.0.0" }, paths: {} },
+          };
+        }),
+      ],
+    });
+
+    try {
+      const pendingRes = await app.request("/api/.openapi.json");
+      expect(pendingRes.status).toBe(503);
+      expect(await pendingRes.json()).toEqual({ error: "OpenAPI document is not generated yet." });
+      expect(errorSpy).toHaveBeenCalledOnce();
+
+      available = true;
+      const readyRes = await app.request("/api/.openapi.json");
+      expect(readyRes.status).toBe(200);
+      expect(await readyRes.json()).toEqual({
+        openapi: "3.1.0",
+        info: { title: "Lazy", version: "1.0.0" },
+        paths: {},
+      });
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
+  it("emits openapi.gen.ts with dynamic JSON import during buildStart and generates openapi.json in a worker during watch mode", async () => {
+    const cwd = makeTempApp();
+    const config = resolveConfig({
+      plugins: [openapi({ title: "Worker API", version: "1.0.0" })],
+    });
+    const runner = createManifestRunner({ debounceMs: 20 });
+    try {
+      const result = await runner.run({ cwd, config, watch: true });
+      expect(result!.generateResult.content).toContain("openApiRuntimePlugin");
+
+      const genContent = readFileSync(join(cwd, "src/.trelon/openapi.gen.ts"), "utf-8");
+      expect(genContent).toContain("// @ts-nocheck");
+      expect(genContent).toContain('() => import("./openapi.json", { with: { type: "json" } })');
+
+      const jsonPath = join(cwd, "src/.trelon/openapi.json");
+      await vi.waitFor(() => expect(existsSync(jsonPath)).toBe(true), { timeout: 15_000 });
+      const doc = JSON.parse(readFileSync(jsonPath, "utf-8"));
+      expect(doc.info.title).toBe("Worker API");
+    } finally {
+      await runner.dispose();
+    }
   }, 30_000);
 
   it("defaults enabled to true regardless of NODE_ENV", async () => {
