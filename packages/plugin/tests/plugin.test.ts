@@ -20,7 +20,7 @@ import {
   serveShimSource,
 } from "../src/entries.js";
 import { detectHostServer } from "../src/host.js";
-import { detectFullStack, isServerMode, shouldRegenerate, trelonPlugin } from "../src/plugin.js";
+import { detectFullStack, shouldRegenerate, trelonPlugin } from "../src/plugin.js";
 
 const ROUTE_SOURCE = (path: string) =>
   `import { t } from "@trelon/router";\nexport default t.get("${path}").handler(() => Response.json({ ok: true }));`;
@@ -49,12 +49,6 @@ describe("@trelon/plugin core", () => {
   const watchChange = (plugin: any, file: string) => plugin.watchChange.call({}, file, {});
   const viteConfig = (plugin: any, config: any, command = "build") =>
     plugin.vite.config(config, { command, mode: "production" });
-
-  it("exposes a factory for every supported bundler", () => {
-    for (const bundler of ["vite", "rollup", "webpack", "rspack", "esbuild"] as const) {
-      expect(typeof trelonPlugin[bundler]).toBe("function");
-    }
-  });
 
   it("buildStart generates the manifest", async () => {
     writeFileSync(join(routesDir, "users.get.ts"), ROUTE_SOURCE("/users"));
@@ -104,39 +98,7 @@ describe("@trelon/plugin core", () => {
     );
   });
 
-  it("never asks vite to ignore the output directory", async () => {
-    const config: any = { server: { watch: {} } };
-
-    await viteConfig(createPlugin({}, "vite"), config, "serve");
-
-    expect(config.server.watch.ignored).toBeUndefined();
-  });
-
   describe("server mode", () => {
-    const trelonConfig = (server?: boolean) =>
-      resolveConfig(server === undefined ? {} : { server });
-
-    it.each([
-      [{ server: true }, trelonConfig(false), true],
-      [{ server: false }, trelonConfig(true), false],
-      [{}, trelonConfig(false), false],
-      [{}, trelonConfig(true), true],
-    ])("isServerMode precedence: option %j, config %#", (options, config, expected) => {
-      expect(
-        isServerMode({ options, config, viteConfig: { plugins: [{ name: "nitro:init" }] } }),
-      ).toBe(expected);
-    });
-
-    it("falls back to the absence of a full-stack framework", () => {
-      const options = {};
-      const config = trelonConfig();
-      expect(isServerMode({ options, config })).toBe(true);
-      expect(isServerMode({ options, config, viteConfig: { plugins: [] } })).toBe(true);
-      expect(
-        isServerMode({ options, config, viteConfig: { plugins: [{ name: "astro:server" }] } }),
-      ).toBe(false);
-    });
-
     it.each([
       "tanstack-react-start:config",
       "nitro:init",

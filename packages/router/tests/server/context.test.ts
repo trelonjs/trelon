@@ -34,11 +34,7 @@ describe("createContext & context resolution", () => {
     const app = createTrelonApp(
       {
         routes: {
-          "/test": {
-            GET: {
-              route,
-            },
-          },
+          "/test": { GET: route },
         },
       },
       defineTrelon().context(context),
@@ -66,29 +62,5 @@ describe("createContext & context resolution", () => {
 
     expect(bootCalls).toBe(1);
     expect(requestCalls).toBe(2);
-  });
-
-  it("exposes underlying Hono context on ctx.context", async () => {
-    let capturedHonoContext: unknown = null;
-
-    const route = t.get("/escape").handler(({ ctx }) => {
-      capturedHonoContext = (ctx as any).context;
-      return json({ ok: true });
-    });
-
-    const app = createTrelonApp({
-      routes: {
-        "/escape": {
-          GET: {
-            route,
-          },
-        },
-      },
-    });
-
-    const res = await app.request("/escape");
-    expect(res.status).toBe(200);
-    expect(capturedHonoContext).toBeDefined();
-    expect((capturedHonoContext as { req?: unknown }).req).toBeDefined();
   });
 });

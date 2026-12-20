@@ -23,7 +23,7 @@ Follow these steps in sequence. Each step ends on a checkable completion criteri
    - _Criterion_: every planned endpoint maps to one file path and one resource URL, following
      [structure.md](references/structure.md).
 
-3. **Generate the route manifest**: run `npx @trelon/cli generate` (or start `pnpm dev`).
+3. **Generate the route manifest**: run `pnpm exec trelon generate` (or start `pnpm dev`).
    - _Criterion_: `${serverDir}/.trelon/routes.gen.ts` exists and exports `app` and `routeManifest`.
 
 4. **Write routes, layouts, and middleware**: verb endpoints (`.get.ts`, `.post.ts`), layouts (`$.ts`,
@@ -35,7 +35,7 @@ Follow these steps in sequence. Each step ends on a checkable completion criteri
    - _Criterion_: zero TypeScript diagnostics, including `.returns()` contracts and branch-scoped
      middleware mounts.
 
-6. **Run and smoke test**: start `pnpm dev` or drive the compiled app in-process with `app.request(path, init)` (string path) or `app.fetch(request)` (Web `Request`).
+6. **Run and smoke test**: start `pnpm dev` or drive the compiled app in-process with `app.request(path, init)` (path or `Request`) or `app.fetch(request)` (Web `Request`).
    - Smoke test with `curl -i http://localhost:3000/<route>`.
    - _Criterion_: endpoints return the intended status and payload; invalid input returns `422`;
      guarded branches return `401`/`403` without credentials.

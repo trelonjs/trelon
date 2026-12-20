@@ -13,35 +13,22 @@ export type SuccessStatusCode = 200 | 201 | 202 | 203 | 204 | 205 | 206 | 207 | 
 
 export type InferSchemaInput<T> = T extends StandardSchemaV1
   ? StandardSchemaV1.InferInput<T>
-  : T extends { readonly "~standard": { readonly types?: infer Types } }
-    ? NonNullable<Types> extends { readonly input: infer I }
-      ? I
-      : unknown
-    : unknown;
+  : unknown;
 
 export type InferSchemaOutput<T> = T extends StandardSchemaV1
   ? StandardSchemaV1.InferOutput<T>
-  : T extends { readonly "~standard": { readonly types?: infer Types } }
-    ? NonNullable<Types> extends { readonly output: infer O }
-      ? O
-      : unknown
-    : unknown;
+  : unknown;
 
-export type ClientRequestOptions = {
-  headers?: HeaderValue;
-  fetch?: typeof fetch;
-  init?: RequestInit;
-  onRequest?: (req: Request) => Request | Response | Promise<Request | Response | void> | void;
-  onResponse?: (res: Response, req: Request) => Response | Promise<Response | void> | void;
-};
-
-export type CreateClientOptions = {
-  baseUrl?: string;
+type SharedClientOptions = {
   headers?: HeaderValue;
   fetch?: typeof fetch;
   onRequest?: (req: Request) => Request | Response | Promise<Request | Response | void> | void;
   onResponse?: (res: Response, req: Request) => Response | Promise<Response | void> | void;
 };
+
+export type ClientRequestOptions = SharedClientOptions & { init?: RequestInit };
+
+export type CreateClientOptions = SharedClientOptions & { baseUrl?: string };
 
 export type ClientResponseFormat = ResponseFormat;
 
@@ -77,17 +64,15 @@ type ExtractSingleHandlerData<T> = T extends {
   ? S extends SuccessStatusCode
     ? D
     : never
-  : T extends { readonly data: infer D; readonly status: SuccessStatusCode }
+  : T extends { readonly _data?: infer D }
     ? D
-    : T extends { readonly _data?: infer D }
-      ? D
-      : T extends { json(): Promise<infer D> }
-        ? [D] extends [never]
+    : T extends { json(): Promise<infer D> }
+      ? [D] extends [never]
+        ? unknown
+        : [unknown] extends [D]
           ? unknown
-          : [unknown] extends [D]
-            ? unknown
-            : D
-        : unknown;
+          : D
+      : unknown;
 
 type ExtractSingleHandlerFormat<T> = T extends {
   readonly _format?: infer F;
@@ -202,30 +187,12 @@ type BodyArg<Route, Method> = Method extends "GET" | "HEAD" | "OPTIONS"
             : { body?: B }
     : { body?: unknown };
 
-export type ClientArgsFor<Entry, Method> = Entry extends { readonly route: infer Route }
-  ? Simplify<ParamArg<Route> & QueryArg<Route> & BodyArg<Route, Method> & { headers?: HeaderValue }>
-  : Entry extends { route: infer Route }
-    ? Simplify<
-        ParamArg<Route> & QueryArg<Route> & BodyArg<Route, Method> & { headers?: HeaderValue }
-      >
-    : {
-        param?: Record<string, unknown>;
-        query?: Record<string, unknown>;
-        body?: unknown;
-        headers?: HeaderValue;
-      };
+export type ClientArgsFor<Route, Method> = Simplify<
+  ParamArg<Route> & QueryArg<Route> & BodyArg<Route, Method> & { headers?: HeaderValue }
+>;
 
-type EntryRoute<Entry> = Entry extends { readonly route: infer Route }
-  ? Route
-  : Entry extends { route: infer Route }
-    ? Route
-    : never;
-
-export type ClientMethodReturn<Entry> = Promise<
-  ClientResponse<
-    [EntryRoute<Entry>] extends [never] ? unknown : InferredJsonOutput<EntryRoute<Entry>>,
-    [EntryRoute<Entry>] extends [never] ? "json" : InferredResponseFormat<EntryRoute<Entry>>
-  >
+export type ClientMethodReturn<Route> = Promise<
+  ClientResponse<InferredJsonOutput<Route>, InferredResponseFormat<Route>>
 >;
 
 export type ClientMethodFn<Entry, Method> =
@@ -279,36 +246,23 @@ type UnionToIntersection<U> = (U extends unknown ? (value: U) => void : never) e
   ? I
   : never;
 
-export type InferRoutes<TApp> = TApp extends { readonly routes: infer R }
-  ? R extends { readonly routes: infer NestedR }
+export type InferRoutes<TApp> = TApp extends { routes: infer R }
+  ? R extends { routes: infer NestedR }
     ? NestedR
-    : R extends { routes: infer NestedR }
-      ? NestedR
-      : R
-  : TApp extends { routes: infer R }
-    ? R extends { readonly routes: infer NestedR }
-      ? NestedR
-      : R extends { routes: infer NestedR }
-        ? NestedR
-        : R
-    : TApp extends { readonly routeManifest: { readonly routes: infer R } }
-      ? R
-      : TApp extends { routeManifest: { routes: infer R } }
-        ? R
-        : TApp extends Record<string, any>
-          ? TApp
-          : never;
+    : R
+  : TApp extends { routeManifest: { routes: infer R } }
+    ? R
+    : TApp extends Record<string, any>
+      ? TApp
+      : never;
 
 type ClientFromRoutes<Routes extends Record<string, any>> = UnionToIntersection<
   | {
       [Path in keyof Routes & string]: PathToChain<Path, Routes[Path]>;
     }[keyof Routes & string]
   | {
-      [Path in keyof Routes & string]: Path extends "/"
-        ? ClientMethods<Routes[Path]>
-        : ClientMethods<Routes[Path]>;
+      [Path in keyof Routes & string]: ClientMethods<Routes[Path]>;
     }
-  | ("/" extends keyof Routes ? ClientMethods<Routes["/"]> : {})
 >;
 
 export type Client<TApp = never> = [TApp] extends [never]

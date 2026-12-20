@@ -40,7 +40,7 @@ Two equivalent entry points; use whichever reads better.
 ```ts title="tests/reports/$id.test.ts"
 import { describe, expect, it } from "vitest";
 
-import { app } from "../src/.trelon/routes.gen.js";
+import { app } from "../../src/.trelon/routes.gen.js";
 
 describe("GET /reports/:id", () => {
   it("answers a valid id", async () => {

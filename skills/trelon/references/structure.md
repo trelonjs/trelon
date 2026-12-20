@@ -126,33 +126,36 @@ Three placement tools, each with one trigger:
 | A group of endpoints shares a guard but the URL must not grow a segment    | **Pathless layout** — `_authenticated.ts` → `t.layout("/_authenticated/*")`                  |
 | Exactly one endpoint under a guarded prefix must stay open                 | **Breakout** — `admin_/health.get.ts` serves `/admin/health` with the `admin` layout skipped |
 
-**Breakout syntax is per segment.** The trailing `_` goes on the _segment whose layout you skip_, and
-the segment keeps its URL text. Skipping a layout also skips every layout below it:
+**Breakout syntax is per segment.** Put the trailing `_` on the segment whose layout you skip
+(`admin_/health.get.ts` skips `admin/*`, keeps `/*`), never on a route leaf that has no layout of
+its own. See [routes.md](routes.md#5-breakout-routes) for the full rule table and TanStack Router
+comparison.
 
-- `src/routes/admin_/status.get.ts` → `GET /admin/status`, layouts `["/*"]` — the `admin` layout is skipped.
-- `src/routes/admin_.health.get.ts` → same chain, spelled flat.
-- `src/routes/health_.get.ts` → `GET /health` with an **empty** layout chain, including the root `$.ts`.
-- `src/routes/tasks/$id_.complete.patch.ts` → skips `tasks/$id.ts` but keeps `tasks.ts`.
-
-The underscore must name a segment that actually has a layout. `admin/health_.get.ts` does **not** skip
-`admin.ts`: it targets a `health` layout that does not exist, so the route still runs under `admin/*`.
-Breakouts are route-only; a layout file ending in `_` is a generation error.
-
-This is where Trelon diverges from TanStack Router, which detaches on the leaf too: in TanStack,
-`admin/health_.tsx` gets parent `root` and drops `admin`'s layout, while in Trelon it keeps `admin.ts`
-because no `health` layout exists to drop. Both agree on the directory and mid-segment forms
-(`posts_.…`, `tasks/$id_.…`).
-
-After adding or moving files, regenerate and read the chain the compiler actually built — every route
-entry in `routes.gen.ts` lists its `layouts`, which is the authoritative answer:
+After adding or moving files, regenerate and read the chain the compiler actually built —
+`routeLayouts` in `routes.gen.ts` lists each route's layout IDs, while `routeManifest.routes` maps
+each path and method directly to its route definition:
 
 ```bash
 trelon generate
 ```
 
 ```ts title="src/.trelon/routes.gen.ts (generated excerpt)"
-"/admin/health": { GET: { layouts: ["/*"], route: route_5 } },      // breakout: admin skipped
-"/admin/reports": { POST: { layouts: ["/*", "/admin/*"], route: route_6 } },
+const routeLayouts = {
+  "/admin/health": { GET: ["/*"] }, // breakout: admin skipped
+  "/admin/reports": { POST: ["/*", "/admin/*"] },
+} as const;
+
+export const routeManifest = {
+  layouts: {
+    "/*": layout_0,
+    "/admin/*": layout_1,
+  },
+  routes: {
+    "/admin/health": { GET: route_5 },
+    "/admin/reports": { POST: route_6 },
+  },
+  routeLayouts,
+} as const;
 ```
 
 ---
@@ -254,7 +257,7 @@ file.
 
 1. `trelon generate && tsc --noEmit` — zero diagnostics, no route collisions, no branch-mount errors.
 2. Read `routes.gen.ts` and confirm each guard sits on the branch you intended: breakout routes show
-   the shortened `layouts` array.
+   the shortened `routeLayouts` array.
 3. Request the matrix for one resource — `GET` collection, `POST` create, `GET` item, `PATCH` item,
    `DELETE` item, plus one unauthenticated call: expect `200`, `201`, `200`, `200`, `204`, `401`.
 4. Grep for the guard's decision (for example `unauthorized(`) and confirm it appears once, in a

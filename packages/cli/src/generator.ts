@@ -57,7 +57,7 @@ export interface ExecuteGenerateResult {
   generateResult: GenerateResult;
 }
 
-export interface PluginRunResult {
+interface PluginRunResult {
   results: PluginGenerateResult[];
   generateResult: GenerateResult | null;
 }
@@ -230,5 +230,3 @@ export function createManifestRunner(runnerOptions: ManifestRunnerOptions = {}):
     },
   };
 }
-
-export type { ScanDiagnostic } from "./scan-types.js";

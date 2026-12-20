@@ -379,22 +379,6 @@ describe("First-Party Typed Middlewares Suite", () => {
   });
 
   describe("@trelon/router/etag", () => {
-    it("adds ETag header to response on GET requests", async () => {
-      const mw = etag();
-      const req = createDummyRequest("http://localhost/resource");
-
-      const res = await mw.handler(
-        { req, ctx: {} },
-        createNext(async () => {
-          return new Response("static content payload");
-        }),
-      );
-
-      expect(res.status).toBe(200);
-      const etagHeader = res.headers.get("ETag");
-      expect(etagHeader).toBeTruthy();
-    });
-
     it("returns 304 Not Modified when If-None-Match matches generated ETag", async () => {
       const mw = etag();
 

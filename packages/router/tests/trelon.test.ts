@@ -3,16 +3,7 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 import { createContext, defineTrelon, t, type TrelonRequest } from "../src/index.js";
 
 describe("defineTrelon declarative builder", () => {
-  it("creates a builder with default empty options", () => {
-    const builder = defineTrelon();
-    expect(builder.options.basePath).toBeUndefined();
-    expect(builder.options.context).toBeUndefined();
-    expect(builder.options.notFound).toBeUndefined();
-    expect(builder.options.onError).toBeUndefined();
-    expect(builder._context).toBeUndefined();
-  });
-
-  it("configures basePath, notFound, and onError via fluent methods", () => {
+  it("configures basePath, notFound, and onError via fluent methods (also via t.app())", () => {
     const notFoundHandler = ({ req }: { req: TrelonRequest; ctx: Record<string, unknown> }) =>
       Response.json({ error: "not found", path: req.path }, { status: 404 });
 
@@ -27,6 +18,7 @@ describe("defineTrelon declarative builder", () => {
     expect(builder.options.basePath).toBe("/api/v1");
     expect(builder.options.notFound).toBe(notFoundHandler);
     expect(builder.options.onError).toBe(onErrorHandler);
+    expect(t.app().basePath("/v2").options.basePath).toBe("/v2");
   });
 
   it("configures context and infers phantom _context type", () => {
@@ -59,10 +51,5 @@ describe("defineTrelon declarative builder", () => {
     const builder = defineTrelon<CustomCtx>();
     type InferredContext = NonNullable<typeof builder._context>;
     expectTypeOf<InferredContext>().toEqualTypeOf<CustomCtx>();
-  });
-
-  it("is also accessible via t.app()", () => {
-    const builder = t.app().basePath("/v2");
-    expect(builder.options.basePath).toBe("/v2");
   });
 });

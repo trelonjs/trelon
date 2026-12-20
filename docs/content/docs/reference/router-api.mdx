@@ -1,11 +1,12 @@
 ---
 title: "@trelon/router"
-description: "Complete API reference for @trelon/router: createTrelonApp, createContext, fluent RouteBuilder chaining, reply helpers, and core types."
+description: "Complete API reference for @trelon/router: defineTrelon, createTrelonApp, createContext, fluent RouteBuilder chaining, reply helpers, stream helpers, and core types."
 icon: Code
 ---
 
 import { Callout } from "fumadocs-ui/components/callout";
 import { Card, Cards } from "fumadocs-ui/components/card";
+import { TypeTable } from "fumadocs-ui/components/type-table";
 
 The `@trelon/router` package is the core routing and context engine of the Trelon ecosystem.
 
@@ -23,13 +24,13 @@ function defineTrelon<TContext = {}>(options?: TrelonAppOptions<TContext>): Trel
 
 `TrelonBuilder` methods are chainable and immutable — each returns a new builder, widening types where needed (for example `context()`):
 
-| Method     | Type                                                      | Description                                                            |
-| :--------- | :-------------------------------------------------------- | :--------------------------------------------------------------------- |
-| `basePath` | `(path: string) => TrelonBuilder<TContext>`               | URL prefix for every route. Use this, never plugin options.            |
-| `context`  | `(def: ContextDefinition) => TrelonBuilder<TBoot & TReq>` | Binds `boot` and `request` context, widening the ambient `AppContext`. |
-| `response` | `(options: ResponseOptions) => TrelonBuilder<TContext>`   | Merges response-validation options.                                    |
-| `onError`  | `(fn: OnErrorHandler) => TrelonBuilder<TContext>`         | Global handler for unhandled errors. Receives `(err, req)`.            |
-| `notFound` | `(fn: NotFoundHandler) => TrelonBuilder<TContext>`        | Handler for unmatched routes. Receives `{ req, ctx }`.                 |
+| Method     | Type                                                      | Description                                                                              |
+| :--------- | :-------------------------------------------------------- | :--------------------------------------------------------------------------------------- |
+| `basePath` | `(path: string) => TrelonBuilder<TContext>`               | URL prefix for every route. Use this, never plugin options.                              |
+| `context`  | `(def: ContextDefinition) => TrelonBuilder<TBoot & TReq>` | Binds `boot` and `request` context, widening the ambient `RouterRegister["AppContext"]`. |
+| `response` | `(options: ResponseOptions) => TrelonBuilder<TContext>`   | Merges response-validation options.                                                      |
+| `onError`  | `(fn: OnErrorHandler) => TrelonBuilder<TContext>`         | Global handler for unhandled errors. Receives `(err, req)`.                              |
+| `notFound` | `(fn: NotFoundHandler) => TrelonBuilder<TContext>`        | Handler for unmatched routes. Receives `{ req, ctx }`.                                   |
 
 ```ts title="src/trelon.ts"
 import { defineTrelon } from "@trelon/router";
@@ -71,10 +72,6 @@ export default defineTrelon()
         "Validates outgoing bodies against .returns(). Only applies when a route declares .returns(); always off in production. See Response Contracts.",
       type: "boolean",
     },
-    "response.onValidationFailure": {
-      description: "Invoked when a handler response does not match its declared schema.",
-      type: "(info: { status: number; issues: unknown[]; data: unknown }) => void",
-    },
   }}
 />
 
@@ -85,24 +82,29 @@ export default defineTrelon()
 
 ---
 
-### `createTrelonApp(manifest, trelon?)`
+### `createTrelonApp(manifest, trelon?, appOptions?)`
 
-The compiler, not the definition. It takes a generated route manifest and an optional
-`TrelonDefinition` and returns a runnable Hono app. You rarely call this yourself — the generated
-`src/.trelon/routes.gen.ts` already does — but it is the supported way to build an app against a
-substituted definition in tests.
+The compiler, not the definition. It takes a generated route manifest, an optional
+`TrelonDefinition`, and optional runtime plugin options, and returns a runnable Hono app. You
+rarely call this yourself — the generated `src/.trelon/routes.gen.ts` already does — but it is
+the supported way to build an app against a substituted definition in tests.
 
 ```ts
 import { createTrelonApp } from "@trelon/router/server";
 
-function createTrelonApp(manifest: RouteManifest, trelon?: TrelonDefinition): TrelonApp;
+function createTrelonApp(
+  manifest: RouteManifest,
+  trelon?: TrelonDefinition,
+  appOptions?: CreateTrelonAppOptions,
+): TrelonApp;
 // TrelonApp is a Hono instance
 ```
 
-| Parameter  | Type               | Description                                                                  |
-| :--------- | :----------------- | :--------------------------------------------------------------------------- |
-| `manifest` | `RouteManifest`    | The generated route table, exported from `routes.gen.ts` as `routeManifest`. |
-| `trelon`   | `TrelonDefinition` | Optional application definition. Omit to run with defaults.                  |
+| Parameter    | Type                     | Description                                                                  |
+| :----------- | :----------------------- | :--------------------------------------------------------------------------- |
+| `manifest`   | `RouteManifest`          | The generated route table, exported from `routes.gen.ts` as `routeManifest`. |
+| `trelon`     | `TrelonDefinition`       | Optional application definition. Omit to run with defaults.                  |
+| `appOptions` | `CreateTrelonAppOptions` | Optional runtime options (`{ plugins?: readonly TrelonRuntimePlugin[] }`).   |
 
 ```ts title="tests/orders.test.ts"
 import { createContext, defineTrelon } from "@trelon/router";
@@ -131,7 +133,7 @@ Defines application boot singletons and per-request metadata.
 ```ts
 function createContext<TBoot, TReq>(definition: {
   boot?: () => Promise<TBoot> | TBoot;
-  request?: (req: Request) => Promise<TReq> | TReq;
+  request?: (req: TrelonRequest) => Promise<TReq> | TReq;
 }): ContextDefinition<TBoot, TReq>;
 ```
 
@@ -144,8 +146,8 @@ function createContext<TBoot, TReq>(definition: {
     },
     request: {
       description:
-        "Executed for every incoming HTTP request. Receives the Web Standard Request object and returns request-scoped state.",
-      type: "(req: Request) => Promise<TReq> | TReq",
+        "Executed for every incoming HTTP request. Receives the `TrelonRequest` (`headers`, `method`, `path`, `url`, `params`, `query`, `raw`, etc.) and returns request-scoped state.",
+      type: "(req: TrelonRequest) => Promise<TReq> | TReq",
     },
   }}
 />
@@ -154,7 +156,7 @@ function createContext<TBoot, TReq>(definition: {
 
 ### `middleware()`
 
-Constructs a standalone, reusable middleware unit with support for fluent schema chaining (`query`, `params`, `body`, `returns`), body mode tagging (`"json" | "form" | "urlencoded"`), layout scoping, multi-layout branch unions, and state preconditions:
+Constructs a standalone, reusable middleware unit with support for fluent schema chaining (`meta`, `requires`, `query`, `params`, `body`), body mode tagging (`"json" | "form" | "urlencoded" | "text" | "raw"`), and layout scoping:
 
 ```ts
 // 1. Short Function Signature (Unscoped, Inferred State)
@@ -172,7 +174,6 @@ const uploadMw = middleware()
   .query(z.object({ tag: z.string() }))
   .params(z.object({ id: z.coerce.number() }))
   .body(z.object({ file: z.instanceof(File) }), "form") // tagged bodyMode!
-  .returns({ 400: z.object({ error: z.string() }) })
   .handler(async ({ req }, next) => {
     return next({ uploadedFile: req.body.file });
   });
@@ -184,6 +185,17 @@ const scopedMw = middleware("/admin/*")
     return next({ permission: "write" });
   });
 ```
+
+#### Builder Methods & Generics
+
+- **`.meta(...entries)`**: Attaches metadata entries (for example OpenAPI metadata).
+- **`.requires<{ state?, services?, params?, query?, body? }>()`**: Declares required upstream preconditions across request facets. Checked at compile time by `.use(...)`.
+- **`.query(schema)`**: Attaches query parameter validation schema.
+- **`.params(schema)`**: Attaches path parameter validation schema.
+- **`.body(schema, mode?)`**: Attaches a JSON or tagged (`"json" | "form" | "urlencoded" | "text" | "raw"`) body validation schema.
+- **`.handler(({ ctx, req, state }, next) => ...)`**: Implements middleware logic and returns a strongly-typed `MiddlewareDefinition`.
+
+For simple unvalidated middleware, short function signatures `middleware((cx, next) => ...)` and layout-scoped `middleware("/admin/*", (cx, next) => ...)` are also supported. The layout ID must be a `RouterRegister["LayoutTree"]` key, including the `/*` suffix.
 
 ### `hono()` / `t.hono()`
 
@@ -200,16 +212,6 @@ t.get("/hello").use(t.hono(cors()));
 const customMw = hono(cors(), (c, next) => next({ corsApplied: true }));
 ```
 
-#### Builder Methods & Generics
-
-- **`.query(schema)`**: Attaches query parameter validation schema.
-- **`.params(schema)`**: Attaches path parameter validation schema.
-- **`.body(schema, mode?)`**: Attaches a JSON or tagged (`"json" | "form" | "urlencoded" | "text" | "raw"`) body validation schema.
-- **`.requires<{ state?, services?, params?, query?, body? }>()`**: Declares required upstream preconditions across request facets. Checked at compile time by `.use(...)`.
-- **`.handler(({ ctx, req, state }, next) => ...)`**: Implements middleware logic and returns a strongly-typed `MiddlewareUnit`.
-
-For simple unvalidated middlewares, short function signatures `middleware((cx, next) => ...)` and layout-scoped `middleware("/admin/*", (cx, next) => ...)` are also supported. The layout ID must be a `LayoutTree` key, including the `/*` suffix.
-
 ---
 
 ## `t` Route Builders (`t.<verb>`)
@@ -225,7 +227,7 @@ Imported as `import { t } from "@trelon/router"`. `t` provides builder factory f
 | `delete`     | `(path: string) => RouteBuilder`                                                    | Creates a DELETE route builder.                                           |
 | `options`    | `(path: string) => RouteBuilder`                                                    | Creates an OPTIONS route builder.                                         |
 | `query`      | `(path: string) => RouteBuilder`                                                    | Creates a QUERY route builder.                                            |
-| `any`        | `(path: string, methods: readonly HttpMethod[]) => RouteBuilder`                    | Matches an explicit list of HTTP methods on one path.                     |
+| `any`        | `(path: string, methods: readonly string[]) => RouteBuilder`                        | Matches an explicit list of HTTP methods on one path.                     |
 | `all`        | `(path: string) => RouteBuilder`                                                    | Matches every HTTP verb on one path.                                      |
 | `layout`     | `(layoutId: string) => LayoutBuilder`                                               | Creates a layout middleware builder for root or scoped route directories. |
 | `middleware` | `MiddlewareFn`                                                                      | Namespace reference to the `middleware()` function.                       |
@@ -267,13 +269,17 @@ Unlike a `t.layout()`, both still produce a terminal route with its own `.handle
 
 <TypeTable
   type={{
+    meta: {
+      description: "Attaches metadata entries (for example OpenAPI metadata) to the route.",
+      type: "(...entries: TrelonMetaEntry[]) => RouteBuilder",
+    },
     query: {
       description: "Attaches a validation schema for query string parameters.",
-      type: "(schema: Schema) => RouteBuilder",
+      type: "(schema: Schema) => RouteValidationBuilder",
     },
     params: {
       description: "Attaches a validation schema for path parameters.",
-      type: "(schema: Schema) => RouteBuilder",
+      type: "(schema: Schema) => RouteValidationBuilder",
     },
     body: {
       description:
@@ -282,11 +288,11 @@ Unlike a `t.layout()`, both still produce a terminal route with its own `.handle
     },
     returns: {
       description: "Attaches a status-code-indexed response contract map.",
-      type: "(returnsMap: Record<number, Schema>) => RouteBuilder",
+      type: "(returnsMap: Record<number, Schema>) => RouteValidationBuilder",
     },
     use: {
       description: "Attaches route-level middleware to run before this handler.",
-      type: "(middleware: MiddlewareUnit) => RouteBuilder",
+      type: "(middleware: MiddlewareInput) => RouteBuilder",
     },
     handler: {
       description:
@@ -396,6 +402,13 @@ Import `cookie` from `@trelon/router/middleware/cookie` and mount it on a layout
 ## TypeScript Utility Types
 
 ```ts
+import {
+  hono,
+  ResponseValidationError,
+  UnsupportedMediaTypeError,
+  ValidationError,
+} from "@trelon/router";
+
 import type {
   BodyMode,
   ContextDefinition,
@@ -424,6 +437,7 @@ import type {
   TrelonAppOptions,
   TrelonDefinition,
   TrelonHeaders,
+  TrelonMetaEntry,
   TrelonRequest,
   ValidationFacet,
 } from "@trelon/router";

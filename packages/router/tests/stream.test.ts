@@ -129,6 +129,13 @@ describe("@trelon/router/stream helpers", () => {
       expect(res.headers.get("x-accel-buffering")).toBe("no");
     });
 
+    it("merges caller headers with SSE defaults", () => {
+      const res = sse((stream) => stream.close(), { headers: { "x-custom": "1" } });
+
+      expect(res.headers.get("x-custom")).toBe("1");
+      expect(res.headers.get("cache-control")).toBe("no-cache, no-transform");
+    });
+
     it("honours an explicit status and reports it in the typed response", () => {
       const res = sse((stream) => stream.close(), { status: 201 });
 

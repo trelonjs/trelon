@@ -321,56 +321,17 @@ export default defineTrelon().context(createContext({
     const manifestCode = renderManifest(scanResult, resolveConfig(), tempDir);
     expect(manifestCode).toMatchSnapshot();
 
-    // Check routeManifest.routes output
-    // 1. health: layouts: []
-    expectCompact(manifestCode, '"/health": {\n      GET: {\n        layouts: [],');
-
-    // 2. index: layouts: []
-    expectCompact(manifestCode, '"/": {\n      GET: {\n        layouts: [],');
-
-    // 3. /posts/:id/preview: layouts: ["/*"]
-    expectCompact(manifestCode, '"/posts/:id/preview": {\n      GET: {\n        layouts: ["/*"],');
-
-    // 4. /posts: layouts: ["/*"]
-    expectCompact(manifestCode, '"/posts": {\n      GET: {\n        layouts: ["/*"],');
-
-    // 5. /tasks/:id/complete: layouts: ["/*", "/tasks/*"]
-    expectCompact(
-      manifestCode,
-      '"/tasks/:id/complete": {\n      PATCH: {\n        layouts: ["/*", "/tasks/*"],',
-    );
-
-    // 6. /posts/:id/sub: layouts: ["/*"]
-    expectCompact(manifestCode, '"/posts/:id/sub": {\n      GET: {\n        layouts: ["/*"],');
-
-    // 7. /posts/:id: layouts: ["/*", "/_auth/*"]
-    expectCompact(
-      manifestCode,
-      '"/posts/:id": {\n      GET: {\n        layouts: ["/*", "/_auth/*"],',
-    );
-
-    // 8. /unknown/:id: layouts: ["/*"]
-    expectCompact(manifestCode, '"/unknown/:id": {\n      GET: {\n        layouts: ["/*"],');
-
-    // Check ambient RouteByPathMethod type output
-    expectCompact(manifestCode, '"/health": {\n      GET: {\n        layouts: readonly [];');
-    expectCompact(manifestCode, '"/": {\n      GET: {\n        layouts: readonly [];');
-    expectCompact(
-      manifestCode,
-      '"/posts/:id/preview": {\n      GET: {\n        layouts: readonly ["/*"];',
-    );
-    expectCompact(
-      manifestCode,
-      '"/tasks/:id/complete": {\n      PATCH: {\n        layouts: readonly ["/*", "/tasks/*"];',
-    );
-    expectCompact(
-      manifestCode,
-      '"/posts/:id": {\n      GET: {\n        layouts: readonly ["/*", "/_auth/*"];',
-    );
-    expectCompact(
-      manifestCode,
-      '"/unknown/:id": {\n      GET: {\n        layouts: readonly ["/*"];',
-    );
+    // Check routeLayouts output (single source of truth for both runtime and RouterRegister)
+    expectCompact(manifestCode, '"/health": { GET: [] }');
+    expectCompact(manifestCode, '"/": { GET: [] }');
+    expectCompact(manifestCode, '"/posts/:id/preview": { GET: ["/*"] }');
+    expectCompact(manifestCode, '"/posts": { GET: ["/*"] }');
+    expectCompact(manifestCode, '"/tasks/:id/complete": { PATCH: ["/*", "/tasks/*"] }');
+    expectCompact(manifestCode, '"/posts/:id/sub": { GET: ["/*"] }');
+    expectCompact(manifestCode, '"/posts/:id": { GET: ["/*", "/_auth/*"] }');
+    expectCompact(manifestCode, '"/unknown/:id": { GET: ["/*"] }');
+    expectCompact(manifestCode, "RouteByPathMethod: typeof routeLayouts;");
+    expectCompact(manifestCode, "RoutePath: keyof typeof routeLayouts;");
   });
 
   it("scaffolds a minimal trelon.ts when the app file is missing and imports it", () => {

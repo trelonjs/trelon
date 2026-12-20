@@ -237,7 +237,7 @@ LLM-friendly docs: [`/llms.txt`](https://trelon.dev/llms.txt) · [`/llms-full.tx
 
 ## Community & Support
 
-Contributions, bug reports, and ideas are welcome via [GitHub Issues](https://github.com/trelonjs/trelon/issues), [Discussions](https://github.com/trelonjs/trelon/discussions), and [Discord](https://discord.gg/Q3AQUBKqt).
+Contributions, bug reports, and ideas are welcome via [GitHub Issues](https://github.com/trelonjs/trelon/issues), [Discussions](https://github.com/trelonjs/trelon/discussions), and [Discord](https://discord.gg/Q3AQUBKqt). See [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`CODING_STANDARDS.md`](CODING_STANDARDS.md) to get started.
 
 <table>
   <tr>

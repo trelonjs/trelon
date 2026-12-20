@@ -5,6 +5,7 @@ import {
   decodeClientSegment,
   isDynamicSegment,
 } from "@trelon/client/internal";
+import { isPlainObject } from "@trelon/utils";
 
 // Structural shapes so `@tanstack/query-core` is never imported at runtime.
 export type TrelonQueryOptions<TData> = {
@@ -44,18 +45,11 @@ const SPLAT_PARAM = "_splat";
 const byKey = ([a]: readonly [string, unknown], [b]: readonly [string, unknown]) =>
   a < b ? -1 : a > b ? 1 : 0;
 
-/** Same plain-object test as `@trelon/router`'s `isPlainObject`, kept local to avoid a router dep. */
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  if (value === null || typeof value !== "object") return false;
-  const proto = Object.getPrototypeOf(value);
-  return (proto === null || proto === Object.prototype) && !(Symbol.toStringTag in value);
-}
-
 function normalizeBody(value: unknown): unknown {
   if (Array.isArray(value)) {
     return Array.from(value, (item) => (item === undefined ? null : normalizeBody(item)));
   }
-  if (value instanceof Date || !isPlainRecord(value)) return value;
+  if (value instanceof Date || !isPlainObject(value)) return value;
 
   return Object.fromEntries(
     Object.entries(value)

@@ -86,14 +86,13 @@ async function decodeError(response: Response): Promise<unknown> {
 /** Splits a client call into success/failure; transport errors still reject. */
 export async function safe<TRequest extends Promise<any>>(
   request: TRequest,
-): Promise<SafeResult<SafeData<TRequest>, unknown>>;
-export async function safe(request: Promise<Response>): Promise<SafeResult<unknown, unknown>> {
-  const response = await request;
+): Promise<SafeResult<SafeData<TRequest>, unknown>> {
+  const response = (await request) as Response;
 
   if (response.ok) {
     return {
       isSuccess: true,
-      data: await decode(response, detectFormat(response)),
+      data: (await decode(response, detectFormat(response))) as SafeData<TRequest>,
       error: undefined,
       status: response.status as SuccessStatusCode,
       response,

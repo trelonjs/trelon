@@ -84,7 +84,7 @@
   "dependencies": {
     "@standard-schema/spec": "catalog:",
     "hono": "catalog:",
-    "srvx": "^1.0.8"
+    "srvx": "^1.0.11"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "catalog:",
@@ -96,6 +96,6 @@
     "vitest": "catalog:"
   },
   "engines": {
-    "node": ">=22.0.0"
+    "node": ">=22.12.0"
   }
 }

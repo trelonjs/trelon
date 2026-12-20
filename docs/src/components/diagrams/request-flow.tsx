@@ -162,7 +162,7 @@ const FLOW_STEPS: FlowStep[] = [
     icon: CheckCircle2,
     tone: "emerald",
     description:
-      ".returns({ 200: schema, 404: schema }) enforces handler return shapes at compile time. In non-production, the runtime may validate outgoing payloads against the status schema when response.validate is enabled.",
+      ".returns({ 200: schema, 404: schema }) enforces handler return shapes at compile time. Outside production, outgoing payloads are validated against the status schema unless response.validate is set to false.",
     details: [
       { label: "Static Checks", value: "TS errors when status or body shape drifts" },
       {

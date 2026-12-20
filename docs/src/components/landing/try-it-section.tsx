@@ -212,7 +212,7 @@ export function TryItSection() {
               Scaffold your stack <SectionAccent>in seconds</SectionAccent>
             </>
           }
-          description="Interactive CLI with batteries included: pick an API-only project, a Vite web app or a fullstack framework, then add a host server, deployment target, database, validator, and logger."
+          description="Interactive CLI with batteries included: pick an API-only project, a Vite web app, or a fullstack framework, then add a host server, deployment target, database, validator, and logger."
         />
 
         <div className="grid gap-6 lg:grid-cols-2 lg:items-stretch">

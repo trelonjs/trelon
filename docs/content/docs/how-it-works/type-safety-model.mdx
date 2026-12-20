@@ -31,7 +31,7 @@ In practice, you never maintain this string manually:
 
 ## 2. How `LayoutHierarchy` Cascades Types
 
-In `src/.trelon/routes.gen.ts`, `@trelon/plugin` emits an ambient `LayoutHierarchy` mapping that records every layout's parent chain by layout ID:
+In `src/.trelon/routes.gen.ts`, `@trelon/plugin` registers an ambient `RouterRegister["LayoutHierarchy"]` mapping on `@trelon/router` that records every layout's parent chain by layout ID:
 
 ```text
 /* ($.ts)  ──►  /admin/* (admin.ts)  ──►  /admin/reports (reports.post.ts)
@@ -69,7 +69,7 @@ Locking `.use()` after schemas guarantees that middleware always runs _before_ t
 
 ## 4. Manifest-Inferred RPC (`AppManifest`)
 
-`src/.trelon/routes.gen.ts` exports a composite `AppManifest` type combining `RouteManifest` and `LayoutManifest`. When your frontend imports `type { AppManifest }` and passes it to `createClient<AppManifest>()`:
+`src/.trelon/routes.gen.ts` exports `RouteManifest` (and its alias `AppManifest`), typed as `typeof routeManifest` — containing `layouts`, `routes`, and `routeLayouts`. When your frontend imports `type { AppManifest }` and passes it to `createClient<AppManifest>()`:
 
 - Path segments map to a nested proxy (`api.admin.reports.$post(...)`).
 - Dynamic segments are addressed with an `_` prefix and receive values through `param` (`api.users._id.$get({ param: { id: "123" } })`).

@@ -79,8 +79,9 @@ export default t.get("/orders").handler(async ({ ctx }) => {
 ```
 
 <Callout type="warn" title="Reserved context keys">
-  `boot` and `request` cannot define keys named `req`, `ctx`, `state`, or `context`. `request`
-  should also not overwrite a key already defined in `boot`.
+  `boot` and `request` cannot define a key named `context`, because Trelon attaches the underlying
+  Hono context at `ctx.context`. `request` should also not overwrite a key already defined in
+  `boot`.
 </Callout>
 
 ### A Note on `ctx.context`

@@ -143,19 +143,19 @@ describe("@trelon/client integration with running Hono server", () => {
     layouts: {},
     routes: {
       "/": {
-        GET: { layouts: [], route: rootRoute },
+        GET: rootRoute,
       },
       "/users": {
-        GET: { layouts: [], route: listUsersRoute },
-        POST: { layouts: [], route: createUserRoute },
+        GET: listUsersRoute,
+        POST: createUserRoute,
       },
       "/users/:id": {
-        GET: { layouts: [], route: getUserRoute },
-        PUT: { layouts: [], route: updateUserRoute },
-        DELETE: { layouts: [], route: deleteUserRoute },
+        GET: getUserRoute,
+        PUT: updateUserRoute,
+        DELETE: deleteUserRoute,
       },
       "/protected": {
-        GET: { layouts: [], route: protectedRoute },
+        GET: protectedRoute,
       },
     },
   } as const;

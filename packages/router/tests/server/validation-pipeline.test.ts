@@ -70,7 +70,7 @@ describe("Standard Schema Bidirectional Validation Pipeline", () => {
     const app = createTrelonApp({
       routes: {
         "/users/:id": {
-          GET: { route },
+          GET: route,
         },
       },
     });
@@ -96,7 +96,7 @@ describe("Standard Schema Bidirectional Validation Pipeline", () => {
     const app = createTrelonApp({
       routes: {
         "/items": {
-          GET: { route },
+          GET: route,
         },
       },
     });
@@ -108,33 +108,35 @@ describe("Standard Schema Bidirectional Validation Pipeline", () => {
     expect(data).toEqual({ page: 5 });
   });
 
-  it("extracts and validates json body, mutating req.body in-place", async () => {
-    let capturedBody: unknown;
-
+  it("extracts and validates json bodies for application/json and +json media types", async () => {
     const route = t
       .post("/items")
       .body(createNumberCoerceSchema("count"), "json")
-      .handler(({ req }) => {
-        capturedBody = req.body;
-        return Response.json({ count: (req.body as any).count });
-      });
+      .handler(({ req }) => Response.json({ count: (req.body as any).count, body: req.body }));
 
     const app = createTrelonApp({
       routes: {
         "/items": {
-          POST: { route },
+          POST: route,
         },
       },
     });
 
-    const res = await app.request("http://localhost/items", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ count: "42" }),
-    });
+    const responses = await Promise.all(
+      ["application/json", "application/problem+json; charset=utf-8"].map((contentType) =>
+        app.request("http://localhost/items", {
+          method: "POST",
+          headers: { "content-type": contentType },
+          body: JSON.stringify({ count: "42" }),
+        }),
+      ),
+    );
 
-    expect(res.status).toBe(200);
-    expect(capturedBody).toEqual({ count: 42 });
+    expect(responses.map((res) => res.status)).toEqual([200, 200]);
+    expect(await Promise.all(responses.map((res) => res.json()))).toEqual([
+      { count: 42, body: { count: 42 } },
+      { count: 42, body: { count: 42 } },
+    ]);
   });
 
   it("formats unhandled ValidationError into HTTP 422 { errors: issues }", async () => {
@@ -146,7 +148,7 @@ describe("Standard Schema Bidirectional Validation Pipeline", () => {
     const app = createTrelonApp({
       routes: {
         "/users/:id": {
-          GET: { route },
+          GET: route,
         },
       },
     });
@@ -170,7 +172,7 @@ describe("Standard Schema Bidirectional Validation Pipeline", () => {
     const app = createTrelonApp({
       routes: {
         "/upload": {
-          POST: { route },
+          POST: route,
         },
       },
     });
@@ -203,7 +205,7 @@ describe("Standard Schema Bidirectional Validation Pipeline", () => {
     const app = createTrelonApp({
       routes: {
         "/payment": {
-          POST: { route },
+          POST: route,
         },
       },
     });
@@ -216,6 +218,14 @@ describe("Standard Schema Bidirectional Validation Pipeline", () => {
 
     expect(res.status).toBe(200);
     expect(capturedBody).toEqual({ amount: 99 });
+
+    const formData = new FormData();
+    formData.append("amount", "99");
+    const mismatched = await app.request("http://localhost/payment", {
+      method: "POST",
+      body: formData,
+    });
+    expect(mismatched.status).toBe(415);
   });
 
   it("validates schemas declared on t.middleware() before its logic runs", async () => {
@@ -238,7 +248,7 @@ describe("Standard Schema Bidirectional Validation Pipeline", () => {
     const app = createTrelonApp({
       routes: {
         "/stepper": {
-          GET: { route },
+          GET: route,
         },
       },
     });
@@ -277,12 +287,10 @@ describe("Standard Schema Bidirectional Validation Pipeline", () => {
       },
       routes: {
         "/test": {
-          GET: {
-            layouts: ["/*"],
-            route,
-          },
+          GET: route,
         },
       },
+      routeLayouts: { "/test": { GET: ["/*"] } },
     });
 
     const res = await app.request("http://localhost/test?limit=10");
@@ -325,12 +333,10 @@ describe("Standard Schema Bidirectional Validation Pipeline", () => {
       },
       routes: {
         "/multi-query": {
-          GET: {
-            layouts: ["/*"],
-            route,
-          },
+          GET: route,
         },
       },
+      routeLayouts: { "/multi-query": { GET: ["/*"] } },
     });
 
     const res = await app.request(
@@ -341,20 +347,6 @@ describe("Standard Schema Bidirectional Validation Pipeline", () => {
     expect(data.token).toBe("secret123");
     expect(data.page).toBe(5);
     expect(data.extra).toBe("unvalidated");
-  });
-
-  it("stores .returns(Record<StatusCode, Schema>) on route definitions", () => {
-    const schema200 = createNumberCoerceSchema("id");
-    const schema400 = createNumberCoerceSchema("error");
-
-    const route = t
-      .get("/check")
-      .returns({ 200: schema200, 400: schema400 })
-      .handler(() => Response.json({ ok: true }));
-
-    expect(route.returns).toBeDefined();
-    expect(route.returns?.[200]).toBe(schema200);
-    expect(route.returns?.[400]).toBe(schema400);
   });
 
   it("allows middleware to catch ValidationError before app.onError", async () => {
@@ -378,7 +370,7 @@ describe("Standard Schema Bidirectional Validation Pipeline", () => {
     const app = createTrelonApp({
       routes: {
         "/protected/:id": {
-          GET: { route },
+          GET: route,
         },
       },
     });
@@ -414,7 +406,7 @@ describe("Standard Schema Bidirectional Validation Pipeline", () => {
     const app = createTrelonApp({
       routes: {
         "/upload": {
-          POST: { route },
+          POST: route,
         },
       },
     });
@@ -455,7 +447,7 @@ describe("Standard Schema Bidirectional Validation Pipeline", () => {
     const app = createTrelonApp({
       routes: {
         "/raw-text": {
-          POST: { route },
+          POST: route,
         },
       },
     });
@@ -494,7 +486,7 @@ describe("Standard Schema Bidirectional Validation Pipeline", () => {
     const app = createTrelonApp({
       routes: {
         "/stream": {
-          POST: { route },
+          POST: route,
         },
       },
     });
@@ -520,7 +512,7 @@ describe("Standard Schema Bidirectional Validation Pipeline", () => {
     const app = createTrelonApp({
       routes: {
         "/no-schema": {
-          POST: { route },
+          POST: route,
         },
       },
     });
@@ -551,7 +543,7 @@ describe("Standard Schema Bidirectional Validation Pipeline", () => {
       const app = createTrelonApp({
         routes: {
           "/items": {
-            GET: { route },
+            GET: route,
           },
         },
       });
@@ -592,7 +584,7 @@ describe("Standard Schema Bidirectional Validation Pipeline", () => {
       const app = createTrelonApp({
         routes: {
           "/users/:id": {
-            GET: { route },
+            GET: route,
           },
         },
       });
@@ -622,7 +614,7 @@ describe("Standard Schema Bidirectional Validation Pipeline", () => {
       const app = createTrelonApp({
         routes: {
           "/profile": {
-            POST: { route },
+            POST: route,
           },
         },
       });
@@ -661,9 +653,10 @@ describe("Standard Schema Bidirectional Validation Pipeline", () => {
         },
         routes: {
           "/orgs/:orgId/members": {
-            GET: { route, layouts: ["org-layout"] },
+            GET: route,
           },
         },
+        routeLayouts: { "/orgs/:orgId/members": { GET: ["org-layout"] } },
       });
 
       // Valid request through layout
@@ -698,7 +691,7 @@ describe("Standard Schema Bidirectional Validation Pipeline", () => {
       const app = createTrelonApp({
         routes: {
           "/products": {
-            GET: { route },
+            GET: route,
           },
         },
       });
@@ -764,7 +757,7 @@ describe("422 rejection without middleware", () => {
           : base.body(schema, "json").handler(handler);
 
     const app = createTrelonApp({
-      routes: { "/f/:n": { [facet === "body" ? "POST" : "GET"]: { route } } },
+      routes: { "/f/:n": { [facet === "body" ? "POST" : "GET"]: route } },
     });
     const res =
       facet === "body"
@@ -789,7 +782,7 @@ describe("422 rejection without middleware", () => {
       .params(createNumberCoerceSchema("id"))
       .query(querySchema)
       .handler(() => Response.json({ ok: true }));
-    const app = createTrelonApp({ routes: { "/order/:id": { GET: { route } } } });
+    const app = createTrelonApp({ routes: { "/order/:id": { GET: route } } });
 
     const res = await app.request("http://localhost/order/x?page=y");
 
@@ -810,7 +803,7 @@ describe("422 rejection without middleware", () => {
       .params(schema)
       .handler(() => Response.json({ ok: true }));
     const app = createTrelonApp({
-      routes: { "/p/:id": { GET: { route: direct } }, "/m/:id": { GET: { route: viaMiddleware } } },
+      routes: { "/p/:id": { GET: direct }, "/m/:id": { GET: viaMiddleware } },
     });
 
     const fast = await app.request("http://localhost/p/x");
@@ -826,7 +819,7 @@ describe("422 rejection without middleware", () => {
       .get("/h/:id")
       .params(createNumberCoerceSchema("id"))
       .handler(() => Response.json({ ok: true }));
-    const trelon = createTrelonApp({ routes: { "/h/:id": { GET: { route } } } });
+    const trelon = createTrelonApp({ routes: { "/h/:id": { GET: route } } });
     const outer = new Hono();
     outer.use("*", async (c, next) => {
       c.header("x-outer", "kept");
@@ -858,7 +851,7 @@ describe("handler args behind middleware", () => {
           seen = { params: args.params, query: args.query };
           return Response.json({ ok: true });
         });
-      const app = createTrelonApp({ routes: { "/v/:id": { GET: { route: handled } } } });
+      const app = createTrelonApp({ routes: { "/v/:id": { GET: handled } } });
 
       const res = await app.request("http://localhost/v/7?page=3");
 
@@ -922,7 +915,8 @@ describe("layered validation keeps input no earlier stage validated", () => {
         const route = withFacet(startRoute(facet), facet, wrap(requiresB)).handler(handler);
         return createTrelonApp({
           layouts: { "/*": layout },
-          routes: { [routePath(facet)]: { [method(facet)]: { route, layouts: ["/*"] } } },
+          routes: { [routePath(facet)]: { [method(facet)]: route } },
+          routeLayouts: { [routePath(facet)]: { [method(facet)]: ["/*"] } },
         } as any);
       },
     ],
@@ -932,7 +926,7 @@ describe("layered validation keeps input no earlier stage validated", () => {
         const mw = withFacet(t.middleware(), facet, wrap(prunesToA));
         const route = withFacet(startRoute(facet).use(mw), facet, wrap(requiresB)).handler(handler);
         return createTrelonApp({
-          routes: { [routePath(facet)]: { [method(facet)]: { route } } },
+          routes: { [routePath(facet)]: { [method(facet)]: route } },
         } as any);
       },
     ],
@@ -943,7 +937,7 @@ describe("layered validation keeps input no earlier stage validated", () => {
         const second = withFacet(t.middleware(), facet, wrap(requiresB));
         const route = startRoute(facet).use(first).use(second).handler(handler);
         return createTrelonApp({
-          routes: { [routePath(facet)]: { [method(facet)]: { route } } },
+          routes: { [routePath(facet)]: { [method(facet)]: route } },
         } as any);
       },
     ],
@@ -953,7 +947,7 @@ describe("layered validation keeps input no earlier stage validated", () => {
         const only = withFacet(t.middleware(), facet, wrap(prunesToA));
         const route = startRoute(facet).use(only).handler(handler);
         return createTrelonApp({
-          routes: { [routePath(facet)]: { [method(facet)]: { route } } },
+          routes: { [routePath(facet)]: { [method(facet)]: route } },
         } as any);
       },
     ],
@@ -962,7 +956,7 @@ describe("layered validation keeps input no earlier stage validated", () => {
       (facet, wrap, handler) => {
         const route = withFacet(startRoute(facet), facet, wrap(prunesToA)).handler(handler);
         return createTrelonApp({
-          routes: { [routePath(facet)]: { [method(facet)]: { route } } },
+          routes: { [routePath(facet)]: { [method(facet)]: route } },
         } as any);
       },
     ],
@@ -1025,7 +1019,7 @@ describe("layered validation keeps input no earlier stage validated", () => {
         seen = req.query;
         return Response.json({ ok: true });
       });
-    const app = createTrelonApp({ routes: { "/lv": { GET: { route } } } });
+    const app = createTrelonApp({ routes: { "/lv": { GET: route } } });
 
     await app.request("http://localhost/lv?a=x&keep=1");
 
@@ -1038,7 +1032,7 @@ describe("layered validation keeps input no earlier stage validated", () => {
       .use(t.middleware().query(prunesToA))
       .query(requiresB)
       .handler(() => Response.json({ ok: true }));
-    const app = createTrelonApp({ routes: { "/lv": { GET: { route } } } });
+    const app = createTrelonApp({ routes: { "/lv": { GET: route } } });
 
     const res = await app.request("http://localhost/lv?a=x");
 
@@ -1091,7 +1085,7 @@ describe("layered validation keeps input no earlier stage validated", () => {
         return Response.json({ ok: true });
       });
 
-    const app = createTrelonApp({ routes: { "/items/:id": { GET: { route } } } });
+    const app = createTrelonApp({ routes: { "/items/:id": { GET: route } } });
     const res = await app.request("http://localhost/items/42?page=2&extra=ignored");
 
     expect(res.status).toBe(200);

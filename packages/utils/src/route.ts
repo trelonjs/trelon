@@ -6,6 +6,14 @@ export type HttpMethodName = (typeof HTTP_METHODS)[number];
 /** Methods `.any`/`.all` routes expand to when no explicit list is given. */
 export const DEFAULT_HTTP_METHODS = ["GET", "POST", "PUT", "DELETE", "PATCH"] as const;
 
+export function toPosix(path: string): string {
+  return path.replaceAll("\\", "/");
+}
+
+export function stripTrailingSlashes(url: string): string {
+  return url.replace(/\/+$/, "");
+}
+
 export function normalizeBasePath(basePath?: string): string {
   if (!basePath || basePath === "/") return "";
   let base = basePath.trim();

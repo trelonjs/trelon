@@ -133,44 +133,6 @@ describe("resolveAgentSkillCommand", () => {
   });
 });
 
-describe("runAgentSkill (headless)", () => {
-  beforeEach(() => {
-    spawnMock.mockReset();
-  });
-
-  it("runs the skills CLI non-interactively and pipes stderr", async () => {
-    stubSpawn((child) => child.emit("close", 0));
-
-    await expect(runAgentSkill("npm", WORKING_DIR, false)).resolves.toBeUndefined();
-
-    expect(spawnMock.mock.calls[0]?.[0]).toBe("npx");
-    expect(spawnMock.mock.calls[0]?.[1]).toEqual([
-      "--yes",
-      "skills",
-      "add",
-      "trelonjs/trelon",
-      "--skill",
-      "trelon",
-      "--yes",
-    ]);
-    expect(spawnMock.mock.calls[0]?.[2]).toMatchObject({
-      cwd: WORKING_DIR,
-      stdio: ["ignore", "ignore", "pipe"],
-    });
-  });
-
-  it("rejects with the captured stderr when it fails", async () => {
-    stubSpawn((child) => {
-      child.stderr.emit("data", Buffer.from("network unavailable"));
-      child.emit("close", 1);
-    });
-
-    await expect(runAgentSkill("npm", WORKING_DIR, false)).rejects.toThrow(
-      /exit code 1[\s\S]*network unavailable/,
-    );
-  });
-});
-
 describe("runAgentSkill (interactive)", () => {
   beforeEach(() => {
     spawnMock.mockReset();

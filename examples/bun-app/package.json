@@ -19,9 +19,9 @@
   "devDependencies": {
     "@trelon/cli": "workspace:*",
     "@trelon/plugin": "workspace:*",
-    "@types/bun": "^1.4.5",
+    "@types/bun": "^1.5.0",
     "rimraf": "^6.1.4",
     "typescript": "~6.0.3",
-    "vite": "^8.4.1"
+    "vite": "^8.4.4"
   }
 }

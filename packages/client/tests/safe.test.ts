@@ -26,13 +26,13 @@ const streamRoute = t.get("/stream").handler(async () => pipe(new ReadableStream
 const manifest = {
   layouts: {},
   routes: {
-    "/users/:id": { GET: { layouts: [], route: userRoute } },
-    "/plain": { GET: { layouts: [], route: plainRoute } },
-    "/text": { GET: { layouts: [], route: textRoute } },
-    "/file": { GET: { layouts: [], route: fileRoute } },
-    "/buffer": { GET: { layouts: [], route: bufferRoute } },
-    "/empty": { GET: { layouts: [], route: noContentRoute } },
-    "/stream": { GET: { layouts: [], route: streamRoute } },
+    "/users/:id": { GET: userRoute },
+    "/plain": { GET: plainRoute },
+    "/text": { GET: textRoute },
+    "/file": { GET: fileRoute },
+    "/buffer": { GET: bufferRoute },
+    "/empty": { GET: noContentRoute },
+    "/stream": { GET: streamRoute },
   },
 } as const;
 

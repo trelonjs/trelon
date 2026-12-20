@@ -10,7 +10,6 @@ import { trelonPlugin, type TrelonPluginOptions } from "./plugin.js";
 export function trelon(options: TrelonPluginOptions = {}) {
   return {
     ...trelonPlugin.rollup(options),
-    name: "trelon:plugin",
     setup: (nitro: any) => setupTrelonNitro(nitro, options),
   };
 }

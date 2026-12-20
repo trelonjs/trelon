@@ -1,11 +1,13 @@
-import { CLIENT_METHODS, CLIENT_TO_HTTP, type ClientMethodKey } from "./constants.js";
+import { stripTrailingSlashes } from "@trelon/utils";
+
+import { CLIENT_METHODS } from "./constants.js";
 
 export function isClientMethod(key: string): boolean {
   return CLIENT_METHODS.has(key);
 }
 
 export function clientMethodToHttp(method: string): string {
-  return CLIENT_TO_HTTP[method as ClientMethodKey] ?? method.replace(/^\$/, "").toUpperCase();
+  return method.replace(/^\$/, "").toUpperCase();
 }
 
 export function isDynamicSegment(segment: string): boolean {
@@ -24,7 +26,7 @@ export function decodeClientSegment(segment: string): string {
 }
 
 export function joinUrl(baseUrl: string, segments: string[]): string {
-  const base = baseUrl.replace(/\/+$/, "");
+  const base = stripTrailingSlashes(baseUrl);
   const path = segments
     .flatMap((s) => s.split("/"))
     .filter(Boolean)
@@ -42,9 +44,8 @@ export function applyPathParams(
     .map((segment) => {
       if (!isDynamicSegment(segment)) return decodeClientSegment(segment);
 
-      const isSplat = segment === "_splat" || segment === "*";
-      const name = isSplat ? "_splat" : segment.slice(1);
-      const val = isSplat ? (param?._splat ?? param?.["*"]) : param?.[name];
+      const name = clientSegmentParam(segment);
+      const val = name === "_splat" ? (param?._splat ?? param?.["*"]) : param?.[name];
       if (val === undefined || val === null) throw new Error(`Missing path param "${name}"`);
       return encodeURIComponent(String(val));
     });

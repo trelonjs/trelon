@@ -13,7 +13,7 @@ beyond the manifest the plugin already writes.
 ```ts title="src/lib/api.ts"
 import { createClient } from "@trelon/client";
 
-import type { AppManifest } from "../server/.trelon/routes.gen.js"; // "./.trelon/routes.gen.js" in a standalone API
+import type { AppManifest } from "../server/.trelon/routes.gen.js"; // "../.trelon/routes.gen.js" in a standalone API
 
 export const api = createClient<AppManifest>({
   baseUrl: "/api",
@@ -36,7 +36,7 @@ export const api = createClient<AppManifest>({
 | `onRequest`  | `(req: Request) => Request \| Response \| void \| Promise<…>`                                 | Mutate or short-circuit before dispatch                       |
 | `onResponse` | `(res: Response, req: Request) => Response \| void \| Promise<…>`                             | Inspect or replace the response                               |
 
-Per call, a second argument overrides `headers`, `fetch`, and `init` (`{ signal, credentials, … }`).
+Per call, a second argument overrides `headers`, `fetch`, `onRequest`, `onResponse`, and `init` (`{ signal, credentials, … }`).
 
 ---
 
@@ -78,11 +78,12 @@ Naming rules the proxy applies:
 segment itself (`api.reports.id(...)`) throws `Invalid client method path`; `$` is reserved for verbs.
 
 **Optional segments are the one rough edge.** `api.posts.$get()` does not exist when the route's
-canonical path is `/posts/:category?`, because the segment is part of the type chain. The only spelling
-that compiles and runtime-resolves is bracket access with the parameter name including the `?`, as
-above. If a client needs a collection endpoint, model the unfiltered read as its own route
-(`/posts` plus `/posts/by-category/:category`) rather than making the segment optional — it keeps both
-the URL and the client idiomatic and matches how real APIs are consumed.
+canonical path is `/posts/:category?`, because the segment is part of the type chain. In addition,
+`RouteDefaultParams<"/posts/:category?">` types `{ category?: string }` while the runtime client
+looks up `param["category?"]`, so an inline `{ param: { "category?": "news" } }` literal fails
+excess-property checks unless `.params()` explicitly declares `"category?"`. Model an unfiltered
+collection read as its own route (`/posts` plus `/posts/by-category/:category`) rather than making
+the segment optional — it keeps both the URL and the client idiomatic.
 
 ---
 
@@ -137,30 +138,9 @@ await api.avatars.$post({
 
 ## 5. Testing In-Process
 
-Point `fetch` at the compiled app — no port, no network:
-
-```ts
-import { createClient } from "@trelon/client";
-import { describe, expect, it } from "vitest";
-
-import { app, type AppManifest } from "../src/.trelon/routes.gen.js";
-
-const client = createClient<AppManifest>({
-  baseUrl: "http://localhost",
-  fetch: (input, init) => app.fetch(new Request(input, init)),
-});
-
-it("reads a report", async () => {
-  const res = await client.reports._id.$get({ param: { id: "rep_123" } });
-  expect(res.status).toBe(200);
-});
-```
-
-The absolute `baseUrl` matters here: `new Request(input, init)` rejects relative URLs outside the
-browser.
-
-`app.request(path, init)` accepts a string path and is shorter when you are not exercising the client
-itself.
+Point `fetch` at the compiled `app` with an absolute `baseUrl` — see
+[testing.md](testing.md#7-typed-client-in-tests) for the full Vitest pattern and `app.request()`
+shortcut.
 
 ---
 

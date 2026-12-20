@@ -59,7 +59,7 @@ In this tutorial, you will scaffold a new standalone Trelon API, start the Vite 
 
     For this tutorial, pick:
     1. **Base framework:** `API only` (standalone Trelon server)
-    2. **Deployment:** `None` or `node-server`
+    2. **Deployment:** `node-server` (labeled **None (Node.js)** in the prompt)
     3. **Schema Validator:** `Zod`
     4. **Database / Logger / Agent Skill:** Optional (accept defaults or pick `None` to keep things minimal)
 
@@ -101,7 +101,7 @@ In this tutorial, you will scaffold a new standalone Trelon API, start the Vite 
       </Tab>
     </Tabs>
 
-    Vite starts on `http://localhost:3000` (configured in the scaffolded template), watches `src/routes/`, and emits your compiled route manifest to `src/.trelon/routes.gen.ts`.
+    Vite starts on `http://localhost:5173` by default (check the URL Vite prints in your terminal), watches `src/routes/`, and emits your compiled route manifest to `src/.trelon/routes.gen.ts`.
 
   </Step>
 </Steps>
@@ -155,7 +155,7 @@ export default t.get("/hello").handler(() => {
 Save the file, and Vite hot-reloads the route immediately. Test it:
 
 ```bash
-curl http://localhost:3000/hello
+curl http://localhost:5173/hello
 ```
 
 ```json

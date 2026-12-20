@@ -120,11 +120,7 @@ export class MiddlewareBuilder<
   meta(
     ...entries: TrelonMetaEntry[]
   ): MiddlewareBuilder<TParams, TQuery, TBody, TServices, TState, TLayoutId, TRequires> {
-    return new MiddlewareBuilder(
-      this.layoutId,
-      { ...this.schemas },
-      mergeMeta(this.metadata, entries),
-    );
+    return new MiddlewareBuilder(this.layoutId, this.schemas, mergeMeta(this.metadata, entries));
   }
 
   requires<TPreconditions extends MiddlewarePreconditions>(): MiddlewareBuilder<
@@ -308,7 +304,7 @@ export class LayoutBuilder<
   meta(
     ...entries: TrelonMetaEntry[]
   ): LayoutBuilder<TPath, TParams, TServices, TState, TQuery, TBody, TResponses> {
-    return new LayoutBuilder(this.path, [...this.middlewares], mergeMeta(this.metadata, entries));
+    return new LayoutBuilder(this.path, this.middlewares, mergeMeta(this.metadata, entries));
   }
 
   // Builders are immutable so a reused builder never leaks state into the layouts derived from it.
@@ -482,8 +478,8 @@ export class RouteValidationBuilder<
       this.method,
       this.path,
       this.methods,
-      [...this.middlewares],
-      { ...this.schemas },
+      this.middlewares,
+      this.schemas,
       mergeMeta(this.metadata, entries),
     );
   }
@@ -747,8 +743,8 @@ export class RouteBuilder<
       this.method,
       this.path,
       this.methods,
-      [...this.middlewares],
-      { ...this.schemas },
+      this.middlewares,
+      this.schemas,
       mergeMeta(this.metadata, entries),
     );
   }

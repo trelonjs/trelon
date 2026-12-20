@@ -66,7 +66,7 @@ export default t
   .post("/admin/reports")
   .body(z.object({ title: z.string().min(1) }))
   .handler(({ req, state }) => {
-    return created({ by: state.user.id, title: req.body.title });
+    return created({ id: crypto.randomUUID(), by: state.user.id, title: req.body.title });
   });`,
     takeaway:
       "The folder sets middleware order and carries typed state downward, with no Variables generics to repeat or casts to write.",
@@ -134,7 +134,7 @@ const res = await api.admin.reports.$post({
   body: { title: "Q4 Metrics" },
 });
 const data = await res.json();
-//    ^? { id: string; createdBy: string; title: string }`,
+//    ^? { id: string; by: string; title: string }`,
     takeaway:
       "The generated manifest types the client directly, so there is no OpenAPI document to maintain and no codegen step to forget.",
   },

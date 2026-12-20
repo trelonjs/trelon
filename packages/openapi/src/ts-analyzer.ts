@@ -1,5 +1,3 @@
-import { existsSync } from "node:fs";
-
 import { convertToOpenAPISchema } from "@standard-community/standard-openapi/convert";
 import type { OpenAPIV3_1 } from "openapi-types";
 import { dirname, resolve } from "pathe";
@@ -98,17 +96,6 @@ export function unwrapTypedResponseMembers(
   return results;
 }
 
-function findTsConfig(startDir: string): string | undefined {
-  let dir = resolve(startDir);
-  while (true) {
-    const candidate = resolve(dir, "tsconfig.json");
-    if (existsSync(candidate)) return candidate;
-    const parent = dirname(dir);
-    if (parent === dir) return undefined;
-    dir = parent;
-  }
-}
-
 /**
  * Creates (or incrementally updates) a `ts.Program` + `ts-json-schema-generator` context
  * pointed at `routes.gen.ts`.
@@ -121,7 +108,7 @@ export function createTsAnalyzer(options: {
 }): TsAnalyzerContext {
   const tsconfigPath = options.tsconfigPath
     ? resolve(options.cwd, options.tsconfigPath)
-    : findTsConfig(options.cwd);
+    : ts.findConfigFile(options.cwd, ts.sys.fileExists, "tsconfig.json");
   let rootNames: string[] = [options.routesGenPath];
   let compilerOptions: ts.CompilerOptions = {
     target: ts.ScriptTarget.ES2022,
@@ -132,12 +119,13 @@ export function createTsAnalyzer(options: {
     noEmit: true,
   };
 
-  if (tsconfigPath && existsSync(tsconfigPath)) {
+  if (tsconfigPath && ts.sys.fileExists(tsconfigPath)) {
     const configFile = ts.readConfigFile(tsconfigPath, ts.sys.readFile);
     const parsed = ts.parseJsonConfigFileContent(configFile.config, ts.sys, dirname(tsconfigPath));
-    rootNames = parsed.fileNames.includes(options.routesGenPath)
-      ? parsed.fileNames
-      : [...parsed.fileNames, options.routesGenPath];
+    const ambientDeclarations = parsed.fileNames.filter(
+      (fileName) => fileName !== options.routesGenPath && fileName.endsWith(".d.ts"),
+    );
+    rootNames = [options.routesGenPath, ...ambientDeclarations];
     compilerOptions = { ...parsed.options, noEmit: true };
   }
 
@@ -205,7 +193,6 @@ export function getHandlerReturnType(
   return walkTypePath(analyzer.checker, analyzer.routesType, [
     canonicalPath,
     method,
-    "route",
     "$Infer",
     "HandlerReturn",
   ]);
@@ -233,7 +220,6 @@ export function getMiddlewareReturnTypes(
     const routeMwResponses = walkTypePath(analyzer.checker, analyzer.routesType, [
       canonicalPath,
       method,
-      "route",
       "$Infer",
       "MiddlewareReturn",
     ]);

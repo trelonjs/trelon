@@ -134,7 +134,7 @@ export function AdaptersSection() {
               Framework Agnostic. <SectionAccent>Runtime Universal</SectionAccent>.
             </>
           }
-          description="Build standalone APIs with Vite and Nitro, embed inside Next.js, Nuxt, SvelteKit, React Router or TanStack Start, or layer onto Express, Fastify, and Web Standard hosts without rewriting a single handler."
+          description="Build standalone APIs with Vite and Nitro, embed inside Next.js, Nuxt, SvelteKit, React Router, or TanStack Start, or layer onto Express, Fastify, and Web Standard hosts without rewriting a single handler."
         />
 
         <div className="landing-animate-in landing-delay-2 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">

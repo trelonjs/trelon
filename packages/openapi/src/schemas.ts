@@ -1,9 +1,11 @@
 import { toOpenAPISchema } from "@standard-community/standard-openapi";
 import type { StandardSchemaV1 } from "@standard-schema/spec";
-import type { RouteManifest, RouteManifestEntry } from "@trelon/router/server";
+import type { RouteDefinition } from "@trelon/router";
+import type { RouteManifest } from "@trelon/router/server";
 import type { OpenAPIV3_1 } from "openapi-types";
 
 import { VALIDATION_ERROR_SCHEMA, VALIDATION_ERROR_SCHEMA_NAME } from "./constants.js";
+import { canonicalStringify } from "./meta.js";
 
 export interface ChainHolder {
   readonly schemas?: {
@@ -42,10 +44,11 @@ export function bodyModeContent(
 
 export function collectRouteChain(
   manifest: RouteManifest,
-  entry: RouteManifestEntry,
+  route: RouteDefinition,
+  layoutIds: readonly string[],
 ): ChainHolder[] {
   const chain: ChainHolder[] = [];
-  for (const layoutId of entry.layouts ?? []) {
+  for (const layoutId of layoutIds) {
     const layout = manifest.layouts?.[layoutId];
     if (!layout) continue;
     for (const mw of layout.middlewares ?? []) {
@@ -53,10 +56,10 @@ export function collectRouteChain(
     }
     chain.push(layout as ChainHolder);
   }
-  for (const mw of entry.route.middlewares ?? []) {
+  for (const mw of route.middlewares ?? []) {
     chain.push(mw as ChainHolder);
   }
-  chain.push(entry.route as ChainHolder);
+  chain.push(route as ChainHolder);
   return chain;
 }
 
@@ -98,7 +101,7 @@ function isInlineObjectSchema(schema: OpenAPIV3_1.SchemaObject): boolean {
 }
 
 function schemaFingerprint(schema: unknown): string {
-  return JSON.stringify(schema ?? null);
+  return canonicalStringify(schema ?? null);
 }
 
 function mergePropertySchemas(

@@ -1,4 +1,5 @@
 import type { Context } from "hono";
+import { routePath } from "hono/route";
 
 import type { TrelonHeaders, TrelonRequest } from "../types.js";
 import { parseQueryString, type ParsedQuery } from "./query.js";
@@ -189,7 +190,7 @@ export function isStaticRoutePath(path: string | undefined): boolean {
 function resolveRoutePath(c: Context, targetPath: string | undefined): string | undefined {
   if (targetPath !== undefined) return targetPath;
   try {
-    return c.req.routePath;
+    return routePath(c);
   } catch {
     return undefined;
   }

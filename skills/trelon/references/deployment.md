@@ -10,14 +10,15 @@ Nitro); inside a fullstack framework the framework's adapter owns deployment.
 
 ## 1. Pick One Mode
 
-| Mode                    | Produces                                    | How                                    |
-| :---------------------- | :------------------------------------------ | :------------------------------------- |
-| **Vite standalone**     | A Node entry from `@trelon/plugin/vite`     | Omit `--preset` / `--preset none`      |
-| **Nitro preset**        | A platform bundle in `.output/`             | `--preset <name>` or `nitro.config.ts` |
-| **Fullstack framework** | The API mounted as a route in the framework | The framework's own build              |
+| Mode                    | Produces                                    | How                                                                      |
+| :---------------------- | :------------------------------------------ | :----------------------------------------------------------------------- |
+| **Nitro preset**        | A platform bundle in `.output/`             | `--preset <name>` or `nitro.config.ts` (default: `node-server`)          |
+| **Vite standalone**     | A Node entry from `@trelon/plugin/vite`     | Remove `nitro.config.ts` and `nitro()` from `vite.config.ts` (or manual) |
+| **Fullstack framework** | The API mounted as a route in the framework | The framework's own build                                                |
 
-`--preset none` is not a Nitro preset — it means "no Nitro at all". The interactive prompt labels the
-same choice **None (Node.js)**. When a preset is selected the default Node.js target is `node-server`.
+`create-trelon` always installs Nitro for standalone and Vite SPA projects, defaulting to
+`node-server` (labeled **None (Node.js)** in the interactive prompt). There is no `--preset none`
+opt-out.
 
 ---
 
@@ -87,7 +88,7 @@ pnpm build && npx wrangler deploy
 
 Express and Fastify hosts rely on Node HTTP APIs and cannot run on `workerd`. Use the Fetch-native hosts
 (`hono`, `elysia`) or no host. Read secrets from platform bindings; a boot function that touches
-`process.env` under a non-Node runtime fails with `process is not defined`.
+`process.env` under a non-Node runtime without `nodejs_compat` fails with `process is not defined`.
 
 ---
 

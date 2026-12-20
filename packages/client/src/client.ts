@@ -1,10 +1,11 @@
+import { stripTrailingSlashes } from "@trelon/utils";
+
 import type { Client, ClientRequestOptions, ClientResponse, CreateClientOptions } from "./types.js";
 import {
   applyPathParams,
   buildSearchParams,
   clientMethodToHttp,
   isClientMethod,
-  joinUrl,
   resolveHeaders,
   type HeaderValue,
 } from "./url.js";
@@ -24,9 +25,10 @@ async function executeRequest(
   const requestOptions = (args[1] ?? {}) as ClientRequestOptions;
 
   const pathSegments = applyPathParams(segments, input.param);
+  const path = pathSegments.join("/");
   const baseUrl = options.baseUrl ?? "";
   const queryString = buildSearchParams(input.query);
-  const url = `${joinUrl(baseUrl, pathSegments)}${queryString}`;
+  const url = `${`${baseUrl}${path ? `/${path}` : ""}` || "/"}${queryString}`;
   const method = clientMethodToHttp(methodKey);
 
   const resolvedHeaders = await resolveHeaders(
@@ -101,10 +103,9 @@ async function executeRequest(
 }
 
 export function createClient<TApp = never>(options: CreateClientOptions = {}): Client<TApp> {
-  const normalizedBaseUrl = (options.baseUrl ?? "").replace(/\/+$/, "");
   const clientOptions: CreateClientOptions = {
     ...options,
-    baseUrl: normalizedBaseUrl,
+    baseUrl: stripTrailingSlashes(options.baseUrl ?? ""),
   };
 
   function callback(path: string[], args: unknown[]): unknown {

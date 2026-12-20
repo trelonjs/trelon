@@ -98,8 +98,8 @@ export function SoftwareApplicationJsonLd() {
       priceCurrency: "USD",
     },
     description:
-      "Type-safe file-based routing for REST APIs. Cascading middleware context, Standard Schema validation, compile-time return contracts, and zero-drift client generation.",
-    softwareVersion: "0.0.14",
+      "Type-safe file-based routing for REST APIs. Cascading middleware context, Standard Schema validation, compile-time return contracts, and manifest-inferred typed clients.",
+    softwareVersion: "0.4.0",
     license: "https://opensource.org/license/isc-license-txt",
     url: siteConfig.url,
     author: authorPerson,
@@ -126,7 +126,7 @@ export function WebSiteJsonLd() {
       "@type": "SearchAction",
       target: {
         "@type": "EntryPoint",
-        urlTemplate: `${siteConfig.url}/docs?q={search_term_string}`,
+        urlTemplate: `${siteConfig.url}/api/search?query={search_term_string}`,
       },
       "query-input": "required name=search_term_string",
     },

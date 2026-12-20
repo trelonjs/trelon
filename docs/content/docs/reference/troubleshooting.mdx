@@ -19,7 +19,7 @@ or an HTTP response. Start by searching this page for the exact text.
 | `Invalid layout file "<file>": Layout files cannot have trailing underscores`                              | You used `segment_` breakout syntax on a layout. Breakouts are route-only. | Move the `_` onto the route's path segment (`admin_/health.get.ts`), or use a pathless group (`_auth.ts`) for parallel chains. |
 | `Bracket syntax "[...]" is exclusively reserved for literal character escaping`                            | You came from another router and wrote `[...slug]`.                        | Use `$.get.ts` for a catch-all splat, or `$slug.get.ts` for a single dynamic segment.                                          |
 | `Route collision detected: Method and path "GET /users" is defined in multiple files`                      | Two files resolve to the same method and URL.                              | Keep one. `users.get.ts` and `users/index.get.ts` both serve `GET /users`; `users/$id.get.ts` is `/users/:id`.                 |
-| `Layout collision detected: Multiple layouts defined for segment "/admin/*"`                               | Two ways of declaring the same branch layout.                              | Keep exactly one of them (`admin.ts` or `admin/$.ts`).                                                                         |
+| `Layout collision detected: Multiple layouts defined for segment "admin"`                                  | Two ways of declaring the same branch layout.                              | Keep exactly one of them (`admin.ts` or `admin/$.ts`).                                                                         |
 
 <Callout type="info" title="Regenerate before you diagnose anything else">
   `routes.gen.ts` is generated and is not committed. A stale or missing manifest produces confusing
@@ -32,7 +32,7 @@ or an HTTP response. Start by searching this page for the exact text.
 
 ### `Argument of type '"/admin"' is not assignable to parameter of type '"/*" | "/admin/*" | ...'`
 
-You called `middleware()` with a layout ID that is not a generated `LayoutTree` key. The keys include
+You called `middleware()` with a layout ID that is not a generated `RouterRegister["LayoutTree"]` key. The keys include
 the `/*` suffix:
 
 ```ts
@@ -43,8 +43,8 @@ const guard = middleware("/admin", handler);
 const guard = middleware("/admin/*", handler);
 ```
 
-The valid IDs are exactly the strings you pass to `t.layout()`, and they are visible in the generated
-`LayoutTree` type in `src/.trelon/routes.gen.ts`.
+The valid IDs are exactly the strings you pass to `t.layout()`, and they are visible in the
+`LayoutTree` property of the `RouterRegister` augmentation in `src/.trelon/routes.gen.ts`.
 
 ### `Property 'use' does not exist on type 'RouteValidationBuilder<...>'`
 

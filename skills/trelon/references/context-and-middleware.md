@@ -147,7 +147,7 @@ import { forbidden } from "@trelon/router/reply";
 import { z } from "zod";
 
 // 1. Portable unit: depends only on ctx/req, mountable anywhere
-export const requestTimer = middleware(async ({ ctx }, next) => {
+export const requestTimer = middleware(async (_cx, next) => {
   const start = performance.now();
   const res = await next();
   res.headers.set("x-response-time", `${(performance.now() - start).toFixed(1)}ms`);
@@ -200,7 +200,7 @@ export const withReport = middleware()
   });
 ```
 
-**Branch IDs are generated `LayoutTree` keys and keep the `/*` suffix.** `middleware("/admin")` does not
+**Branch IDs are generated `RouterRegister["LayoutTree"]` keys (augmented in `routes.gen.ts`) and keep the `/*` suffix.** `middleware("/admin")` does not
 compile; `middleware("/admin/*")` does. `"/*"` is the root layout, `"/_authenticated/*"` a pathless one.
 
 **A layout cannot mount middleware scoped to its own branch.** `middleware("/admin/*")` mounted inside
@@ -291,7 +291,7 @@ Each is a plain `MiddlewareDefinition`: mount with `.use()`, on a layout or a ro
 | `etag(options?)`         | `etag`                                 | `ETag` + `304`                                                                    |
 | `timing(options?)`       | `timing`                               | `Server-Timing`                                                                   |
 | `compress(options?)`     | `compress`                             | gzip / deflate                                                                    |
-| `jwt({ secret, alg })`   | `jwt`                                  | Verifies HS* tokens → `state.jwtPayload`; also exports `sign`, `verify`, `decode` |
+| `jwt({ secret, alg? })`  | `jwt`                                  | Verifies HS* tokens → `state.jwtPayload`; also exports `sign`, `verify`, `decode` |
 | `jwk({ jwks_uri, alg })` | `jwk`                                  | Verifies RS*/ES* tokens → `state.jwtPayload`                                      |
 
 `jwk()` requires an explicit asymmetric `alg` allow-list; `jwt()` defaults to `"HS256"`. Narrowing `alg`
@@ -345,5 +345,5 @@ export default t
 1. `trelon generate && tsc --noEmit` — branch IDs resolve, no circular layout types.
 2. Each middleware's decision appears once: `rg "unauthorized\(" src` should show the guard, not every
    handler that relies on it.
-3. `routes.gen.ts` confirms which layouts wrap each route, and therefore which guards run.
+3. `routeLayouts` in `routes.gen.ts` confirms which layouts wrap each route, and therefore which guards run.
 4. Without credentials, guarded paths return `401`; with a valid but insufficient principal, `403`.

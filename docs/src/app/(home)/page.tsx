@@ -19,7 +19,7 @@ export const metadata = homeMetadata;
 /**
  * Section order is the argument:
  *   problem -> proof -> differentiators -> comparison -> how it works -> adopt -> AI moat
- *   -> gaps (after the CTA decision point) -> sponsors.
+ *   -> sponsors -> CTA -> author.
  */
 export default function HomePage() {
   return (

@@ -67,7 +67,7 @@ describe("Response Contracts & Validation Pipeline", () => {
     const app = createTrelonApp({
       routes: {
         "/user": {
-          GET: { route },
+          GET: route,
         },
       },
     });
@@ -96,7 +96,7 @@ describe("Response Contracts & Validation Pipeline", () => {
       {
         routes: {
           "/user-invalid": {
-            GET: { route },
+            GET: route,
           },
         },
       },
@@ -116,6 +116,50 @@ describe("Response Contracts & Validation Pipeline", () => {
     expect(onErrorSpy).not.toHaveBeenCalled();
   });
 
+  it("throws ResponseValidationError and returns 500 when an async .returns() schema fails", async () => {
+    const asyncUserSchema: StandardSchemaV1<unknown, { id: string; name: string }> = {
+      "~standard": {
+        version: 1,
+        vendor: "test",
+        validate: async (value) => {
+          if (typeof value === "object" && value !== null && "id" in value && "name" in value) {
+            return { value: value as { id: string; name: string } };
+          }
+          return {
+            issues: [{ message: "Expected user object with id and name", path: ["id"] }],
+          };
+        },
+      },
+    };
+
+    const route = t
+      .get("/async-user-invalid")
+      .returns({
+        200: asyncUserSchema,
+      })
+      .handler(async () => {
+        return ok({ id: "u-123" } as any);
+      });
+
+    const app = createTrelonApp({
+      routes: {
+        "/async-user-invalid": {
+          GET: route,
+        },
+      },
+    });
+
+    const res = await app.request("/async-user-invalid");
+    expect(res.status).toBe(500);
+    const body = await res.json();
+    expect(body.message).toBe("Response Validation Failed");
+    expect(body.status).toBe(200);
+    expect(body.data).toEqual({ id: "u-123" });
+    expect(body.issues).toEqual([
+      { message: "Expected user object with id and name", path: ["id"] },
+    ]);
+  });
+
   it("validates cloned response body when handler returns standard Response without _data", async () => {
     const route = t
       .get("/raw-response")
@@ -132,7 +176,7 @@ describe("Response Contracts & Validation Pipeline", () => {
     const app = createTrelonApp({
       routes: {
         "/raw-response": {
-          GET: { route },
+          GET: route,
         },
       },
     });
@@ -163,7 +207,7 @@ describe("Response Contracts & Validation Pipeline", () => {
       {
         routes: {
           "/prod-bypass": {
-            GET: { route },
+            GET: route,
           },
         },
       },
@@ -192,7 +236,7 @@ describe("Response Contracts & Validation Pipeline", () => {
       {
         routes: {
           "/explicit-disable": {
-            GET: { route },
+            GET: route,
           },
         },
       },
@@ -263,17 +307,15 @@ describe("Response Contracts & Validation Pipeline", () => {
       },
       routes: {
         "/transformed-failure": {
-          GET: {
-            layouts: ["/*"],
-            route,
-          },
+          GET: route,
         },
         "/request-validation-failure": {
-          GET: {
-            layouts: ["/*"],
-            route: reqValidationRoute,
-          },
+          GET: reqValidationRoute,
         },
+      },
+      routeLayouts: {
+        "/transformed-failure": { GET: ["/*"] },
+        "/request-validation-failure": { GET: ["/*"] },
       },
     });
 
@@ -314,7 +356,7 @@ describe("Response Contracts & Validation Pipeline", () => {
     const app = createTrelonApp({
       routes: {
         "/unmapped-status": {
-          GET: { route },
+          GET: route,
         },
       },
     });

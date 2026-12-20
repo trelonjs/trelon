@@ -24,19 +24,19 @@ pnpm create trelon@latest my-api \
   -y
 ```
 
-| Flag              | Values                                                                                             | Default       | Notes                                                      |
-| :---------------- | :------------------------------------------------------------------------------------------------- | :------------ | :--------------------------------------------------------- |
-| `-f, --framework` | `none`, `vite`, `nextjs`, `nuxt`, `sveltekit`, `react-router`, `tanstack-start`, `tanstack-router` | prompted      | `none` is a standalone API                                 |
-| `-t, --template`  | `react`, `vue`, `svelte`, `solid`, `preact`                                                        | prompted      | Only for `--framework vite`                                |
-| `-p, --preset`    | `none`, `node-server`, `cloudflare-module`, `vercel`, `netlify`, `aws-lambda`, any Nitro preset    | `node-server` | `none` skips Nitro and builds with plain Vite              |
-| `--host`          | `none`, `express`, `fastify`, `hono`, `elysia`                                                     | `none`        | Host pass-through entry; API-only and Vite projects        |
-| `-v, --validator` | `zod`, `valibot`, `arktype`, `none`                                                                | `zod`         | Standard Schema library plus a sample schema               |
-| `--db`            | `drizzle`, `prisma`, `kysely`, `none`                                                              | `none`        | Writes a client module and starter schema, wired into boot |
-| `--driver`        | `sqlite`, `postgres`, `mysql`                                                                      | `sqlite`      | Database driver used by the `--db` addon                   |
-| `-l, --logger`    | `pino`, `winston`, `none`                                                                          | `none`        | Wired into `ctx.logger`                                    |
-| `--skill`         | boolean                                                                                            | `true`        | Installs the agent skill; `--no-skill` skips it            |
-| `--skip-install`  | boolean                                                                                            | `false`       | Skips dependency install, not the skill                    |
-| `-y, --yes`       | boolean                                                                                            | `false`       | Accept defaults for anything unset                         |
+| Flag              | Values                                                                                             | Default       | Notes                                                                       |
+| :---------------- | :------------------------------------------------------------------------------------------------- | :------------ | :-------------------------------------------------------------------------- |
+| `-f, --framework` | `none`, `vite`, `nextjs`, `nuxt`, `sveltekit`, `react-router`, `tanstack-start`, `tanstack-router` | prompted      | `none` is a standalone API                                                  |
+| `-t, --template`  | `react`, `vue`, `svelte`, `solid`, `preact`                                                        | prompted      | Only for `--framework vite`                                                 |
+| `-p, --preset`    | `node-server`, `cloudflare-module`, `vercel`, `netlify`, `aws-lambda`, any Nitro preset            | `node-server` | Nitro target; interactive prompt labels `node-server` as **None (Node.js)** |
+| `--host`          | `none`, `express`, `fastify`, `hono`, `elysia`                                                     | `none`        | Host pass-through entry; API-only and Vite projects                         |
+| `-v, --validator` | `zod`, `valibot`, `arktype`, `none`                                                                | `none`        | Standard Schema library plus a sample schema                                |
+| `--db`            | `drizzle`, `prisma`, `kysely`, `none`                                                              | `none`        | Writes a client module and starter schema, wired into boot                  |
+| `--driver`        | `sqlite`, `postgres`, `mysql`                                                                      | `sqlite`      | Database driver used by the `--db` addon                                    |
+| `-l, --logger`    | `pino`, `winston`, `none`                                                                          | `none`        | Wired into `ctx.logger`                                                     |
+| `--skill`         | boolean                                                                                            | `true`        | Installs the agent skill; `--no-skill` skips it                             |
+| `--skip-install`  | boolean                                                                                            | `false`       | Skips dependency install, not the skill                                     |
+| `-y, --yes`       | boolean                                                                                            | `false`       | Accept defaults for anything unset                                          |
 
 `--yes` never blocks, but an omitted flag falls back to a default rather than prompting. Pin every flag
 that matters if a scaffold must be reproducible.
@@ -62,8 +62,8 @@ my-api/
     └── .trelon/routes.gen.ts   # generated; git-ignored
 ```
 
-**Fullstack** (`nextjs`, `tanstack-start`, `react-router`, `sveltekit`): server code lives in
-`src/server` (`app/server` for React Router) with `serverDir: "src/server"`.
+**Fullstack & SPAs** (`nextjs`, `tanstack-start`, `tanstack-router`, `vite`, `sveltekit`, `react-router`):
+server code lives in `src/server` with `serverDir: "src/server"` (`"app/server"` for React Router).
 
 **Nuxt**: `serverDir: "api"`, because Nuxt owns `server/` and `app/`.
 
@@ -79,6 +79,8 @@ export default defineConfig({
   routesDir: "routes", // relative to serverDir
   outputDir: ".trelon", // relative to serverDir
   app: "trelon.ts", // relative to serverDir
+  // extension: true, // true (".js"), false (Next.js/extensionless), or a custom string
+  // server: true, // emit serve.ts shim when running standalone
 });
 ```
 
@@ -186,6 +188,6 @@ trelon generate -c trelon.config.ts
 ## Verify
 
 1. `trelon generate` exits clean (no collisions, no path mismatches).
-2. `${serverDir}/.trelon/routes.gen.ts` exports `app`, `routeManifest`, and `AppManifest`.
+2. `${serverDir}/.trelon/routes.gen.ts` exports `app`, `routeManifest`, `RouteManifest`, and `AppManifest`.
 3. `tsc --noEmit` passes; `ctx.db` and `state.user` autocomplete in a handler.
 4. `pnpm dev` serves a route over HTTP, and `basePath` (if set) prefixes it.

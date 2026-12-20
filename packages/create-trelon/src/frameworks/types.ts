@@ -36,8 +36,6 @@ export interface FrameworkDefinition {
   ownsDeployment: boolean;
   /** The bundler cannot resolve `./file.js` to `./file.ts` (Turbopack), so imports drop the extension. */
   extensionlessImports: boolean;
-  /** Adds a `start` script for self-hosted Nitro output when the framework has none of its own. */
-  addsStartScript: boolean;
   /** Where the typed client is written; defaults to `src/api.ts`. */
   clientFile?: string;
   /** Base URL the typed client calls; defaults to the relative `/api`. Server-rendered code needs an absolute URL. */

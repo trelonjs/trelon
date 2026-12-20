@@ -1,16 +1,7 @@
+import { HTTP_METHODS } from "@trelon/utils";
 import { basename, dirname, isAbsolute, normalize, relative } from "pathe";
 
-const HTTP_VERBS = new Set([
-  "get",
-  "post",
-  "put",
-  "delete",
-  "patch",
-  "options",
-  "query",
-  "all",
-  "any",
-]);
+const HTTP_VERBS = new Set([...HTTP_METHODS.map((m) => m.toLowerCase()), "all", "any"]);
 
 const ROUTE_FILE_PATTERN = /\.(ts|tsx)$/;
 const SOURCE_EXTENSION_PATTERN = /\.(ts|tsx|mts|cts|js|mjs|cjs)$/;
@@ -120,13 +111,12 @@ export function deriveCanonicalUrl(dir: string, stem: string): CanonicalUrlInfo 
   const urlParts = tokens.map((token) => toUrlSegment(token.raw)).filter((part) => part !== null);
   const canonicalPath = `/${urlParts.join("/")}`.replace(/\/+/g, "/").replace(/(.)\/$/, "$1");
 
-  const candidateKeys = new Set([
-    "",
-    ...tokens.flatMap((_, i) => {
+  const candidateKeys = new Set(
+    tokens.flatMap((_, i) => {
       const upToHere = tokens.slice(0, i + 1);
       return [keyOf(upToHere), keyOf(upToHere, true)];
     }),
-  ]);
+  );
   candidateKeys.delete("");
 
   let excludeRoot = false;

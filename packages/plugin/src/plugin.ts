@@ -2,6 +2,7 @@ import { realpathSync } from "node:fs";
 
 import {
   createManifestRunner,
+  formatRelativeImport,
   loadConfig,
   resolvePaths,
   type ResolvedTrelonConfig,
@@ -73,13 +74,14 @@ function toRealPath(path: string): string {
 }
 
 function isInside(file: string, directoryOrFile: string): boolean {
-  return [
-    [resolve(file), resolve(directoryOrFile)],
-    [toRealPath(file), toRealPath(directoryOrFile)],
-  ].some(([child, parent]) => {
-    const rel = relative(parent!, child!);
+  const check = (child: string, parent: string) => {
+    const rel = relative(parent, child);
     return !rel.startsWith("..") && !isAbsolute(rel);
-  });
+  };
+  return (
+    check(resolve(file), resolve(directoryOrFile)) ||
+    check(toRealPath(file), toRealPath(directoryOrFile))
+  );
 }
 
 /** Whether a changed file affects the generated manifest (and is not the manifest's own output). */
@@ -156,7 +158,7 @@ export const trelonPlugin = createUnplugin(
       const host = detectHostServer(paths.serverDir, root, options.serverEntry);
       emitServeShim(
         shimPath,
-        `./routes.gen${config.importExt}`,
+        formatRelativeImport(paths.outputDir, paths.manifestFile, config.importExt),
         relativeHostImport(host, paths.outputDir, config.importExt),
       );
       return shimPath;
@@ -191,10 +193,14 @@ export const trelonPlugin = createUnplugin(
       name: "trelon:plugin",
 
       async buildStart() {
-        await regenerate(meta.framework === "vite" && viteCommand !== "build");
+        const isVite = meta.framework === "vite";
+        await regenerate(isVite && viteCommand !== "build");
 
-        const { config } = await loadProject();
-        if (isServerMode({ options, config, viteConfig })) await emitShim();
+        // During `vite build`, the `config` hook already emits the SSR shim.
+        if (!(isVite && viteCommand === "build")) {
+          const { config } = await loadProject();
+          if (isServerMode({ options, config, viteConfig })) await emitShim();
+        }
       },
 
       buildEnd() {
@@ -239,9 +245,9 @@ export const trelonPlugin = createUnplugin(
         async configureServer(server: ViteDevServer) {
           viteServer = server;
 
-          const onFileEvent = async (file: string) => {
+          const onFileEvent = (file: string) => {
             devHandler = undefined;
-            await regenerateIfAffected(file);
+            return regenerateIfAffected(file);
           };
           for (const event of ["add", "unlink", "change", "addDir", "unlinkDir"]) {
             server.watcher.on(event, onFileEvent);

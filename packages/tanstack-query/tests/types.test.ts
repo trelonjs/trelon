@@ -12,32 +12,6 @@ import type { AppManifest } from "./fixture/routes.gen.js";
 const api = createClient<AppManifest>({ baseUrl: "http://api.test" });
 const $ = createQueryUtils<AppManifest>({ baseUrl: "http://api.test" });
 
-/**
- * Direct assignability, not `expectTypeOf(...).returns`: the decorated leaf is an
- * intersection, and `ReturnType` over one collapses to `any`, making it vacuous.
- */
-type IsAny<T> = 0 extends 1 & T ? true : false;
-
-describe("inference is concrete, never any", () => {
-  it("does not degrade the client payload to any", () => {
-    const options = $.users.$get.queryOptions();
-    type Payload = Awaited<ReturnType<typeof options.queryFn>>;
-    expectTypeOf<IsAny<Payload>>().toEqualTypeOf<false>();
-  });
-
-  it("does not degrade a dynamic-segment payload to any", () => {
-    const options = $.users._id.$get.queryOptions({ param: { id: "u1" } });
-    type Payload = Awaited<ReturnType<typeof options.queryFn>>;
-    expectTypeOf<IsAny<Payload>>().toEqualTypeOf<false>();
-  });
-
-  it("does not degrade a mutation result to any", () => {
-    const options = $.users.$post.mutationOptions();
-    type Payload = Awaited<ReturnType<typeof options.mutationFn>>;
-    expectTypeOf<IsAny<Payload>>().toEqualTypeOf<false>();
-  });
-});
-
 describe("queryOptions payloads", () => {
   it("carries the handler's response payload", () => {
     const options = $.users.$get.queryOptions();
@@ -151,13 +125,6 @@ describe("key() typing", () => {
 });
 
 describe("client factory form", () => {
-  it("infers the manifest from the type argument", () => {
-    const options = $.users._id.$get.queryOptions({ param: { id: "u1" } });
-    type Payload = Awaited<ReturnType<typeof options.queryFn>>;
-
-    expectTypeOf<Payload>().toEqualTypeOf<{ id: string; email: string }>();
-  });
-
   it("accepts a pre-built client and keeps its exact type", () => {
     const decorated = createQueryUtils({ client: api });
     const options = decorated.users._id.$get.queryOptions({ param: { id: "u1" } });

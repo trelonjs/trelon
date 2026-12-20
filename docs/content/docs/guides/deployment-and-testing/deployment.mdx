@@ -15,16 +15,18 @@ Trelon compiles to a standard Web Fetch `app`. You can run it as a pure Vite sta
 
 There are three ways to ship a Trelon server. Pick one per project.
 
-| Mode                    | What it produces                                                                               | Pick the preset with                                 |
-| :---------------------- | :--------------------------------------------------------------------------------------------- | :--------------------------------------------------- |
-| **Vite standalone**     | A self-contained Node entry from `@trelon/plugin/vite`, no Nitro                               | Omitting `--preset` (or `--preset none`)             |
-| **Nitro preset**        | A platform-specific bundle in `.output/`                                                       | `--preset <name>`, e.g. `--preset cloudflare-module` |
-| **Fullstack framework** | The API is mounted as a route inside Next.js, Nuxt, SvelteKit, React Router, or TanStack Start | The framework's own build command                    |
+| Mode                    | What it produces                                                                               | How to set it up                                                                                     |
+| :---------------------- | :--------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------- |
+| **Nitro preset**        | A platform-specific bundle in `.output/` (default: `node-server`)                              | `--preset <name>`, e.g. `--preset cloudflare-module`                                                 |
+| **Vite standalone**     | A self-contained Node entry from `@trelon/plugin/vite`, no Nitro                               | [Manual installation](/docs/ecosystem/manual-installation) or remove `nitro()` from `vite.config.ts` |
+| **Fullstack framework** | The API is mounted as a route inside Next.js, Nuxt, SvelteKit, React Router, or TanStack Start | The framework's own build command                                                                    |
 
-<Callout type="info" title="`--preset none` is not a Nitro preset">
-  The scaffolder treats `none` as "don't add Nitro at all" and writes no preset. In the interactive
-  prompt the same option is labelled **None (Node.js)**. When a preset *is* selected, the default
-  Node.js target is `node-server`, not `none`.
+<Callout type="info" title="Default target is Nitro node-server">
+  `create-trelon` always installs Nitro for standalone and Vite SPA projects, defaulting to
+  `node-server` (labeled **None (Node.js)** in the interactive prompt). There is no `--preset none`
+  opt-out; to build with plain Vite without Nitro, remove `nitro.config.ts` and `nitro()` from
+  `vite.config.ts` after scaffolding, or use [manual
+  installation](/docs/ecosystem/manual-installation).
 </Callout>
 
 ---
@@ -37,9 +39,6 @@ pnpm create trelon@latest my-api --framework none --preset node-server -y
 
 # Nitro on Cloudflare Workers
 pnpm create trelon@latest my-api --framework none --preset cloudflare-module -y
-
-# No Nitro: plain Vite standalone build
-pnpm create trelon@latest my-api --framework none --preset none -y
 ```
 
 Available prompt choices are `node-server`, `cloudflare-module`, `vercel`, `netlify`, and `aws-lambda`. `--preset` also accepts any [Nitro preset name](https://nitro.build/deploy).

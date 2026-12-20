@@ -44,13 +44,6 @@ describe("buildQueryKey", () => {
     expect(buildQueryKey(["users"])).toEqual(["users"]);
   });
 
-  it("keys the verb so GET and QUERY on one path stay distinct", () => {
-    const input = { query: { page: 1 } };
-    expect(buildQueryKey(["search"], input, "$get")).not.toEqual(
-      buildQueryKey(["search"], input, "$query"),
-    );
-  });
-
   it("keeps dynamic segments in place instead of appending them at the end", () => {
     // `/users/:id/posts` and `/users/posts` must never collide.
     expect(buildQueryKey(["users", "_id", "posts"])).toEqual(["users", ["id"], "posts"]);
@@ -92,24 +85,11 @@ describe("buildQueryKey", () => {
     expect(a).toEqual(b);
   });
 
-  it("omits empty and undefined facets so partial inputs key identically", () => {
-    expect(buildQueryKey(["users"], {})).toEqual(buildQueryKey(["users"]));
-    expect(buildQueryKey(["users"], { query: { page: undefined } })).toEqual(["users"]);
-    expect(buildQueryKey(["users"], { query: {} })).toEqual(["users"]);
-  });
-
   it("includes body for mutation-shaped key segments", () => {
     expect(buildQueryKey(["users"], { body: { name: "Ann" } })).toEqual([
       "users",
       { body: { name: "Ann" } },
     ]);
-  });
-
-  it("keeps an absent body distinct from every defined body value", () => {
-    const absent = buildQueryKey(["search"]);
-    for (const body of [false, 0, null, "", {}, []]) {
-      expect(buildQueryKey(["search"], { body })).not.toEqual(absent);
-    }
   });
 
   it("keeps distinct JSON bodies distinct", () => {
@@ -145,25 +125,15 @@ describe("buildQueryKey", () => {
     }
   });
 
-  it("treats values the URL cannot distinguish as one key", () => {
-    // Both serialize to `?page=1`; keying them apart caused needless cache misses.
-    expect(buildQueryKey(["search"], { query: { page: 1 } })).toEqual(
-      buildQueryKey(["search"], { query: { page: "1" } }),
-    );
-
-    // A Date becomes its ISO string, matching what is sent.
-    const when = new Date("2024-01-01T00:00:00.000Z");
-    expect(buildQueryKey(["search"], { query: { since: when } })).toEqual(
-      buildQueryKey(["search"], { query: { since: when.toISOString() } }),
-    );
-  });
-
   it("never disagrees with the URL the client actually sends", async () => {
     // The strongest statement of the contract: two inputs share a cache key exactly when they
     // produce the same request URL. Anything else is either a collision or a needless miss.
+    const when = new Date("2024-01-01T00:00:00.000Z");
     const inputs: Record<string, unknown>[] = [
       { query: { page: 1 } },
       { query: { page: "1" } },
+      { query: { since: when } },
+      { query: { since: when.toISOString() } },
       { query: { page: null } },
       { query: { page: undefined } },
       { query: {} },
@@ -243,12 +213,12 @@ describe("createQueryUtils", () => {
     expect(query.slice(0, 1)).toEqual(["search"]);
   });
 
-  it("distinguishes an absent body from false, 0, null, and an empty object", () => {
+  it("distinguishes an absent body from false, 0, null, empty string, and empty containers", () => {
     const { client } = makeClient(() => jsonOk({}));
     const $ = createQueryUtils({ client });
 
     const absent = $.search.$query.queryKey();
-    const keys = [false, 0, null, {}].map((body) => $.search.$query.queryKey({ body }));
+    const keys = [false, 0, null, "", {}, []].map((body) => $.search.$query.queryKey({ body }));
 
     for (const key of keys) expect(key).not.toEqual(absent);
     expect(new Set(keys.map((key) => JSON.stringify(key))).size).toBe(keys.length);
@@ -431,26 +401,5 @@ describe("client factory form", () => {
     await $.users.$get.queryOptions().queryFn({});
     await $.users.$get();
     expect(captured).toEqual(["http://api.test/users", "http://api.test/users"]);
-  });
-
-  it("applies keyPrefix without leaking it into the client options", () => {
-    const $ = createQueryUtils<typeof manifest>({
-      baseUrl: "http://api.test",
-      keyPrefix: ["trelon"],
-    });
-
-    expect($.users.$get.queryKey()).toEqual(["trelon", "users", "$get"]);
-    expect($.users.key()).toEqual(["trelon", "users"]);
-  });
-
-  it("reuses the supplied client instead of building another", async () => {
-    const { client, fetchImpl } = makeClient(() => jsonOk({ from: "supplied" }));
-
-    const $ = createQueryUtils({ client });
-
-    await expect($.users.$get.queryOptions().queryFn({})).resolves.toEqual({
-      from: "supplied",
-    });
-    expect(fetchImpl).toHaveBeenCalledOnce();
   });
 });

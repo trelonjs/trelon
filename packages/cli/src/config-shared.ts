@@ -62,7 +62,7 @@ export function defineConfig<T extends TrelonConfigExport>(config: T): T {
 function toImportExt(extension: boolean | string = true): string {
   if (typeof extension === "boolean") return extension ? ".js" : "";
   const bare = extension.trim().replace(/^\.+/, "");
-  return bare && `.${bare}`;
+  return bare ? `.${bare}` : "";
 }
 
 export function resolveConfig(raw: TrelonConfig = {}, configFile?: string): ResolvedTrelonConfig {

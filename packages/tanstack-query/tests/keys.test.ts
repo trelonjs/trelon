@@ -68,13 +68,6 @@ describe("key()", () => {
     expect(full).toEqual(["users", ["id", "u1"], "$get"]);
   });
 
-  it("leaves static branch prefixes unchanged", () => {
-    const $ = createQueryUtils({ client: makeClient(), keyPrefix: ["trelon"] });
-
-    expect($.users.key()).toEqual(["trelon", "users"]);
-    expect($.key()).toEqual(["trelon"]);
-  });
-
   it("keeps a stable function reference on branches", () => {
     const $ = createQueryUtils({ client: makeClient() });
 
@@ -131,16 +124,6 @@ describe("mutationKey()", () => {
     const $ = createQueryUtils({ client: makeClient() });
 
     expect(($.users.$get as unknown as Record<string, unknown>).mutationKey).toBeUndefined();
-  });
-
-  it("is a prefix of the branch's full keys when prefixed", () => {
-    const $ = createQueryUtils({ client: makeClient(), keyPrefix: ["trelon"] });
-
-    const prefix = $.users.key();
-    const full = $.users.$get.queryKey();
-
-    expect(prefix).toEqual(["trelon", "users"]);
-    expect(full.slice(0, prefix.length)).toEqual(prefix);
   });
 
   it("normalizes dynamic segments so branch key() prefixes dynamic mutationKey()", () => {

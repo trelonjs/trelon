@@ -108,6 +108,8 @@ export const docsOpenGraphDescriptions: Record<string, string> = {
     "Return data from a handler: reply helpers, streaming, SSE payloads, cookies, and compile-time .returns() contracts.",
   "guides/client/typed-client":
     "Call your Trelon API from any frontend or Node/Edge service using @trelon/client with zero OpenAPI codegen.",
+  "guides/client/tanstack-query":
+    "Turn a Trelon typed client into TanStack Query keys, queryOptions, and mutationOptions with @trelon/tanstack-query — no hand-written keys, no OpenAPI codegen.",
   "guides/pipeline/built-in-middlewares":
     "Configure first-party Trelon middleware for CORS, JWT/JWKS authentication, security headers, CSRF, body limits, ETags, Server-Timing, and compression.",
   "ecosystem/scaffolding":
@@ -168,6 +170,7 @@ export const docsImageAlts: Record<string, string> = {
   "guides/responses/error-handling": "Trelon Docs: Validation and Global Error Handling",
   "guides/responses/response": "Trelon Docs: Reply Helpers, Streaming, and Cookies",
   "guides/client/typed-client": "Trelon Docs: Manifest-Inferred Typed Client SDK",
+  "guides/client/tanstack-query": "Trelon Docs: TanStack Query Adapter",
   "guides/pipeline/built-in-middlewares":
     "Trelon Docs: Built-in CORS, JWT, JWKS, and Security Middleware",
   "ecosystem/scaffolding": "Trelon Docs: create-trelon Scaffolding Flags",

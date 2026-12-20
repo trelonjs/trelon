@@ -94,7 +94,7 @@ export const HOSTS: (Option<HostId> & { needsNode: boolean })[] = [
 ];
 
 export const PRESETS: Option<PresetId>[] = [
-  { id: "node-server", label: "None" },
+  { id: "node-server", label: "Node.js" },
   { id: "cloudflare-module", label: "Cloudflare Workers" },
   { id: "vercel", label: "Vercel" },
   { id: "netlify", label: "Netlify" },
@@ -182,7 +182,10 @@ export function buildCommand(choices: StarterChoices): string {
   const { prefix } =
     PACKAGE_MANAGERS.find((manager) => manager.id === choices.packageManager) ??
     PACKAGE_MANAGERS[0]!;
-  const parts = [prefix, PROJECT_NAME, `--framework ${framework.id}`];
+  const parts =
+    choices.packageManager === "npm"
+      ? [prefix, PROJECT_NAME, "--", `--framework ${framework.id}`]
+      : [prefix, PROJECT_NAME, `--framework ${framework.id}`];
 
   if (template) parts.push(`--template ${template}`);
   if (host) parts.push(`--host ${host}`);
