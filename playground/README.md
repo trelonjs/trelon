@@ -65,7 +65,7 @@ non-editor VFS event.
 
 ```sh
 pnpm --filter playground dev      # vite dev server
-pnpm --filter playground build    # static artifact in dist/
+pnpm --filter playground... build # build deps + static artifact in dist/
 pnpm --filter playground exec tsc --noEmit   # typecheck
 ```
 
