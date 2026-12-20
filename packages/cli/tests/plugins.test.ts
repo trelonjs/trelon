@@ -186,4 +186,36 @@ describe("TrelonPlugin execution", () => {
     expect(readFileSync(manifestPath, "utf-8")).toContain("{ plugins: [okPlugin] }");
     await runner.dispose();
   });
+
+  it("keeps buildEnd bound to the started plugin instances and reports buildEnd rejections", async () => {
+    const cwd = makeTempProject();
+    const ended: string[] = [];
+    const onPluginError = vi.fn();
+
+    const firstPlugin = {
+      name: "first",
+      buildEnd() {
+        ended.push("first");
+        throw new Error("cleanup boom");
+      },
+    };
+    const replacementPlugin = {
+      name: "replacement",
+      buildEnd() {
+        ended.push("replacement");
+      },
+    };
+
+    const runner = createManifestRunner({ onPluginError });
+    await runner.run({ cwd, config: resolveConfig({ plugins: [firstPlugin] }), watch: false });
+    await runner.run({
+      cwd,
+      config: resolveConfig({ plugins: [replacementPlugin] }),
+      watch: false,
+    });
+    await runner.dispose();
+
+    expect(ended).toEqual(["first"]);
+    expect(onPluginError).toHaveBeenCalledTimes(1);
+  });
 });

@@ -111,13 +111,14 @@ function createWorkerClient() {
       else entry.reject(new Error(response.message));
     });
     instance.on("error", (error) => {
+      if (worker !== instance) return;
       rejectAll(error instanceof Error ? error : new Error(String(error)));
       worker = undefined;
     });
-    instance.on("exit", () => {
-      for (const entry of pending.values()) entry.resolve();
-      pending.clear();
-      if (worker === instance) worker = undefined;
+    instance.on("exit", (code) => {
+      if (worker !== instance) return;
+      rejectAll(new Error(`[trelon/openapi] Worker exited unexpectedly with code ${code}.`));
+      worker = undefined;
     });
 
     worker = instance;
@@ -149,6 +150,7 @@ function createWorkerClient() {
  */
 export function openapi(options: OpenApiOptions = {}): TrelonPlugin {
   let cachedProgram: ts.Program | undefined;
+  let active = false;
   const workerClient = createWorkerClient();
 
   return {
@@ -158,7 +160,8 @@ export function openapi(options: OpenApiOptions = {}): TrelonPlugin {
       const jsonFile = join(ctx.paths.outputDir, "openapi.json");
       const runtimeGenFile = join(ctx.paths.outputDir, "openapi.gen.ts");
 
-      if (!isEnabled(options.enabled)) {
+      active = isEnabled(options.enabled);
+      if (!active) {
         rmSync(jsonFile, { force: true });
         rmSync(runtimeGenFile, { force: true });
         return;
@@ -174,12 +177,8 @@ export function openapi(options: OpenApiOptions = {}): TrelonPlugin {
     },
 
     async generate(ctx) {
+      if (!active) return;
       const jsonFile = join(ctx.paths.outputDir, "openapi.json");
-
-      if (!isEnabled(options.enabled)) {
-        rmSync(jsonFile, { force: true });
-        return;
-      }
 
       const request: OpenApiBuildRequest = {
         jsonFile,

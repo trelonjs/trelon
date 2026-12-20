@@ -32,8 +32,9 @@ export default defineConfig({
 
 Options that change the output:
 
-- `enabled` defaults to `true`; `false` (or a function returning `false`) deletes `openapi.json` /
-  `openapi.gen.ts` and omits the runtime endpoints. Pass
+- `enabled` defaults to `true` and is evaluated on startup; `false` (or a function returning `false`)
+  deletes `openapi.json` / `openapi.gen.ts` and omits the runtime endpoints. Changing its return
+  value at runtime does not mount or remove endpoints until the app restarts. Pass
   `enabled: process.env.NODE_ENV !== "production"` to keep the spec out of production.
 - `title`, `version`, `description` override the matching `info` fields (defaults `"Trelon API"`,
   `"1.0.0"`); `info`, `servers`, `security`, `specPath`, `docsPath`, `scalar`, and `tsconfigPath`

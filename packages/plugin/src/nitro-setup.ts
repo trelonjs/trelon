@@ -56,9 +56,15 @@ async function applyTrelonNitro(nitro: any, options: TrelonPluginOptions): Promi
 
   syncRouting();
 
+  let watcher: ReturnType<typeof watchRoutes> | undefined;
+  nitro.hooks.hook("close", async () => {
+    await runner.dispose();
+    await watcher?.close();
+  });
+
   if (!isDev) return;
 
-  const watcher = watchRoutes(config, cwd, () => {
+  watcher = watchRoutes(config, cwd, () => {
     void runner
       .run({ cwd, config, scaffold: true, watch: true })
       .then(() => syncRouting())
@@ -66,9 +72,5 @@ async function applyTrelonNitro(nitro: any, options: TrelonPluginOptions): Promi
         const message = error instanceof Error ? error.message : String(error);
         console.error(`[trelon] Route generation warning: ${message}`);
       });
-  });
-  nitro.hooks.hook("close", async () => {
-    await runner.dispose();
-    await watcher.close();
   });
 }

@@ -166,7 +166,7 @@ export function createManifestRunner(runnerOptions: ManifestRunnerOptions = {}):
   let timer: NodeJS.Timeout | undefined;
   let running: Promise<void> = Promise.resolve();
   let startPromise: Promise<PluginStartResult[]> | undefined;
-  let lastPlugins: readonly TrelonPlugin[] = [];
+  let sessionPlugins: readonly TrelonPlugin[] = [];
   let generation = 0;
   let disposed = false;
 
@@ -179,8 +179,10 @@ export function createManifestRunner(runnerOptions: ManifestRunnerOptions = {}):
 
   const ensureStarted = (options: ExecuteGenerateOptions): Promise<PluginStartResult[]> => {
     if (!startPromise) {
+      sessionPlugins = options.config.plugins;
       startPromise = executeStartPlugins(options).catch((error: unknown) => {
         startPromise = undefined;
+        sessionPlugins = [];
         throw error;
       });
     }
@@ -192,18 +194,22 @@ export function createManifestRunner(runnerOptions: ManifestRunnerOptions = {}):
       if (disposed) return null;
 
       const hasPlugins = options.config.plugins.length > 0;
-      lastPlugins = options.config.plugins;
-      const startResults = hasPlugins ? await ensureStarted(options) : [];
+      const startResults =
+        hasPlugins || sessionPlugins.length > 0 ? await ensureStarted(options) : [];
       if (disposed) return null;
 
+      const runConfig =
+        sessionPlugins.length > 0 ? { ...options.config, plugins: sessionPlugins } : options.config;
+      const runOptions = { ...options, config: runConfig };
+
       const baseResult = executeGenerate({
-        ...options,
+        ...runOptions,
         pluginResults: startResults.length > 0 ? startResults : undefined,
       });
-      if (!baseResult || !hasPlugins) return baseResult;
+      if (!baseResult || sessionPlugins.length === 0) return baseResult;
 
       if (!options.watch) {
-        await executeGeneratePlugins(options, baseResult);
+        await executeGeneratePlugins(runOptions, baseResult);
         return baseResult;
       }
 
@@ -213,7 +219,7 @@ export function createManifestRunner(runnerOptions: ManifestRunnerOptions = {}):
         running = running.then(async () => {
           if (disposed || runGeneration !== generation) return;
           try {
-            await executeGeneratePlugins(options, baseResult);
+            await executeGeneratePlugins(runOptions, baseResult);
           } catch (error) {
             handlePluginError(error);
           }
@@ -226,11 +232,14 @@ export function createManifestRunner(runnerOptions: ManifestRunnerOptions = {}):
     async dispose() {
       disposed = true;
       clearTimeout(timer);
-      const plugins = lastPlugins;
-      lastPlugins = [];
-      await Promise.allSettled(
+      const plugins = sessionPlugins;
+      sessionPlugins = [];
+      const settled = await Promise.allSettled(
         plugins.map((plugin) => Promise.resolve().then(() => plugin.buildEnd?.())),
       );
+      for (const result of settled) {
+        if (result.status === "rejected") handlePluginError(result.reason);
+      }
     },
   };
 }

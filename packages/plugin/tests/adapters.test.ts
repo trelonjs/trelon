@@ -63,15 +63,23 @@ export default {
       generate(ctx: any) {
         writeFileSync(join(ctx.paths.outputDir, "nitro-plugin.json"), '{"ok":true}');
       },
+      buildEnd() {
+        writeFileSync(join(import.meta.dirname, "src", ".trelon", "nitro-ended.txt"), "ended");
+      },
     },
   ],
 };
 `,
       );
 
+      let closeHook: (() => Promise<void> | void) | undefined;
       const nitroMock: any = {
         options: { rootDir: tempDir, dev: false },
-        hooks: { hook: () => {} },
+        hooks: {
+          hook: (name: string, fn: () => Promise<void> | void) => {
+            if (name === "close") closeHook = fn;
+          },
+        },
       };
 
       await nitroTrelon().setup(nitroMock);
@@ -79,6 +87,9 @@ export default {
       expect(existsSync(join(tempDir, "src", ".trelon", "nitro-plugin.json"))).toBe(true);
       const manifest = readFileSync(join(tempDir, "src", ".trelon", "routes.gen.ts"), "utf-8");
       expect(manifest).toContain("{ plugins: [nitroRuntime] }");
+      expect(typeof closeHook).toBe("function");
+      await closeHook!();
+      expect(existsSync(join(tempDir, "src", ".trelon", "nitro-ended.txt"))).toBe(true);
     } finally {
       rmSync(tempDir, { recursive: true, force: true });
     }
