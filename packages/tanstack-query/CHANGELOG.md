@@ -1,5 +1,13 @@
 # @trelon/tanstack-query
 
+## 0.4.1
+
+### Patch Changes
+
+- a84d532: - Updated runtime and type helpers for the flattened `RouteManifest` shape and shared primitives via `@trelon/utils`.
+- Updated dependencies [a84d532]
+  - @trelon/client@0.4.1
+
 ## 0.4.0
 
 ### Minor Changes

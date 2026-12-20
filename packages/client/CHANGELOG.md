@@ -1,5 +1,11 @@
 # @trelon/client
 
+## 0.4.1
+
+### Patch Changes
+
+- a84d532: - Simplified client types for the flattened `RouteManifest` shape, trimmed redundant URL/form-body/safe helpers, and shared primitives via `@trelon/utils`.
+
 ## 0.4.0
 
 ### Minor Changes

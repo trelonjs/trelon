@@ -1,6 +1,6 @@
 {
   "name": "@trelon/tanstack-query",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "TanStack Query adapter for Trelon: infer query keys, queryOptions and mutationOptions from AppManifest",
   "keywords": [
     "api-client",
