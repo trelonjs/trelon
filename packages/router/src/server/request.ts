@@ -2,7 +2,7 @@ import type { Context } from "hono";
 import { routePath } from "hono/route";
 
 import type { TrelonHeaders, TrelonRequest } from "../types.js";
-import { parseQueryString, type ParsedQuery } from "./query.js";
+import { readQuery, type ParsedQuery } from "./query.js";
 
 const EMPTY_PARAMS: Record<string, string> = Object.freeze({});
 const EMPTY_SPLAT_PARAMS: Record<string, string> = Object.freeze({ _splat: "" });
@@ -40,7 +40,7 @@ class RawFacetsView implements RawRequestFacets {
   }
 
   get query(): ParsedQuery {
-    return (this._req._rawQuery ??= parseQueryString(this._req._c!.req.url));
+    return (this._req._rawQuery ??= readQuery(this._req._c!));
   }
 
   get body(): unknown {
@@ -244,9 +244,14 @@ export function createTrelonRequest(
   c: Context,
   targetPath?: string,
   isStatic?: boolean,
+  hasSplat?: boolean,
 ): TrelonRequest {
   if (isStatic) {
     return new TrelonRequestImpl(c, EMPTY_PARAMS, undefined);
+  }
+  if (hasSplat === false) {
+    // Parse all route params once via Hono's native `c.req.param()`.
+    return new TrelonRequestImpl(c, c.req.param(), undefined);
   }
   const rawParams = resolveInitialParams(c, targetPath);
   let splat: string | undefined;

@@ -7,7 +7,7 @@ import { ResponseValidationError, ValidationError } from "../shared/schema.js";
 import type { MiddlewareHandler, TrelonDefinition, TrelonRequest } from "../types.js";
 import { createBootManager } from "./context.js";
 import { resolveMiddlewares } from "./layout.js";
-import { createPipeline } from "./pipeline.js";
+import { createPipeline, EMPTY_SERVICES, EMPTY_STATE } from "./pipeline.js";
 import {
   compileMountPath,
   createMiddlewareRequest,
@@ -52,12 +52,12 @@ export function createTrelonApp(
 
   function resolveContextSync(c: Context): Record<string, unknown> | null {
     if (!hasContext) {
-      return { context: c };
+      return { context: c, state: EMPTY_STATE, services: EMPTY_SERVICES };
     }
     if (!hasRequestHook) {
       const boot = bootManager.getBootSync();
       if (boot) {
-        return { ...boot, context: c };
+        return { ...boot, context: c, state: EMPTY_STATE, services: EMPTY_SERVICES };
       }
     }
     return null;
@@ -73,6 +73,8 @@ export function createTrelonApp(
       ...bootData,
       ...reqData,
       context: c,
+      state: EMPTY_STATE,
+      services: EMPTY_SERVICES,
     };
   }
 
@@ -116,6 +118,7 @@ export function createTrelonApp(
       const rawTargetPath = routeDefinition.path || routePath;
       const targetPath = joinRoutePath(basePath, rawTargetPath);
       const isStatic = isStaticRoutePath(targetPath);
+      const hasSplat = targetPath.includes("*") || targetPath.includes("_splat");
 
       const middlewares = resolveMiddlewares(routeDefinition, manifest, layoutIds).map(
         ({ handler, mountPath }) =>
@@ -132,21 +135,30 @@ export function createTrelonApp(
         catchResponse,
       );
 
-      const routeHandler = (c: Context) => {
-        try {
-          const req = createTrelonRequest(c, targetPath, isStatic);
-          const syncCtx = resolveContextSync(c);
-          if (syncCtx) {
-            return pipeline(req, syncCtx);
+      const routeHandler = !hasContext
+        ? (c: Context) => {
+            try {
+              const req = createTrelonRequest(c, targetPath, isStatic, hasSplat);
+              return pipeline(req, { context: c, state: EMPTY_STATE, services: EMPTY_SERVICES });
+            } catch (err) {
+              return catchResponse(err);
+            }
           }
+        : (c: Context) => {
+            try {
+              const req = createTrelonRequest(c, targetPath, isStatic, hasSplat);
+              const syncCtx = resolveContextSync(c);
+              if (syncCtx) {
+                return pipeline(req, syncCtx);
+              }
 
-          return resolveContext(c, req)
-            .then((asyncCtx) => pipeline(req, asyncCtx))
-            .catch(catchResponse);
-        } catch (err) {
-          return catchResponse(err);
-        }
-      };
+              return resolveContext(c, req)
+                .then((asyncCtx) => pipeline(req, asyncCtx))
+                .catch(catchResponse);
+            } catch (err) {
+              return catchResponse(err);
+            }
+          };
 
       if (method === "ALL") {
         app.all(targetPath, routeHandler);

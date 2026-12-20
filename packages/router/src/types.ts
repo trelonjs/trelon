@@ -73,23 +73,39 @@ export type HasWildcard<T extends string> = string extends T
 type SplatParams<TPath extends string> = HasWildcard<TPath> extends true ? { _splat: string } : {};
 
 export type SanitizeRouteParams<TPath extends string, TParams> =
-  HasWildcard<TPath> extends true ? TParams : Omit<TParams, "_splat">;
+  HasWildcard<TPath> extends true
+    ? TParams
+    : "_splat" extends keyof TParams
+      ? Omit<TParams, "_splat">
+      : TParams;
 
-type ParamsFromSegments<T extends string> = Simplify<
-  {
-    [Token in ExtractParamTokens<T> as Token extends `${string}?` ? never : Token]: string;
-  } & {
-    [Token in ExtractParamTokens<T> as Token extends `${infer Name}?` ? Name : never]?: string;
-  }
->;
+type OmitSplat<T> = "_splat" extends keyof T ? Omit<T, "_splat"> : T;
+
+type HasDynamicParam<TPath extends string> = TPath extends `${string}:${string}` ? true : false;
+
+type ParamsFromSegments<T extends string> = T extends `${string}?${string}`
+  ? Simplify<
+      {
+        [Token in ExtractParamTokens<T> as Token extends `${string}?` ? never : Token]: string;
+      } & {
+        [Token in ExtractParamTokens<T> as Token extends `${infer Name}?` ? Name : never]?: string;
+      }
+    >
+  : { [Token in ExtractParamTokens<T>]: string };
 
 export type RouteDefaultParams<TPath extends string = string> = string extends TPath
   ? DefaultParams
-  : Simplify<SplatParams<TPath> & ParamsFromSegments<TPath>>;
+  : HasWildcard<TPath> extends true
+    ? HasDynamicParam<TPath> extends true
+      ? Simplify<SplatParams<TPath> & ParamsFromSegments<TPath>>
+      : { _splat: string }
+    : HasDynamicParam<TPath> extends true
+      ? ParamsFromSegments<TPath>
+      : {};
 
 export interface TrelonRequest<TParams = {}, TQuery = {}, TBody = unknown> {
-  params: Simplify<TParams>;
-  query: Simplify<TQuery>;
+  params: TParams;
+  query: TQuery;
   headers: TrelonHeaders;
   method: string;
   url: string;
@@ -118,13 +134,33 @@ export type UnionToIntersection<U> = (U extends any ? (k: U) => void : never) ex
   ? I
   : never;
 
-export type SafeIntersect<U> = [U] extends [never] ? {} : Simplify<UnionToIntersection<U>>;
+type DropEmptyObjects<U> = U extends any ? ([keyof U] extends [never] ? never : U) : never;
+
+type IsSingleMember<T, U = T> = T extends any ? ([U] extends [T] ? true : false) : never;
+
+export type SafeIntersect<U> = [U] extends [never]
+  ? {}
+  : [DropEmptyObjects<U>] extends [never]
+    ? {}
+    : DropEmptyObjects<U> extends infer NonEmpty
+      ? IsSingleMember<NonEmpty> extends true
+        ? NonEmpty
+        : UnionToIntersection<NonEmpty>
+      : {};
 
 export type Overwrite<T, U> = unknown extends U
   ? T
   : [U] extends [never]
     ? T
-    : Simplify<Omit<T, keyof U> & U>;
+    : unknown extends T
+      ? U
+      : [T] extends [never]
+        ? U
+        : [keyof T] extends [never]
+          ? U
+          : [keyof U] extends [never]
+            ? T
+            : Simplify<Omit<T, keyof U> & U>;
 
 export type AllUnionKeys<T> = T extends any ? keyof T : never;
 
@@ -152,9 +188,11 @@ export type MergeUnion<U> = unknown extends U
   ? {}
   : [U] extends [never]
     ? {}
-    : [AllUnionKeys<U>, U] extends [keyof U, UnionToIntersection<U>]
-      ? U
-      : NormalizeUnion<U>;
+    : [AllUnionKeys<U>] extends [never]
+      ? {}
+      : [AllUnionKeys<U>, U] extends [keyof U, UnionToIntersection<U>]
+        ? U
+        : NormalizeUnion<U>;
 
 export type IsAny<T> = 0 extends 1 & T ? true : false;
 
@@ -267,9 +305,8 @@ export type InferRouteState<TPath extends string, TMethod extends HttpMethod> = 
   "_state"
 >;
 
-export type InferRouteParams<TPath extends string, TMethod extends HttpMethod> = Simplify<
-  Omit<InferRouteFacet<TPath, TMethod, "_params">, "_splat">
->;
+export type InferRouteParams<TPath extends string, TMethod extends HttpMethod> =
+  InferRouteFacet<TPath, TMethod, "_params"> extends infer P ? OmitSplat<P> : {};
 
 export type InferRouteQuery<TPath extends string, TMethod extends HttpMethod> = InferRouteFacet<
   TPath,
@@ -301,9 +338,8 @@ export type InferLayoutState<TPath extends string> = InferLayoutFacet<TPath, "_s
 
 export type InferLayoutServices<TPath extends string> = InferLayoutFacet<TPath, "_services">;
 
-export type InferLayoutParams<TPath extends string> = Simplify<
-  Omit<InferLayoutFacet<TPath, "_params">, "_splat">
->;
+export type InferLayoutParams<TPath extends string> =
+  InferLayoutFacet<TPath, "_params"> extends infer P ? OmitSplat<P> : {};
 
 export type InferLayoutQuery<TPath extends string> = InferLayoutFacet<TPath, "_query">;
 
@@ -362,23 +398,26 @@ export type InferEffectiveParams<
   TPath extends string,
   TMethod extends HttpMethod,
   TRouteParams = unknown,
-> = Simplify<
-  SplatParams<TPath> &
-    Omit<
-      [keyof InferRouteParams<TPath, TMethod>] extends [never]
-        ? TRouteParams
-        : [TRouteParams] extends [RouteDefaultParams<TPath>]
-          ? Overwrite<RouteDefaultParams<TPath>, InferRouteParams<TPath, TMethod>>
-          : Overwrite<InferRouteParams<TPath, TMethod>, TRouteParams>,
-      "_splat"
-    >
->;
+> =
+  InferRouteParams<TPath, TMethod> extends infer RouteP
+    ? (
+        [keyof RouteP] extends [never]
+          ? TRouteParams
+          : [TRouteParams] extends [RouteDefaultParams<TPath>]
+            ? Overwrite<RouteDefaultParams<TPath>, RouteP>
+            : Overwrite<RouteP, TRouteParams>
+      ) extends infer BaseP
+      ? HasWildcard<TPath> extends true
+        ? Simplify<SplatParams<TPath> & OmitSplat<BaseP>>
+        : OmitSplat<BaseP>
+      : never
+    : never;
 
 export type InferEffectiveQuery<
   TPath extends string,
   TMethod extends HttpMethod,
   TRouteQuery = unknown,
-> = Simplify<Overwrite<InferRouteQuery<TPath, TMethod>, TRouteQuery>>;
+> = Overwrite<InferRouteQuery<TPath, TMethod>, TRouteQuery>;
 
 export type InferEffectiveBody<
   TPath extends string,
@@ -386,7 +425,15 @@ export type InferEffectiveBody<
   TRouteBody = unknown,
 > = [TMethod] extends [HttpNoBodyMethod]
   ? never
-  : Simplify<Overwrite<InferRouteBody<TPath, TMethod>, TRouteBody>>;
+  : Overwrite<InferRouteBody<TPath, TMethod>, TRouteBody>;
+
+type BaseHandlerArgs<TReq, TState> = {
+  req: TReq;
+  ctx: InferredAppContext;
+  state: Simplify<MergeUnion<TState>>;
+};
+
+type WithServices<TBase, TServices> = [keyof TServices] extends [never] ? TBase : TBase & TServices;
 
 export type RouteHandlerArgs<
   TParams = {},
@@ -394,13 +441,7 @@ export type RouteHandlerArgs<
   TBody = unknown,
   TServices = {},
   TState = {},
-> = Simplify<
-  {
-    req: Simplify<TrelonRequest<TParams, TQuery, TBody>>;
-    ctx: InferredAppContext;
-    state: Simplify<MergeUnion<TState>>;
-  } & TServices
->;
+> = WithServices<BaseHandlerArgs<TrelonRequest<TParams, TQuery, TBody>, TState>, TServices>;
 
 export interface MiddlewareResponse<TServices = {}, TState = {}> extends Omit<Response, "type"> {
   readonly type?: "middleware";
@@ -425,6 +466,12 @@ export type RouteHandler<
   TReturn extends ValidRouteHandlerReturn = ValidRouteHandlerReturn,
 > = (args: RouteHandlerArgs<TParams, TQuery, TBody, TServices, TState>) => TReturn;
 
+export type MergeNonEmpty<A, B> = [keyof B] extends [never]
+  ? A
+  : [keyof A] extends [never]
+    ? B
+    : A & B;
+
 export interface NextFunction {
   <TState extends Record<string, unknown> = {}>(
     state?: TState,
@@ -441,12 +488,9 @@ export type MiddlewareArgs<
   TParams = {},
   TQuery = {},
   TBody = unknown,
-> = Simplify<
-  {
-    req: Simplify<TrelonRequest<TParams & { _splat: string }, TQuery, TBody>>;
-    ctx: InferredAppContext;
-    state: Simplify<MergeUnion<TState>>;
-  } & TServices
+> = WithServices<
+  BaseHandlerArgs<TrelonRequest<TParams & { _splat: string }, TQuery, TBody>, TState>,
+  TServices
 >;
 
 export type MiddlewareHandler<
@@ -804,6 +848,14 @@ export type InferReturnsResponse<TReturns> = [TReturns] extends [undefined]
           ResponseFormat
         >;
       }[keyof TReturns & number];
+
+export type InferHandlerReturn<TReturns> = [TReturns] extends [undefined]
+  ? ValidRouteHandlerReturn
+  : unknown extends TReturns
+    ? ValidRouteHandlerReturn
+    : InferReturnsResponse<TReturns> extends infer R extends Response
+      ? R | Promise<R>
+      : ValidRouteHandlerReturn;
 
 export interface TrelonAppOptions<TContext = {}> {
   basePath?: string | undefined;

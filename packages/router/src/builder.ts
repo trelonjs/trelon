@@ -16,6 +16,7 @@ import type {
   InferEffectiveBody,
   InferEffectiveParams,
   InferEffectiveQuery,
+  InferHandlerReturn,
   InferLayoutBranchParams,
   InferLayoutBranchServices,
   InferLayoutBranchState,
@@ -26,12 +27,12 @@ import type {
   InferLayoutState,
   InferMiddlewareArgs,
   InferResponsesFromMw,
-  InferReturnsResponse,
   InferRouteServices,
   InferRouteState,
   InferServicesFromMw,
   InferStateFromMw,
   LayoutDefinition,
+  MergeNonEmpty,
   MiddlewareArgs,
   MiddlewareDefinition,
   MiddlewareHandler,
@@ -364,8 +365,8 @@ export class LayoutBuilder<
   use<
     F extends (
       args: MiddlewareArgs<
-        InferLayoutServices<TPath> & TServices,
-        InferLayoutState<TPath> & TState,
+        MergeNonEmpty<InferLayoutServices<TPath>, TServices>,
+        MergeNonEmpty<InferLayoutState<TPath>, TState>,
         InferLayoutEffectiveParams<TPath, TParams>,
         InferLayoutEffectiveQuery<TPath, TQuery>,
         InferLayoutEffectiveBody<TPath, TBody>
@@ -425,23 +426,11 @@ export function layout<TPath extends string>(
   return new LayoutBuilder<TPath, RouteDefaultParams<TPath>>(path);
 }
 
-export class RouteValidationBuilder<
-  TMethod extends HttpMethod = HttpMethod,
-  TPath extends string = string,
-  TParams = RouteDefaultParams<TPath>,
-  TQuery = {},
-  TBody = DefaultRouteBody<TMethod>,
-  TRouteServices = {},
-  TRouteState = {},
-  TReturns = undefined,
-  TParamsIn = TParams,
-  TQueryIn = TQuery,
-  TBodyIn = TBody,
-  TMiddlewareReturn = never,
-> {
+// Non-generic runtime base so RouteBuilder avoids inheriting a 12-parameter class hierarchy at the type level.
+class RouteBuilderBase {
   constructor(
-    public readonly method: TMethod,
-    public readonly path: TPath,
+    public readonly method: HttpMethod,
+    public readonly path: string,
     public readonly methods?: readonly string[] | undefined,
     public readonly middlewares: MiddlewareDefinition<
       any,
@@ -456,6 +445,49 @@ export class RouteValidationBuilder<
     public readonly schemas: RouteSchemas = {},
     public readonly metadata?: Record<string, unknown> | undefined,
   ) {}
+
+  protected withSchemas(patch: RouteSchemas): any {
+    return new RouteValidationBuilder(
+      this.method,
+      this.path,
+      this.methods,
+      [...this.middlewares],
+      { ...this.schemas, ...patch },
+      this.metadata,
+    );
+  }
+
+  protected buildRoute(fn: RouteHandler<any, any, any, any, any>): any {
+    return {
+      kind: "route",
+      method: this.method,
+      methods: this.methods,
+      path: this.path,
+      middlewares: [...this.middlewares],
+      handler: fn,
+      schemas: { ...this.schemas },
+      returns: this.schemas.returns ? { ...this.schemas.returns } : undefined,
+      metadata: this.metadata ? { ...this.metadata } : undefined,
+    };
+  }
+}
+
+export class RouteValidationBuilder<
+  TMethod extends HttpMethod = HttpMethod,
+  TPath extends string = string,
+  TParams = RouteDefaultParams<TPath>,
+  TQuery = {},
+  TBody = DefaultRouteBody<TMethod>,
+  TRouteServices = {},
+  TRouteState = {},
+  TReturns = undefined,
+  TParamsIn = TParams,
+  TQueryIn = TQuery,
+  TBodyIn = TBody,
+  TMiddlewareReturn = never,
+> extends RouteBuilderBase {
+  declare public readonly method: TMethod;
+  declare public readonly path: TPath;
 
   /** Attach plugin metadata entries, merging by plugin key id. */
   meta(
@@ -481,22 +513,6 @@ export class RouteValidationBuilder<
       this.middlewares,
       this.schemas,
       mergeMeta(this.metadata, entries),
-    );
-  }
-
-  // Builders are immutable so a reused builder never leaks state into the routes derived from it.
-  // The generic parameters change with every call, hence the `any` return type.
-  private withSchemas(patch: RouteSchemas): any {
-    return new RouteValidationBuilder(
-      this.method,
-      this.path,
-      this.methods,
-      [...this.middlewares],
-      {
-        ...this.schemas,
-        ...patch,
-      },
-      this.metadata,
     );
   }
 
@@ -578,13 +594,13 @@ export class RouteValidationBuilder<
     return this.withSchemas({ returns: { ...this.schemas.returns, ...map } });
   }
 
-  handler<TReturn extends InferReturnsResponse<TReturns> | Promise<InferReturnsResponse<TReturns>>>(
+  handler<TReturn extends InferHandlerReturn<TReturns>>(
     fn: RouteHandler<
       InferEffectiveParams<TPath, TMethod, TParams>,
       InferEffectiveQuery<TPath, TMethod, TQuery>,
       InferEffectiveBody<TPath, TMethod, TBody>,
-      InferRouteServices<TPath, TMethod> & TRouteServices,
-      InferRouteState<TPath, TMethod> & TRouteState,
+      MergeNonEmpty<InferRouteServices<TPath, TMethod>, TRouteServices>,
+      MergeNonEmpty<InferRouteState<TPath, TMethod>, TRouteState>,
       TReturn
     >,
   ): RouteDefinition<
@@ -599,28 +615,7 @@ export class RouteValidationBuilder<
     TBodyIn,
     TMiddlewareReturn
   > {
-    return {
-      kind: "route",
-      method: this.method,
-      methods: this.methods,
-      path: this.path,
-      middlewares: [...this.middlewares],
-      handler: fn as RouteHandler<any, any, any, any, any>,
-      schemas: { ...this.schemas },
-      returns: this.schemas.returns ? { ...this.schemas.returns } : undefined,
-      metadata: this.metadata ? { ...this.metadata } : undefined,
-    } as unknown as RouteDefinition<
-      TPath,
-      SanitizeRouteParams<TPath, TParams>,
-      TQuery,
-      TBody,
-      TReturns,
-      TReturn,
-      TParamsIn,
-      TQueryIn,
-      TBodyIn,
-      TMiddlewareReturn
-    >;
+    return this.buildRoute(fn as RouteHandler<any, any, any, any, any>);
   }
 }
 
@@ -637,25 +632,117 @@ export class RouteBuilder<
   TQueryIn = TQuery,
   TBodyIn = TBody,
   TMiddlewareReturn = never,
-> extends RouteValidationBuilder<
-  TMethod,
-  TPath,
-  TParams,
-  TQuery,
-  TBody,
-  TRouteServices,
-  TRouteState,
-  TReturns,
-  TParamsIn,
-  TQueryIn,
-  TBodyIn,
-  TMiddlewareReturn
-> {
+> extends RouteBuilderBase {
+  declare public readonly method: TMethod;
+  declare public readonly path: TPath;
+
+  params<TSchema extends StandardSchemaV1>(
+    schema: TSchema,
+  ): RouteValidationBuilder<
+    TMethod,
+    TPath,
+    StandardSchemaV1.InferOutput<TSchema>,
+    TQuery,
+    TBody,
+    TRouteServices,
+    TRouteState,
+    TReturns,
+    StandardSchemaV1.InferInput<TSchema>,
+    TQueryIn,
+    TBodyIn,
+    TMiddlewareReturn
+  > {
+    return this.withSchemas({ params: schema });
+  }
+
+  query<TSchema extends StandardSchemaV1>(
+    schema: TSchema,
+  ): RouteValidationBuilder<
+    TMethod,
+    TPath,
+    TParams,
+    StandardSchemaV1.InferOutput<TSchema>,
+    TBody,
+    TRouteServices,
+    TRouteState,
+    TReturns,
+    TParamsIn,
+    StandardSchemaV1.InferInput<TSchema>,
+    TBodyIn,
+    TMiddlewareReturn
+  > {
+    return this.withSchemas({ query: schema });
+  }
+
+  body<TSchema extends StandardSchemaV1>(
+    this: [TMethod] extends [HttpNoBodyMethod] ? never : any,
+    schema: TSchema,
+    mode?: BodyMode,
+  ): RouteValidationBuilder<
+    TMethod,
+    TPath,
+    TParams,
+    TQuery,
+    StandardSchemaV1.InferOutput<TSchema>,
+    TRouteServices,
+    TRouteState,
+    TReturns,
+    TParamsIn,
+    TQueryIn,
+    StandardSchemaV1.InferInput<TSchema>,
+    TMiddlewareReturn
+  > {
+    return (this as RouteBuilder).withSchemas({ body: { schema, mode } });
+  }
+
+  returns<const TMap extends Record<StatusCode, StandardSchemaV1>>(
+    map: TMap,
+  ): RouteValidationBuilder<
+    TMethod,
+    TPath,
+    TParams,
+    TQuery,
+    TBody,
+    TRouteServices,
+    TRouteState,
+    TReturns extends Record<StatusCode, StandardSchemaV1> ? TReturns & TMap : TMap,
+    TParamsIn,
+    TQueryIn,
+    TBodyIn,
+    TMiddlewareReturn
+  > {
+    return this.withSchemas({ returns: { ...this.schemas.returns, ...map } });
+  }
+
+  handler<TReturn extends InferHandlerReturn<TReturns>>(
+    fn: RouteHandler<
+      InferEffectiveParams<TPath, TMethod, TParams>,
+      InferEffectiveQuery<TPath, TMethod, TQuery>,
+      InferEffectiveBody<TPath, TMethod, TBody>,
+      MergeNonEmpty<InferRouteServices<TPath, TMethod>, TRouteServices>,
+      MergeNonEmpty<InferRouteState<TPath, TMethod>, TRouteState>,
+      TReturn
+    >,
+  ): RouteDefinition<
+    TPath,
+    SanitizeRouteParams<TPath, TParams>,
+    TQuery,
+    TBody,
+    TReturns,
+    TReturn,
+    TParamsIn,
+    TQueryIn,
+    TBodyIn,
+    TMiddlewareReturn
+  > {
+    return this.buildRoute(fn as RouteHandler<any, any, any, any, any>);
+  }
+
   use<
     F extends (
       args: MiddlewareArgs<
-        InferRouteServices<TPath, TMethod> & TRouteServices,
-        InferRouteState<TPath, TMethod> & TRouteState,
+        MergeNonEmpty<InferRouteServices<TPath, TMethod>, TRouteServices>,
+        MergeNonEmpty<InferRouteState<TPath, TMethod>, TRouteState>,
         InferEffectiveParams<TPath, TMethod, TParams>,
         InferEffectiveQuery<TPath, TMethod, TQuery>,
         InferEffectiveBody<TPath, TMethod, TBody>
@@ -723,7 +810,7 @@ export class RouteBuilder<
     );
   }
 
-  override meta(
+  meta(
     ...entries: TrelonMetaEntry[]
   ): RouteBuilder<
     TMethod,
