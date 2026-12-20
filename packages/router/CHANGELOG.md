@@ -1,5 +1,13 @@
 # @trelon/router
 
+## 0.4.2
+
+### Patch Changes
+
+- 6d88b61: - Cut type-instantiation work in builder inference: decoupled `RouteBuilder` from the 12-parameter `RouteValidationBuilder` hierarchy via a shared non-generic runtime base, with `params`/`query`/`body`/`returns`/`handler` declared directly on `RouteBuilder`. Added `MergeNonEmpty`/`InferHandlerReturn` and tightened `SafeIntersect`, `Overwrite`, `MergeUnion`, `RouteDefaultParams`, and `InferEffectiveParams` to skip `Simplify`/`Omit`/intersection work for empty, static, and single-member facets; `RouteHandlerArgs` and `MiddlewareArgs` now share a common base shape.
+  - Cut runtime work in dispatch: added a direct pipeline fast path for middleware-free routes with no schemas and no response validation, threaded the shared frozen empty state/services from app creation (reset only when changed), and merged layer args in place. Apps without a context definition now skip context resolution, wildcard/splat detection is precomputed per route with non-wildcard params read once via Hono's `c.req.param()`, query parsing delegates to Hono's `c.req.queries()` (flattened to single string/array values, still ignoring `__proto__`), and the `json`/`text`/`html` reply helpers gained a no-`ResponseInit` fast path.
+  - Added `cookie-es` (3.1.1) for parsing request cookies and serializing `Set-Cookie` values in `CookieJar`, falling back to Hono's `generateCookie` for prefixed, prioritized, oversized-`maxAge`, and `__`-prefixed cookie names. Quoted cookie values are unquoted on read, single-name reads share the parsed cache, and the `cookie()` middleware now flushes via `.then()` instead of an `async` wrapper.
+
 ## 0.4.1
 
 ### Patch Changes
