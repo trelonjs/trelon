@@ -53,7 +53,7 @@
     "@trelon/cli": "workspace:^",
     "@trelon/router": "workspace:^",
     "pathe": "^2.0.3",
-    "unplugin": "^3.7.0"
+    "unplugin": "^3.8.0"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "catalog:",

@@ -25,7 +25,7 @@ export function watchRoutes(
   const watcher = watch([routesDir, appFile].filter(existsSync), {
     ignoreInitial: true,
     ignored: (file) => file !== appFile && isIgnoredPath(relative(routesDir, file)),
-    ...(poll ? { usePolling: true, interval: 100 } : {}),
+    ...(poll ? { backend: "polling", pollingInterval: 100 } : {}),
   });
 
   let timer: NodeJS.Timeout | undefined;

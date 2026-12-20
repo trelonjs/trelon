@@ -52,7 +52,7 @@
     "prepublishOnly": "pnpm run build"
   },
   "dependencies": {
-    "@scalar/hono-api-reference": "^0.12.30",
+    "@scalar/hono-api-reference": "^0.12.34",
     "@standard-community/standard-openapi": "^0.2.12",
     "@standard-schema/spec": "catalog:",
     "jiti": "^2.7.0",
