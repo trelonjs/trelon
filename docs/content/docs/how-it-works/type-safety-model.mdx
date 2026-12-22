@@ -67,13 +67,13 @@ Locking `.use()` after schemas guarantees that middleware always runs _before_ t
 
 ---
 
-## 4. Manifest-Inferred RPC (`AppManifest`)
+## 4. Manifest-Inferred REST Client (`AppManifest`)
 
 `src/.trelon/routes.gen.ts` exports `RouteManifest` (and its alias `AppManifest`), typed as `typeof routeManifest` — containing `layouts`, `routes`, and `routeLayouts`. When your frontend imports `type { AppManifest }` and passes it to `createClient<AppManifest>()`:
 
-- Path segments map to a nested proxy (`api.admin.reports.$post(...)`).
-- Dynamic segments are addressed with an `_` prefix and receive values through `param` (`api.users._id.$get({ param: { id: "123" } })`).
-- Request inputs (`params`, `query`, `body`) are inferred from each route's Standard Schemas.
+- HTTP verbs are plain methods filtered to matching route patterns (`api.post("/admin/reports", ...)`).
+- Dynamic segments stay as literal `:param` patterns and receive values through `param` (`api.get("/users/:id", { param: { id: "123" } })`).
+- Request inputs (`param`, `query`, `body`) and per-request transport options (`headers`, `fetch`, `onRequest`, `onResponse`, `init`) share a single second argument, while required route inputs stay mandatory.
 - Response `.json()` types are inferred directly from `.returns()` contracts (if declared) or from the handler's `reply` return type.
 
 Because `AppManifest` is pure TypeScript type inference over your route files, changing a backend route immediately surfaces type errors in frontend callers with no separate OpenAPI build step.

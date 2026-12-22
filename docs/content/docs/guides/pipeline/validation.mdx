@@ -135,7 +135,7 @@ import type { AppManifest } from "./.trelon/routes.gen.js";
 const api = createClient<AppManifest>({ baseUrl: "http://localhost:3000" });
 
 export function uploadAvatar(file: File) {
-  return api.avatars.$post({
+  return api.post("/avatars", {
     body: formBody({ label: "Profile", file }),
   });
 }

@@ -1,11 +1,12 @@
 import type { StandardSchemaV1 } from "@standard-schema/spec";
-import type { ResponseFormat } from "@trelon/utils";
+import type { HttpMethodName, ResponseFormat } from "@trelon/utils";
 
-import type { HttpMethodName } from "./constants.js";
 import type { FormBody, FormBodyField, FormBodyInput } from "./form-body.js";
 import type { HeaderValue } from "./url.js";
 
 export type { FormBody, FormBodyField, FormBodyInput, HttpMethodName, HeaderValue };
+
+export type ClientMethodName = Lowercase<HttpMethodName>;
 
 export type Simplify<T> = { [K in keyof T]: T[K] } & {};
 
@@ -19,16 +20,21 @@ export type InferSchemaOutput<T> = T extends StandardSchemaV1
   ? StandardSchemaV1.InferOutput<T>
   : unknown;
 
-type SharedClientOptions = {
-  headers?: HeaderValue;
+type ClientTransportOptions = {
   fetch?: typeof fetch;
   onRequest?: (req: Request) => Request | Response | Promise<Request | Response | void> | void;
   onResponse?: (res: Response, req: Request) => Response | Promise<Response | void> | void;
+  init?: RequestInit;
 };
 
-export type ClientRequestOptions = SharedClientOptions & { init?: RequestInit };
+export type ClientRequestOptions = ClientTransportOptions & {
+  headers?: HeaderValue;
+};
 
-export type CreateClientOptions = SharedClientOptions & { baseUrl?: string };
+export type CreateClientOptions = Omit<ClientTransportOptions, "init"> & {
+  baseUrl?: string;
+  headers?: HeaderValue;
+};
 
 export type ClientResponseFormat = ResponseFormat;
 
@@ -191,12 +197,6 @@ type BodyArgOf<B, Method> = Method extends "GET" | "HEAD" | "OPTIONS"
           ? { body: B }
           : { body?: B };
 
-type ParamArg<Route> = ParamArgOf<RouteParamsIn<Route>>;
-
-type QueryArg<Route> = QueryArgOf<RouteQueryIn<Route>>;
-
-type BodyArg<Route, Method> = BodyArgOf<RouteBodyIn<Route>, Method>;
-
 type FastExtractSingle<T> = T extends {
   readonly _data?: infer D;
   readonly _status?: infer S;
@@ -226,129 +226,162 @@ type ExtractResponseFromInfer<Returns, HR> =
         : ClientResponse<unknown, "json">
     : ClientResponse<unknown, "json">;
 
-type MethodFn<Args, Res> =
-  HasRequiredKeys<Args> extends true
-    ? (args: Args, options?: ClientRequestOptions) => Promise<Res>
-    : (args?: Args, options?: ClientRequestOptions) => Promise<Res>;
-
-export type ClientArgsFor<Route, Method> = ParamArg<Route> &
-  QueryArg<Route> &
-  BodyArg<Route, Method> & { headers?: HeaderValue };
-
-export type ClientMethodReturn<Route> = Promise<
-  ClientResponse<InferredJsonOutput<Route>, InferredResponseFormat<Route>>
->;
-
-type FastClientMethodFn<P, Q, B, Returns, HR, Method> =
-  Simplify<
-    ParamArgOf<P> & QueryArgOf<Q> & BodyArgOf<B, Method> & { headers?: HeaderValue }
-  > extends infer Args
-    ? MethodFn<Args, ExtractResponseFromInfer<Returns, HR>>
-    : never;
-
-export type ClientMethodFn<Entry, Method> = Entry extends {
+export type RouteInput<Entry, Method> = Entry extends {
   readonly $Infer?: {
     readonly ParamsIn: infer P;
     readonly QueryIn: infer Q;
     readonly BodyIn: infer B;
+  };
+}
+  ? Simplify<ParamArgOf<P> & QueryArgOf<Q> & BodyArgOf<B, Method> & { headers?: HeaderValue }>
+  : Simplify<
+      ParamArgOf<RouteParamsIn<Entry>> &
+        QueryArgOf<RouteQueryIn<Entry>> &
+        BodyArgOf<RouteBodyIn<Entry>, Method> & { headers?: HeaderValue }
+    >;
+
+export type RouteCallArgs<Entry, Method> = Simplify<
+  RouteInput<Entry, Method> & ClientTransportOptions
+>;
+
+export type ClientResponseFor<Entry> = Entry extends {
+  readonly $Infer?: {
     readonly Returns: infer Returns;
     readonly HandlerReturn: infer HR;
   };
 }
-  ? FastClientMethodFn<P, Q, B, Returns, HR, Method>
-  : ClientArgsFor<Entry, Method> extends infer Args
-    ? MethodFn<Args, ClientResponse<InferredJsonOutput<Entry>, InferredResponseFormat<Entry>>>
+  ? ExtractResponseFromInfer<Returns, HR>
+  : ClientResponse<InferredJsonOutput<Entry>, InferredResponseFormat<Entry>>;
+
+export type CallArgsTuple<Entry, Method> =
+  HasRequiredKeys<RouteInput<Entry, Method>> extends true
+    ? [args: RouteCallArgs<Entry, Method>]
+    : [args?: RouteCallArgs<Entry, Method>];
+
+export type PathsForMethod<Routes, Method extends HttpMethodName> =
+  Routes extends Record<string, any>
+    ? {
+        [P in keyof Routes & string]: Method extends keyof Routes[P] ? P : never;
+      }[keyof Routes & string]
     : never;
 
-type MethodToClientKey = {
-  [K in HttpMethodName]: `$${Lowercase<K>}`;
-};
-
-export type ClientMethods<Methods> = {
-  [M in keyof Methods & HttpMethodName as MethodToClientKey[M]]: ClientMethodFn<Methods[M], M>;
-};
-
-type ReplaceHyphens<S extends string> = S extends `${infer A}-${infer B}`
-  ? `${A}_${ReplaceHyphens<B>}`
-  : S;
-
-type SegmentKey<Segment extends string> = Segment extends `:${infer Name}`
-  ? `_${Name}` | `:${Name}`
-  : Segment extends "*"
-    ? "_splat" | "*"
-    : Segment extends `.${infer DotName}`
-      ? `$${ReplaceHyphens<DotName>}` | Segment
-      : Segment extends `${string}-${string}`
-        ? ReplaceHyphens<Segment> | Segment
-        : Segment;
-
-type ChainNode<Remaining extends string, Leaf> = Remaining extends ""
-  ? Leaf
-  : Remaining extends `${infer Segment}/${infer Rest}`
-    ? Segment extends ""
-      ? ChainNode<Rest, Leaf>
-      : { [K in SegmentKey<Segment>]: ChainNode<Rest, Leaf> }
-    : { [K in SegmentKey<Remaining>]: Leaf };
-
-type UnionToIntersection<U> = (U extends unknown ? (value: U) => void : never) extends (
-  value: infer I,
-) => void
-  ? I
-  : never;
-
-export type InferRoutes<TApp> = TApp extends { routes: infer R }
-  ? R extends { routes: infer NestedR }
+export type InferRoutes<TApp> = TApp extends { readonly routes: infer R }
+  ? R extends { readonly routes: infer NestedR }
     ? NestedR
     : R
-  : TApp extends { routeManifest: { routes: infer R } }
+  : TApp extends { readonly routeManifest: { readonly routes: infer R } }
     ? R
-    : TApp extends Record<string, any>
-      ? TApp
-      : never;
+    : "~routes" extends keyof TApp
+      ? NonNullable<TApp["~routes"]> extends Record<string, any>
+        ? NonNullable<TApp["~routes"]>
+        : never
+      : TApp extends Record<string, any>
+        ? TApp
+        : never;
 
-type ClientFromRoutes<Routes extends Record<string, any>> = {
-  [Path in keyof Routes & string]: ClientMethods<Routes[Path]>;
-} & UnionToIntersection<
-  {
-    [Path in keyof Routes & string]: ChainNode<
-      Path extends `/${infer R}` ? R : Path,
-      ClientMethods<Routes[Path]>
-    >;
-  }[keyof Routes & string]
+type PathPrefixes<P extends string> = P extends `${infer Head}/${infer Tail}`
+  ? Head extends ""
+    ? Tail extends ""
+      ? "/"
+      : PathPrefixes<Tail> extends infer Rest extends string
+        ? `/${Rest}`
+        : never
+    : Head | `${Head}/${PathPrefixes<Tail>}`
+  : P;
+
+export type RoutePrefixes<Routes> =
+  Routes extends Record<string, any> ? PathPrefixes<keyof Routes & string> : never;
+
+export type SubRoutes<
+  Routes extends Record<string, any>,
+  Prefix extends string,
+> = Prefix extends "/"
+  ? Routes
+  : {
+      [
+        P in keyof Routes & string as P extends Prefix
+          ? "/"
+          : P extends `${Prefix}/${infer Rest}`
+            ? `/${Rest}`
+            : never
+      ]: Routes[P];
+    };
+
+type RouteMethod<Routes extends Record<string, any>, Method extends HttpMethodName> = <
+  P extends PathsForMethod<Routes, Method>,
+>(
+  path: P,
+  ...args: CallArgsTuple<Routes[P][Method], Method>
+) => Promise<ClientResponseFor<Routes[P][Method]>>;
+
+export type UntypedClientArgs = ClientRequestOptions & {
+  param?: Record<string, unknown>;
+  query?: Record<string, unknown>;
+  body?: unknown;
+};
+
+type UntypedClient = {
+  readonly "~routes"?: never;
+  route: (prefix: string) => UntypedClient;
+} & Record<
+  ClientMethodName,
+  (path: string, args?: UntypedClientArgs) => Promise<ClientResponse<unknown>>
 >;
 
+type TypedClient<Routes extends Record<string, any>> = {
+  readonly "~routes"?: Routes;
+  route: <Prefix extends RoutePrefixes<Routes>>(
+    prefix: Prefix,
+  ) => TypedClient<SubRoutes<Routes, Prefix>>;
+} & {
+  [M in HttpMethodName as Lowercase<M>]: RouteMethod<Routes, M>;
+};
+
 export type Client<TApp = never> = [TApp] extends [never]
-  ? Record<string, any>
+  ? UntypedClient
   : InferRoutes<TApp> extends infer Routes
     ? [Routes] extends [never]
-      ? Record<string, any>
+      ? UntypedClient
       : Routes extends Record<string, any>
-        ? ClientFromRoutes<Routes>
-        : Record<string, any>
-    : Record<string, any>;
+        ? TypedClient<Routes>
+        : UntypedClient
+    : UntypedClient;
 
-type AnyClientResponse = ClientResponse<any, ClientResponseFormat>;
-
-export type InferRequestType<T> = T extends (
-  args: infer R,
-  options?: ClientRequestOptions,
-) => Promise<AnyClientResponse>
-  ? R
-  : T extends (args?: infer R, options?: ClientRequestOptions) => Promise<AnyClientResponse>
-    ? R
+type MethodEntry<TApp, TMethod extends ClientMethodName, TPath extends string> =
+  InferRoutes<TApp> extends infer Routes
+    ? Routes extends Record<string, any>
+      ? TPath extends keyof Routes
+        ? Uppercase<TMethod> extends keyof Routes[TPath]
+          ? Routes[TPath][Uppercase<TMethod>]
+          : never
+        : never
+      : never
     : never;
 
-export type InferResponseType<T> = T extends (
-  ...args: any[]
-) => Promise<ClientResponse<infer O, any>>
-  ? O
-  : T extends (...args: any[]) => Promise<Response>
-    ? unknown
+export type InferRequestType<
+  TApp,
+  TMethod extends ClientMethodName,
+  TPath extends PathsForMethod<InferRoutes<TApp>, Uppercase<TMethod>>,
+> = RouteInput<MethodEntry<TApp, TMethod, TPath>, Uppercase<TMethod>>;
+
+export type InferResponseType<
+  TApp,
+  TMethod extends ClientMethodName,
+  TPath extends PathsForMethod<InferRoutes<TApp>, Uppercase<TMethod>>,
+> =
+  ClientResponseFor<MethodEntry<TApp, TMethod, TPath>> extends ClientResponse<infer O, any>
+    ? O
     : never;
 
-/** The wire format a client method resolves to — `"json"` for ordinary routes. */
-export type InferResponseFormat<T> = T extends (
-  ...args: any[]
-) => Promise<ClientResponse<any, infer F extends ClientResponseFormat>>
-  ? F
-  : never;
+/** The wire format a client call resolves to — `"json"` for ordinary routes. */
+export type InferResponseFormat<
+  TApp,
+  TMethod extends ClientMethodName,
+  TPath extends PathsForMethod<InferRoutes<TApp>, Uppercase<TMethod>>,
+> =
+  ClientResponseFor<MethodEntry<TApp, TMethod, TPath>> extends ClientResponse<
+    any,
+    infer F extends ClientResponseFormat
+  >
+    ? F
+    : never;

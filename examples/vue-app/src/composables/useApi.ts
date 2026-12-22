@@ -27,7 +27,7 @@ export interface UseApiReturn<TData> {
 }
 
 /**
- * Wraps a typed Trelon client call, such as `() => api.users.$get()`, in reactive state.
+ * Wraps a typed Trelon client call, such as `() => api.get("/users")`, in reactive state.
  * VueUse's `useFetch` takes a URL, so `useAsyncState` is the fit for a client call.
  */
 export function useApi<TData>(

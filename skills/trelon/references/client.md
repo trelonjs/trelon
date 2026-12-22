@@ -1,10 +1,10 @@
 # Typed Client (`@trelon/client`)
 
 Read when calling a Trelon API from a frontend, a Node/Edge service, or a test suite with the
-manifest-inferred typed proxy.
+manifest-inferred typed REST client.
 
-The client is a `fetch` wrapper driven by the generated `AppManifest` type. There is no codegen step
-beyond the manifest the plugin already writes.
+The client is a lightweight `fetch` wrapper driven by the generated `AppManifest` type. There is no
+codegen step beyond the manifest the plugin already writes, and no proxy or path-segment rewriting.
 
 ---
 
@@ -36,54 +36,65 @@ export const api = createClient<AppManifest>({
 | `onRequest`  | `(req: Request) => Request \| Response \| void \| Promise<…>`                                 | Mutate or short-circuit before dispatch                       |
 | `onResponse` | `(res: Response, req: Request) => Response \| void \| Promise<…>`                             | Inspect or replace the response                               |
 
-Per call, a second argument overrides `headers`, `fetch`, `onRequest`, `onResponse`, and `init` (`{ signal, credentials, … }`).
+Per-call overrides (`headers`, `fetch`, `onRequest`, `onResponse`, and `init`) live in the same
+second argument alongside `param`, `query`, and `body`.
 
 ---
 
 ## 2. Calling Routes
 
-Path segments become properties; the HTTP verb becomes a `$<verb>` method.
+Call `api.<verb>(path, args?)` with the exact route pattern from your manifest. Verbs are `get`,
+`post`, `put`, `patch`, `delete`, `options`, and `query`.
 
 ```ts
 // GET /reports                    → list
-const res = await api.reports.$get({ query: { page: 2, limit: 20 } });
+const res = await api.get("/reports", { query: { page: 2, limit: 20 } });
 const page = await res.json();
 
-// GET /reports/:id                → dynamic segment is `_id`, value passed in `param`
-const one = await api.reports._id.$get({ param: { id: "rep_123" } });
+// GET /reports/:id                → pass path params in `param`
+const one = await api.get("/reports/:id", { param: { id: "rep_123" } });
 
 // POST /reports                   → create
-const created = await api.reports.$post({ body: { title: "Q4 Metrics" } });
+const created = await api.post("/reports", { body: { title: "Q4 Metrics" } });
 
-// PATCH /reports/:id
-await api.reports._id.$patch({ param: { id: "rep_123" }, body: { title: "Q4" } });
+// PATCH /reports/:id              → combine input and RequestInit in one object
+await api.patch("/reports/:id", {
+  param: { id: "rep_123" },
+  body: { title: "Q4" },
+  init: { signal },
+});
 
 // DELETE /reports/:id
-await api.reports._id.$delete({ param: { id: "rep_123" } });
+await api.delete("/reports/:id", { param: { id: "rep_123" } });
 ```
 
-Naming rules the proxy applies:
+Paths are passed **verbatim** — hyphens, underscores, leading dots, and leading underscores never
+collide or get transformed:
 
-| URL                 | Property access                                                    |
-| :------------------ | :----------------------------------------------------------------- |
-| `/`                 | `api.$get()`                                                       |
-| `/admin/reports`    | `api.admin.reports.$get()`                                         |
-| `/reports/:id`      | `api.reports._id.$get({ param: { id } })`                          |
-| `/files/*`          | `api.files._splat.$get({ param: { _splat: "a/b.txt" } })`          |
-| `/.well-known/jwks` | `api.$well_known.jwks.$get()`                                      |
-| `/audit-events`     | `api.audit_events.$get()`                                          |
-| `/posts/:category?` | `api.posts[":category?"].$get({ param: { "category?": "news" } })` |
+| URL                 | Call                                                    |
+| :------------------ | :------------------------------------------------------ |
+| `/`                 | `api.get("/")`                                          |
+| `/admin/reports`    | `api.get("/admin/reports")`                             |
+| `/reports/:id`      | `api.get("/reports/:id", { param: { id } })`            |
+| `/files/*`          | `api.get("/files/*", { param: { _splat: "a/b.txt" } })` |
+| `/.well-known/jwks` | `api.get("/.well-known/jwks")`                          |
+| `/_health`          | `api.get("/_health")`                                   |
+| `/annual-report`    | `api.get("/annual-report")`                             |
+| `/annual_report`    | `api.get("/annual_report")`                             |
 
-`param` keys are the bare parameter names — `_id` is the property, `id` is the key. Calling a dynamic
-segment itself (`api.reports.id(...)`) throws `Invalid client method path`; `$` is reserved for verbs.
+The second argument is required whenever the route schema requires `param`, `query`, or `body` —
+passing `{ init: { signal } }` alone will not satisfy a required param.
 
-**Optional segments are the one rough edge.** `api.posts.$get()` does not exist when the route's
-canonical path is `/posts/:category?`, because the segment is part of the type chain. In addition,
-`RouteDefaultParams<"/posts/:category?">` types `{ category?: string }` while the runtime client
-looks up `param["category?"]`, so an inline `{ param: { "category?": "news" } }` literal fails
-excess-property checks unless `.params()` explicitly declares `"category?"`. Model an unfiltered
-collection read as its own route (`/posts` plus `/posts/by-category/:category`) rather than making
-the segment optional — it keeps both the URL and the client idiomatic.
+Use `api.route(prefix)` to create nestable sub-clients sharing the same client config. Prefixes
+may include `:param` segments; required params remain enforced at the call site:
+
+```ts
+const users = api.route("/users");
+await users.get("/active"); // GET /users/active
+
+const user = api.route("/users/:id");
+await user.get("/posts", { param: { id: "u1" } }); // GET /users/u1/posts
+```
 
 ---
 
@@ -94,10 +105,14 @@ handler's successful reply helpers. Both are inferred, so a backend change surfa
 error on the next `tsc` run.
 
 ```ts
-import type { InferResponseType } from "@trelon/client";
+import type { InferRequestType, InferResponseType } from "@trelon/client";
 
-type ReportPage = InferResponseType<typeof api.reports.$get>;
+type ReportPage = InferResponseType<typeof api, "get", "/reports">;
+type CreateReportInput = InferRequestType<typeof api, "post", "/reports">;
 ```
+
+Both helpers accept either `typeof api` or `AppManifest`. `InferRequestType` contains only
+`param`, `query`, `body`, and `headers` (never transport options like `fetch` or `init`).
 
 Use `res.ok`/`res.status` for control flow — the client returns a real `Response`, so it never throws on
 `4xx`/`5xx` by itself.
@@ -111,7 +126,7 @@ export function useReport(id: string) {
   return useQuery({
     queryKey: ["report", id],
     queryFn: async () => {
-      const res = await api.reports._id.$get({ param: { id } });
+      const res = await api.get("/reports/:id", { param: { id } });
       if (res.status === 404) return null;
       if (!res.ok) throw new Error(`Failed to load report: ${res.status}`);
       return res.json();
@@ -129,7 +144,7 @@ Server side declares `"form"`; client side uses `formBody()` so the payload stay
 ```ts
 import { formBody } from "@trelon/client";
 
-await api.avatars.$post({
+await api.post("/avatars", {
   body: formBody({ label: "Profile", file: fileInput.files![0] }),
 });
 ```
@@ -165,6 +180,6 @@ Return a `Response` from `onRequest` to short-circuit dispatch (useful for cachi
 
 ## Verify
 
-1. `tsc --noEmit` — every call site's `param`, `query`, and `body` typecheck against the manifest.
+1. `tsc --noEmit` — every call site's verb, path, `param`, `query`, and `body` typecheck against the manifest.
 2. `res.json()` autocompletes the payload fields; a backend field rename breaks the frontend build.
 3. In-process test: the same call returns the status the server route produces.

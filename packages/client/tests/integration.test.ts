@@ -184,9 +184,9 @@ describe("@trelon/client integration with running Hono server", () => {
     });
   });
 
-  it("calls root endpoint $get()", async () => {
+  it("calls root endpoint get('/')", async () => {
     const client = createClient<typeof routeManifest>({ baseUrl });
-    const res = await client.$get();
+    const res = await client.get("/");
     expect(res.status).toBe(200);
     const data = await res.json();
     expect(data).toEqual({ status: "healthy", version: "1.0.0" });
@@ -194,7 +194,7 @@ describe("@trelon/client integration with running Hono server", () => {
 
   it("calls /users with query parameters", async () => {
     const client = createClient<typeof routeManifest>({ baseUrl });
-    const res = await client.users.$get({ query: { limit: "1" } });
+    const res = await client.get("/users", { query: { limit: "1" } });
     expect(res.status).toBe(200);
     const data = await res.json();
     expect(data.users).toHaveLength(1);
@@ -203,7 +203,7 @@ describe("@trelon/client integration with running Hono server", () => {
 
   it("calls /users/:id with path parameter substitution", async () => {
     const client = createClient<typeof routeManifest>({ baseUrl });
-    const res = await client.users._id.$get({ param: { id: "1" } });
+    const res = await client.get("/users/:id", { param: { id: "1" } });
     expect(res.status).toBe(200);
     const data = await res.json();
     expect(data.user).toEqual({ id: "1", name: "Alice", email: "alice@example.com" });
@@ -211,13 +211,13 @@ describe("@trelon/client integration with running Hono server", () => {
 
   it("returns 404 for nonexistent user ID", async () => {
     const client = createClient<typeof routeManifest>({ baseUrl });
-    const res = await client.users._id.$get({ param: { id: "999" } });
+    const res = await client.get("/users/:id", { param: { id: "999" } });
     expect(res.status).toBe(404);
   });
 
   it("posts new user with JSON body payload", async () => {
     const client = createClient<typeof routeManifest>({ baseUrl });
-    const res = await client.users.$post({
+    const res = await client.post("/users", {
       body: { name: "Charlie", email: "charlie@example.com" },
     });
     expect(res.status).toBe(201);
@@ -228,7 +228,7 @@ describe("@trelon/client integration with running Hono server", () => {
 
   it("updates user with PUT", async () => {
     const client = createClient<typeof routeManifest>({ baseUrl });
-    const res = await client.users._id.$put({
+    const res = await client.put("/users/:id", {
       param: { id: "1" },
       body: { name: "Alice Updated" },
     });
@@ -239,13 +239,13 @@ describe("@trelon/client integration with running Hono server", () => {
 
   it("deletes user with DELETE", async () => {
     const client = createClient<typeof routeManifest>({ baseUrl });
-    const res = await client.users._id.$delete({ param: { id: "2" } });
+    const res = await client.delete("/users/:id", { param: { id: "2" } });
     expect(res.status).toBe(200);
     const data = await res.json();
     expect(data.deleted).toBe(true);
 
     // Verify deleted
-    const verifyRes = await client.users._id.$get({ param: { id: "2" } });
+    const verifyRes = await client.get("/users/:id", { param: { id: "2" } });
     expect(verifyRes.status).toBe(404);
   });
 
@@ -256,20 +256,20 @@ describe("@trelon/client integration with running Hono server", () => {
       headers: async () => ({ Authorization: `Bearer ${token}` }),
     });
 
-    const res = await client.protected.$get();
+    const res = await client.get("/protected");
     expect(res.status).toBe(200);
     const data = await res.json();
     expect(data.authorized).toBe(true);
 
     // Change token to invalid
     token = "wrong-token";
-    const failRes = await client.protected.$get();
+    const failRes = await client.get("/protected");
     expect(failRes.status).toBe(401);
   });
 
   it("returns 422 when body schema validation fails", async () => {
     const client = createClient<typeof routeManifest>({ baseUrl });
-    const res = await client.users.$post({
+    const res = await client.post("/users", {
       body: { invalid: true } as any,
     });
     expect(res.status).toBe(422);

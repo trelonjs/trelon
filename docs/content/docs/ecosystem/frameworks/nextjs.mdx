@@ -66,4 +66,4 @@ import type { AppManifest } from "@/server/.trelon/routes.gen";
 export const api = createClient<AppManifest>({ baseUrl: "http://localhost:3000/api" });
 ```
 
-In Client Components, call `api.users.$get()`. In Server Components on the same host, pass an absolute `baseUrl` (or call your service layer directly).
+In Client Components, call `api.get("/users")`. In Server Components on the same host, pass an absolute `baseUrl` (or call your service layer directly).

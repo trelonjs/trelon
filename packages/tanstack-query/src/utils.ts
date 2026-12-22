@@ -1,14 +1,18 @@
 import { createClient } from "@trelon/client";
 import type {
-  Client,
   ClientRequestOptions,
   ClientResponse,
-  ClientResponseFormat,
+  ClientResponseFor,
   CreateClientOptions,
-  InferRequestType,
+  InferRoutes,
+  PathsForMethod,
+  RouteInput,
+  RoutePrefixes,
   SafeData,
+  SubRoutes,
+  UntypedClientArgs,
 } from "@trelon/client";
-import { isClientMethod } from "@trelon/client/internal";
+import { joinRoutePath } from "@trelon/utils";
 
 import {
   buildBranchKey,
@@ -21,31 +25,27 @@ import {
   type TrelonQueryOptions,
 } from "./runtime.js";
 
-const QUERY_VERBS = ["$get", "$query"] as const;
-const MUTATION_VERBS = ["$post", "$put", "$patch", "$delete"] as const;
+const QUERY_METHODS = ["GET", "QUERY"] as const;
+const MUTATION_METHODS = ["POST", "PUT", "PATCH", "DELETE"] as const;
 
-export type QueryMethodKey = (typeof QUERY_VERBS)[number];
-export type MutationMethodKey = (typeof MUTATION_VERBS)[number];
+export type QueryHttpMethod = (typeof QUERY_METHODS)[number];
+export type MutationHttpMethod = (typeof MUTATION_METHODS)[number];
 
-const QUERY_METHODS: ReadonlySet<string> = new Set(QUERY_VERBS);
-const MUTATION_METHODS: ReadonlySet<string> = new Set(MUTATION_VERBS);
+export type QueryMethodKey = Lowercase<QueryHttpMethod>;
+export type MutationMethodKey = Lowercase<MutationHttpMethod>;
 
-type AnyMethod = (...args: any[]) => Promise<ClientResponse<any, ClientResponseFormat>>;
+type HasRequiredKeys<T> = [T] extends [never] ? false : {} extends T ? false : true;
 
-export type AdapterInput<F> = InferRequestType<F>;
+export type AdapterInput<Entry, Method> = RouteInput<Entry, Method>;
 
-export type AdapterOutput<F> = F extends (...args: any[]) => Promise<ClientResponse<any, any>>
-  ? SafeData<ReturnType<F>>
-  : never;
+export type AdapterOutput<TResponse> = SafeData<Promise<TResponse>>;
 
-export type AdapterQueryOutput<F> = QueryValue<AdapterOutput<F>>;
+export type AdapterQueryOutput<TResponse> = QueryValue<AdapterOutput<TResponse>>;
 
-type InputIsOptional<F> = undefined extends AdapterInput<F> ? true : false;
-
-export type QueryArgs<F> =
-  InputIsOptional<F> extends true
-    ? [input?: AdapterInput<F>, options?: QueryCallOptions]
-    : [input: AdapterInput<F>, options?: QueryCallOptions];
+export type QueryArgs<TInput> =
+  HasRequiredKeys<TInput> extends true
+    ? [input: TInput, options?: QueryCallOptions]
+    : [input?: TInput, options?: QueryCallOptions];
 
 export type QueryCallOptions = {
   request?: ClientRequestOptions;
@@ -60,46 +60,67 @@ export type MutationCallOptions<TVariables = ClientInput> = {
   mapInput?: (variables: TVariables) => ClientInput;
 };
 
-export type QueryLeaf<F> = {
-  queryKey: (...args: QueryArgs<F>) => readonly unknown[];
-  queryOptions: (...args: QueryArgs<F>) => TrelonQueryOptions<AdapterQueryOutput<F>>;
-};
-
-export type MutationLeaf<F> = {
-  mutationOptions: <TVariables = AdapterInput<F>>(
-    ...args: MutationArgs<TVariables>
-  ) => TrelonMutationOptions<AdapterOutput<F>, TVariables>;
-  mutationKey: (options?: Pick<MutationCallOptions, "mutationKey">) => readonly unknown[];
-};
-
 export type KeyLeaf = {
   key: () => readonly unknown[];
 };
 
-export type TanStackQueryLeaf<F> = F & QueryLeaf<F> & KeyLeaf;
-export type TanStackMutationLeaf<F> = F & MutationLeaf<F> & KeyLeaf;
+export type QueryLeaf<TInput, TResponse> = KeyLeaf & {
+  queryKey: (...args: QueryArgs<TInput>) => readonly unknown[];
+  queryOptions: (...args: QueryArgs<TInput>) => TrelonQueryOptions<AdapterQueryOutput<TResponse>>;
+};
 
-type ClientVerb = QueryMethodKey | MutationMethodKey | "$options";
+export type MutationLeaf<TInput, TResponse> = KeyLeaf & {
+  mutationOptions: <TVariables = TInput>(
+    ...args: MutationArgs<TVariables>
+  ) => TrelonMutationOptions<AdapterOutput<TResponse>, TVariables>;
+  mutationKey: (options?: Pick<MutationCallOptions, "mutationKey">) => readonly unknown[];
+};
 
-type Decorate<F, K extends string> = K extends QueryMethodKey
-  ? TanStackQueryLeaf<F>
-  : K extends MutationMethodKey
-    ? TanStackMutationLeaf<F>
-    : F;
+type UntypedQueryMethod = (path: string) => QueryLeaf<UntypedClientArgs, ClientResponse<unknown>>;
+type UntypedMutationMethod = (
+  path: string,
+) => MutationLeaf<UntypedClientArgs, ClientResponse<unknown>>;
 
-export type TanStackQueryBranch<TClient> = TanStackQueryUtils<TClient>;
+type TypedQueryMethod<Routes extends Record<string, any>, Method extends QueryHttpMethod> = <
+  P extends PathsForMethod<Routes, Method>,
+>(
+  path: P,
+) => QueryLeaf<RouteInput<Routes[P][Method], Method>, ClientResponseFor<Routes[P][Method]>>;
 
-export type TanStackQueryUtils<TClient> = [TClient] extends [(...args: any[]) => any]
-  ? KeyLeaf
-  : {
-      [K in keyof TClient]: K extends string
-        ? TClient[K] extends AnyMethod
-          ? Decorate<TClient[K], K>
-          : K extends ClientVerb
-            ? TClient[K]
-            : TanStackQueryBranch<TClient[K]>
-        : TClient[K];
-    } & KeyLeaf;
+type TypedMutationMethod<Routes extends Record<string, any>, Method extends MutationHttpMethod> = <
+  P extends PathsForMethod<Routes, Method>,
+>(
+  path: P,
+) => MutationLeaf<RouteInput<Routes[P][Method], Method>, ClientResponseFor<Routes[P][Method]>>;
+
+type BaseQueryUtils = {
+  key: (path?: string) => readonly unknown[];
+};
+
+type UntypedQueryUtils = BaseQueryUtils & {
+  route: (prefix: string) => UntypedQueryUtils;
+} & Record<QueryMethodKey, UntypedQueryMethod> &
+  Record<MutationMethodKey, UntypedMutationMethod>;
+
+type TypedQueryUtils<Routes extends Record<string, any>> = BaseQueryUtils & {
+  route: <Prefix extends RoutePrefixes<Routes>>(
+    prefix: Prefix,
+  ) => TypedQueryUtils<SubRoutes<Routes, Prefix>>;
+} & {
+  [M in QueryHttpMethod as Lowercase<M>]: TypedQueryMethod<Routes, M>;
+} & {
+  [M in MutationHttpMethod as Lowercase<M>]: TypedMutationMethod<Routes, M>;
+};
+
+export type TanStackQueryUtils<TApp = never> = [TApp] extends [never]
+  ? UntypedQueryUtils
+  : InferRoutes<TApp> extends infer Routes
+    ? [Routes] extends [never]
+      ? UntypedQueryUtils
+      : Routes extends Record<string, any>
+        ? TypedQueryUtils<Routes>
+        : UntypedQueryUtils
+    : UntypedQueryUtils;
 
 export interface QueryUtilsOptions {
   keyPrefix?: readonly unknown[];
@@ -111,127 +132,86 @@ export type ExistingClientOptions<TClient> = QueryUtilsOptions & {
   client: TClient;
 };
 
-function buildLeafHelpers(
-  callable: (...args: never[]) => Promise<unknown>,
-  segments: readonly string[],
-  methodKey: string,
-  keyPrefix: readonly unknown[],
-): Record<PropertyKey, unknown> {
-  const baseKey = [...keyPrefix, ...buildBranchKey(segments)];
-  const key = () => [...baseKey];
-  const call = (vars: unknown, options?: ClientRequestOptions) =>
-    callable(vars as never, options as never);
+type RawClient = Record<
+  QueryMethodKey | MutationMethodKey,
+  (path: string, args?: UntypedClientArgs) => Promise<unknown>
+>;
 
-  if (QUERY_METHODS.has(methodKey)) {
-    const queryKey = (input?: ClientInput, options?: QueryCallOptions): readonly unknown[] => [
+function createScopedUtils(
+  client: RawClient,
+  keyPrefix: readonly unknown[],
+  prefix: string,
+): Record<string, unknown> {
+  const utils: Record<string, unknown> = {
+    key: (path?: string) => [
       ...keyPrefix,
-      ...buildQueryKey(segments, input, methodKey),
-      ...(options?.scope ?? []),
-    ];
-    const queryOptions = (input?: ClientInput, options?: QueryCallOptions) => ({
-      queryKey: queryKey(input, options),
-      queryFn: createQueryFn(call, input, options?.request),
-    });
-    return { key, queryKey, queryOptions };
+      ...buildBranchKey(path ? joinRoutePath(prefix, path) : prefix),
+    ],
+    route: (nextPrefix: string) =>
+      createScopedUtils(client, keyPrefix, joinRoutePath(prefix, nextPrefix)),
+  };
+
+  for (const method of QUERY_METHODS) {
+    const verb = method.toLowerCase() as QueryMethodKey;
+    utils[verb] = (path: string) => {
+      const fullPath = joinRoutePath(prefix, path);
+      const baseKey = [...keyPrefix, ...buildBranchKey(fullPath)];
+      const queryKey = (input?: ClientInput, callOpts?: QueryCallOptions): readonly unknown[] => [
+        ...keyPrefix,
+        ...buildQueryKey(fullPath, input, method),
+        ...(callOpts?.scope ?? []),
+      ];
+
+      return {
+        key: () => [...baseKey],
+        queryKey,
+        queryOptions: (input?: ClientInput, callOpts?: QueryCallOptions) => ({
+          queryKey: queryKey(input, callOpts),
+          queryFn: createQueryFn((args) => client[verb](fullPath, args), input, callOpts?.request),
+        }),
+      };
+    };
   }
 
-  if (MUTATION_METHODS.has(methodKey)) {
-    const mutationKey = (options?: Pick<MutationCallOptions, "mutationKey">) =>
-      options?.mutationKey ?? [...baseKey, methodKey];
-    const mutationOptions = (options?: MutationCallOptions<unknown>) => ({
-      mutationKey: mutationKey(options),
-      mutationFn: createMutationFn(call, options?.request, options?.mapInput),
-    });
-    return { key, mutationKey, mutationOptions };
+  for (const method of MUTATION_METHODS) {
+    const verb = method.toLowerCase() as MutationMethodKey;
+    utils[verb] = (path: string) => {
+      const fullPath = joinRoutePath(prefix, path);
+      const baseKey = [...keyPrefix, ...buildBranchKey(fullPath)];
+      const mutationKey = (callOpts?: Pick<MutationCallOptions, "mutationKey">) =>
+        callOpts?.mutationKey ?? [...baseKey, method];
+
+      return {
+        key: () => [...baseKey],
+        mutationKey,
+        mutationOptions: (callOpts?: MutationCallOptions<unknown>) => ({
+          mutationKey: mutationKey(callOpts),
+          mutationFn: createMutationFn(
+            (args) => client[verb](fullPath, args),
+            callOpts?.request,
+            callOpts?.mapInput,
+          ),
+        }),
+      };
+    };
   }
 
-  return { key };
+  return utils;
 }
 
-const LEAF_HELPERS = new Set<PropertyKey>([
-  "key",
-  "queryKey",
-  "queryOptions",
-  "mutationKey",
-  "mutationOptions",
-]);
-
-function decorateLeaf(
-  callable: (...args: never[]) => Promise<unknown>,
-  path: readonly string[],
-  methodKey: string,
-  keyPrefix: readonly unknown[],
-) {
-  const helpers = buildLeafHelpers(callable, path.slice(0, -1), methodKey, keyPrefix);
-  return new Proxy(callable as never, {
-    get(target, prop, receiver) {
-      return LEAF_HELPERS.has(prop) ? helpers[prop] : Reflect.get(target, prop, receiver);
-    },
-  });
-}
-
-export function createQueryUtils<TClient>(
+export function createQueryUtils<TClient extends { readonly "~routes"?: Record<string, any> }>(
   options: ExistingClientOptions<TClient>,
 ): TanStackQueryUtils<TClient>;
 export function createQueryUtils<TApp = never>(
   options?: ClientFactoryOptions,
-): TanStackQueryUtils<Client<TApp>>;
+): TanStackQueryUtils<TApp>;
 export function createQueryUtils(
   options: ClientFactoryOptions | ExistingClientOptions<unknown> = {},
-) {
+): TanStackQueryUtils {
   const { keyPrefix = [], ...rest } = options;
-  const client = "client" in options ? options.client : createClient(rest as CreateClientOptions);
+  const client = (
+    "client" in options ? options.client : createClient(rest as CreateClientOptions)
+  ) as RawClient;
 
-  const leaves = new WeakMap<object, unknown>();
-  const branches = new Map<string, unknown>();
-
-  function wrap(path: readonly string[], value: unknown): unknown {
-    if (typeof value === "function") {
-      const method = path[path.length - 1] ?? "";
-      if (isClientMethod(method)) {
-        const cached = leaves.get(value);
-        if (cached) return cached;
-        const leaf = decorateLeaf(value as never, path, method, keyPrefix);
-        leaves.set(value, leaf);
-        return leaf;
-      }
-      return wrapBranch(path, value as unknown as Record<string | symbol, unknown>);
-    }
-
-    return value && typeof value === "object"
-      ? wrapBranch(path, value as Record<string | symbol, unknown>)
-      : value;
-  }
-
-  function wrapBranch(path: readonly string[], target: Record<string | symbol, unknown>): unknown {
-    const id = path.join("/");
-    const cached = branches.get(id);
-    if (cached) return cached;
-
-    const baseKey = [...keyPrefix, ...buildBranchKey(path)];
-    const keyFn = () => [...baseKey];
-    const key = new Proxy(keyFn, {
-      get(fn, prop, receiver) {
-        if (typeof prop !== "string") return Reflect.get(fn, prop, receiver);
-        const child = Reflect.get(target, "key");
-        if (child == null || (typeof child !== "object" && typeof child !== "function")) {
-          return Reflect.get(fn, prop, receiver);
-        }
-        return Reflect.get(wrap([...path, "key"], child) as object, prop);
-      },
-    });
-    const branch = new Proxy(target, {
-      get(node, prop, receiver) {
-        if (prop === "key") return key;
-        if (typeof prop !== "string") return Reflect.get(node, prop, receiver);
-        const child = Reflect.get(node, prop, receiver);
-        return child === undefined ? undefined : wrap([...path, prop], child);
-      },
-    });
-
-    branches.set(id, branch);
-    return branch;
-  }
-
-  return wrap([], client) as never;
+  return createScopedUtils(client, keyPrefix, "") as TanStackQueryUtils;
 }
