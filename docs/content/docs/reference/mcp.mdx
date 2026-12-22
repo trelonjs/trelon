@@ -280,6 +280,7 @@ Every tool call builds a Web `Request` and dispatches it through `app.fetch(requ
   - `image/*` / `audio/*` → base64 image or audio content block
   - Other binary → embedded resource block with base64 `blob`
   - HTTP `>= 400` (including validation `422` and auth `401`/`403`) or thrown errors → `{ content: [{ type: "text", text }], isError: true }`
+- **Cookie transitions (`Set-Cookie`)**: MCP `CallToolResult` cannot forward HTTP `Set-Cookie` headers to the client. Cookie-based login/logout routes should be hidden with `mcp.hide()`; authenticate MCP clients with request headers (`Authorization` or pre-set `Cookie`) via `forwardHeaders`.
 
 ---
 

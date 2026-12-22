@@ -149,6 +149,8 @@ export const docsOpenGraphDescriptions: Record<string, string> = {
   "reference/plugin":
     "API reference for @trelon/plugin across Vite, Next.js, Nitro, Webpack, Rspack, Rollup, Rolldown, and Esbuild.",
   "reference/openapi": "OpenAPI 3.1 generation and Scalar API reference for @trelon/openapi.",
+  "reference/mcp":
+    "Model Context Protocol (MCP) tool exposure and Streamable HTTP plugin for @trelon/mcp.",
   "reference/cli": "Reference for trelon generate, trelon.config.ts, and CI typecheck workflows.",
   "reference/troubleshooting":
     "Map common Trelon compiler errors, runtime failures, and 4xx/5xx responses to their cause and fix.",
@@ -192,6 +194,7 @@ export const docsImageAlts: Record<string, string> = {
   "reference/client-api": "Trelon Docs: @trelon/client API Reference",
   "reference/plugin": "Trelon Docs: @trelon/plugin and Bundlers Reference",
   "reference/openapi": "Trelon Docs: @trelon/openapi OpenAPI 3.1 and Scalar Reference",
+  "reference/mcp": "Trelon Docs: @trelon/mcp Model Context Protocol Reference",
   "reference/cli": "Trelon Docs: @trelon/cli Reference",
   "reference/troubleshooting": "Trelon Docs: Troubleshooting Errors and Responses",
 };

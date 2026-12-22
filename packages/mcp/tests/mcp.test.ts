@@ -758,6 +758,76 @@ describe("serveMcp runtime plugin", () => {
     expect(fallback.status).toBe(200);
     expect(await fallback.json()).toEqual({ caught: true });
   });
+
+  it("blocks parameterized and wildcard tool calls that collide with another route", async () => {
+    const manifest: RouteManifest = {
+      routes: {
+        "/users/admin": {
+          GET: t
+            .get("/users/admin")
+            .meta(mcpMeta.hide())
+            .handler(() => ok({ handler: "hidden_admin" })),
+        },
+        "/users/:id": {
+          GET: t
+            .get("/users/:id")
+            .handler(({ req }) => ok({ handler: "users_param", id: req.params.id })),
+        },
+        "/files/internal/keys": {
+          GET: t
+            .get("/files/internal/keys")
+            .meta(mcpMeta.hide())
+            .handler(() => ok({ handler: "hidden_keys" })),
+        },
+        "/files/*": {
+          GET: t
+            .get("/files/*")
+            .handler(({ req }) => ok({ handler: "files_splat", splat: req.params._splat })),
+        },
+      },
+    };
+
+    const app = createTrelonApp(manifest, undefined, {
+      plugins: [serveMcp({ name: "collision-test", version: "1.0.0" })],
+    });
+    const transport = new StreamableHTTPClientTransport(new URL("http://localhost/.mcp"), {
+      fetch: (input, init) => Promise.resolve(app.fetch(new Request(input, init))),
+    });
+    const client = new Client({ name: "collision-client", version: "1.0.0" });
+
+    await client.connect(transport);
+    try {
+      const adminCollision = await client.callTool({
+        name: "get_users_id",
+        arguments: { id: "admin" },
+      });
+      expect(adminCollision.isError).toBe(true);
+      expect(JSON.stringify(adminCollision.content)).toContain("GET /users/admin");
+
+      const fileCollision = await client.callTool({
+        name: "get_files_wildcard",
+        arguments: { wildcard: "internal/keys" },
+      });
+      expect(fileCollision.isError).toBe(true);
+      expect(JSON.stringify(fileCollision.content)).toContain("GET /files/internal/keys");
+
+      const okUser = await client.callTool({
+        name: "get_users_id",
+        arguments: { id: "alice" },
+      });
+      expect(okUser.isError).toBeFalsy();
+      expect(okUser.structuredContent).toEqual({ handler: "users_param", id: "alice" });
+
+      const okFile = await client.callTool({
+        name: "get_files_wildcard",
+        arguments: { wildcard: "docs/a.txt" },
+      });
+      expect(okFile.isError).toBeFalsy();
+      expect(okFile.structuredContent).toEqual({ handler: "files_splat", splat: "docs/a.txt" });
+    } finally {
+      await client.close();
+    }
+  });
 });
 
 describe("@trelon/mcp/plugin CLI plugin", () => {

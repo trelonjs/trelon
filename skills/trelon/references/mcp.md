@@ -113,6 +113,7 @@ Rules:
 - Responses map cleanly: JSON objects return `content` + `structuredContent`; JSON arrays/primitives and `text/*` return `content` only; `image/*`, `audio/*`, and binary return typed content/resource blocks; `204`/`304` return `{ content: [] }`.
 - HTTP `>= 400` (including `422` validation and `401`/`403` auth) and thrown errors return `{ content: [...], isError: true }`.
 - W3C trace meta keys (`traceparent`, `tracestate`, `baggage`) and configured `forwardHeaders` are passed to dispatched routes.
+- `Set-Cookie` response headers are not propagated back to MCP clients; hide cookie-based login/logout routes with `mcp.hide()` and use header-based auth (`Authorization` or pre-set `Cookie`).
 
 ---
 

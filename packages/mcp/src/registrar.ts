@@ -78,10 +78,21 @@ export interface McpRegistered {
   readonly tools: Record<string, RegisteredTool>;
 }
 
+interface RoutePattern {
+  readonly canonicalPath: string;
+  readonly methodKey: string;
+  readonly methods: readonly string[];
+  readonly segments: readonly string[];
+  readonly trailingOptional: number;
+  readonly hasWildcard: boolean;
+  readonly staticCount: number;
+  readonly order: number;
+}
+
 interface CompiledTool {
   readonly name: string;
   readonly method: string;
-  readonly canonicalPath: string;
+  readonly pattern: RoutePattern;
   readonly title?: string | undefined;
   readonly description?: string | undefined;
   readonly inputPlan: ToolInputPlan;
@@ -112,6 +123,63 @@ function sanitizeToolName(raw: string): string {
     .replaceAll(/_\./g, "_")
     .replaceAll(/\._/g, "_")
     .replaceAll(/^[_.]+|[_.]+$/g, "");
+}
+
+function compileRoutePattern(
+  basePath: string,
+  canonicalPath: string,
+  methodKey: string,
+  routeDef: RouteDefinition,
+  order: number,
+): RoutePattern {
+  const segments = joinRoutePath(basePath, canonicalPath).split("/").filter(Boolean);
+  let trailingOptional = 0;
+  for (let i = segments.length - 1; i >= 0; i -= 1) {
+    const seg = segments[i];
+    if (!seg || !(seg.startsWith(":") && seg.endsWith("?"))) break;
+    trailingOptional += 1;
+  }
+  const hasWildcard = segments.includes("*");
+  const staticCount = segments.filter((seg) => seg !== "*" && !seg.startsWith(":")).length;
+  return {
+    canonicalPath,
+    methodKey,
+    methods: expandMethods(methodKey, routeDef),
+    segments,
+    trailingOptional,
+    hasWildcard,
+    staticCount,
+    order,
+  };
+}
+
+function matchesRoutePattern(parts: readonly string[], pattern: RoutePattern): boolean {
+  const { segments, trailingOptional } = pattern;
+
+  for (let i = 0; i < segments.length; i += 1) {
+    const seg = segments[i];
+    if (!seg) return false;
+    if (seg === "*") return true;
+    const part = parts[i];
+    if (part === undefined) {
+      return i >= segments.length - trailingOptional;
+    }
+    if (!seg.startsWith(":") && seg !== part) return false;
+  }
+
+  return parts.length === segments.length;
+}
+
+function isMoreSpecific(candidate: RoutePattern, target: RoutePattern): boolean {
+  if (candidate.hasWildcard !== target.hasWildcard) return !candidate.hasWildcard;
+  if (candidate.staticCount !== target.staticCount) {
+    return candidate.staticCount > target.staticCount;
+  }
+  return candidate.trailingOptional < target.trailingOptional;
+}
+
+function patternMatchesMethod(pattern: RoutePattern, method: string): boolean {
+  return pattern.methodKey.toUpperCase() === "ALL" || pattern.methods.includes(method);
 }
 
 function deriveToolName(
@@ -160,13 +228,12 @@ function buildUrlPath(
   pathParams: readonly PathParamSlot[],
   paramValues: Record<string, unknown>,
 ): string {
-  const slotsBySegment = [...pathParams];
   let slotIdx = 0;
   const segments: string[] = [];
 
   for (const seg of canonicalPath.split("/").filter(Boolean)) {
     if (seg === "*" || seg.startsWith(":")) {
-      const slot = slotsBySegment[slotIdx++];
+      const slot = pathParams[slotIdx++];
       const raw = slot ? paramValues[slot.key] : undefined;
       if (raw === undefined || raw === null) {
         if (slot?.optional) continue;
@@ -378,6 +445,7 @@ export class McpRegistrar {
   private readonly headersOption?: McpHeadersOption | undefined;
   private readonly forwardHeaders: readonly string[];
   private compiled?: CompiledTool[] | undefined;
+  private routePatterns: RoutePattern[] = [];
 
   constructor(manifest: RouteManifest, options: McpRegistrarOptions) {
     this.manifest = manifest;
@@ -446,18 +514,29 @@ export class McpRegistrar {
   }
 
   private async compileTools(): Promise<CompiledTool[]> {
+    const allPatterns: RoutePattern[] = [];
     const entries: Array<{
-      canonicalPath: string;
       routeDef: RouteDefinition;
-      methods: string[];
+      pattern: RoutePattern;
       mcpMeta: McpToolMeta;
       openApiMeta: OpenApiFallbackMeta;
       pathParams: PathParamSlot[];
       chain: ReturnType<typeof collectRouteChain>;
     }> = [];
 
+    let order = 0;
     for (const [canonicalPath, methodsMap] of Object.entries(this.manifest.routes)) {
       for (const [methodKey, routeDef] of Object.entries(methodsMap)) {
+        const pattern = compileRoutePattern(
+          this.basePath,
+          canonicalPath,
+          methodKey,
+          routeDef,
+          order++,
+        );
+        // Track every route (including hidden/excluded ones) so tool calls cannot collide into them.
+        allPatterns.push(pattern);
+
         const layoutIds = this.manifest.routeLayouts?.[canonicalPath]?.[methodKey] ?? [];
         const chain = collectRouteChain(this.manifest, routeDef, layoutIds);
         const mcpMeta = collectChainMcpMeta(chain);
@@ -468,9 +547,8 @@ export class McpRegistrar {
         if (methodKey.toUpperCase() === "ALL" && !routeDef.metadata?.[MCP_META_KEY]) continue;
 
         entries.push({
-          canonicalPath,
           routeDef,
-          methods: expandMethods(methodKey, routeDef),
+          pattern,
           mcpMeta,
           openApiMeta,
           pathParams: extractPathParams(canonicalPath),
@@ -478,6 +556,7 @@ export class McpRegistrar {
         });
       }
     }
+    this.routePatterns = allPatterns;
 
     const compiledGroups = await Promise.all(
       entries.map(async (entry) => {
@@ -493,10 +572,11 @@ export class McpRegistrar {
     const seen = new Map<string, CompiledTool>();
 
     for (const {
-      entry: { canonicalPath, routeDef, methods, mcpMeta, openApiMeta, pathParams },
+      entry: { routeDef, pattern, mcpMeta, openApiMeta, pathParams },
       inputPlan,
       outputSchema,
     } of compiledGroups) {
+      const { canonicalPath, methods } = pattern;
       for (const method of methods) {
         if (
           this.filter &&
@@ -522,14 +602,14 @@ export class McpRegistrar {
         const existing = seen.get(name);
         if (existing) {
           throw new TypeError(
-            `[trelon/mcp] Routes "${existing.method} ${existing.canonicalPath}" and "${method} ${canonicalPath}" share the tool name "${name}". Set a unique one with mcp.tool({ name }), or exclude one with the filter option.`,
+            `[trelon/mcp] Routes "${existing.method} ${existing.pattern.canonicalPath}" and "${method} ${canonicalPath}" share the tool name "${name}". Set a unique one with mcp.tool({ name }), or exclude one with the filter option.`,
           );
         }
 
         const compiled: CompiledTool = {
           name,
           method,
-          canonicalPath,
+          pattern,
           title: mcpMeta.title ?? openApiMeta.summary,
           description: mcpMeta.description ?? openApiMeta.description ?? openApiMeta.summary,
           inputPlan,
@@ -579,6 +659,24 @@ export class McpRegistrar {
     return headers;
   }
 
+  private findCollidingRoute(pathname: string, tool: CompiledTool): RoutePattern | undefined {
+    const parts = pathname.split("/").filter(Boolean).map(decodeURIComponent);
+    for (const pattern of this.routePatterns) {
+      if (
+        pattern.canonicalPath === tool.pattern.canonicalPath &&
+        pattern.methodKey === tool.pattern.methodKey
+      ) {
+        continue;
+      }
+      if (!patternMatchesMethod(pattern, tool.method)) continue;
+      if (!matchesRoutePattern(parts, pattern)) continue;
+      if (pattern.order < tool.pattern.order || isMoreSpecific(pattern, tool.pattern)) {
+        return pattern;
+      }
+    }
+    return undefined;
+  }
+
   private async invokeTool(
     tool: CompiledTool,
     args: unknown,
@@ -586,7 +684,18 @@ export class McpRegistrar {
   ): Promise<CallToolResult> {
     try {
       const { params, query, body } = splitToolArgs(args, tool.inputPlan);
-      const pathname = buildUrlPath(this.basePath, tool.canonicalPath, tool.pathParams, params);
+      const pathname = buildUrlPath(
+        this.basePath,
+        tool.pattern.canonicalPath,
+        tool.pathParams,
+        params,
+      );
+      const colliding = this.findCollidingRoute(pathname, tool);
+      if (colliding) {
+        return toErrorResult(
+          `Path "${pathname}" collides with route "${colliding.methodKey} ${colliding.canonicalPath}" and cannot be invoked through tool "${tool.name}".`,
+        );
+      }
       const url = new URL(pathname, extractOrigin(ctx));
       appendQueryParams(url.searchParams, query);
 
