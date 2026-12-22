@@ -27,6 +27,7 @@
     "reference/client-api",
     "reference/plugin",
     "reference/openapi",
+    "reference/mcp",
     "reference/troubleshooting"
   ]
 }

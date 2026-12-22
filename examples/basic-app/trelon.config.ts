@@ -1,4 +1,5 @@
 import { defineConfig } from "@trelon/cli";
+import { mcp } from "@trelon/mcp/plugin";
 import { openapi } from "@trelon/openapi/plugin";
 
 export default defineConfig({
@@ -16,6 +17,10 @@ export default defineConfig({
           scheme: "bearer",
         },
       },
+    }),
+    mcp({
+      name: "Trelon Basic App",
+      version: "0.0.1",
     }),
   ],
 });

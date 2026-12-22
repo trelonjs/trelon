@@ -1,0 +1,100 @@
+{
+  "name": "@trelon/mcp",
+  "version": "0.4.1",
+  "description": "Model Context Protocol (MCP) integration and plugin for Trelon",
+  "keywords": [
+    "agents",
+    "ai",
+    "mcp",
+    "model-context-protocol",
+    "standard-schema",
+    "tools",
+    "trelon",
+    "typescript"
+  ],
+  "license": "ISC",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/trelonjs/trelon.git",
+    "directory": "packages/mcp"
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./plugin": {
+      "types": "./dist/plugin-entry.d.ts",
+      "default": "./dist/plugin-entry.js"
+    },
+    "./runtime": {
+      "types": "./dist/runtime.d.ts",
+      "default": "./dist/runtime.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org"
+  },
+  "scripts": {
+    "clean": "rimraf dist",
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit -p tsconfig.json && attw --pack . --profile esm-only",
+    "test": "vitest run",
+    "lint": "oxlint .",
+    "prepublishOnly": "pnpm run build"
+  },
+  "dependencies": {
+    "@standard-community/standard-openapi": "^0.2.12",
+    "@standard-schema/spec": "catalog:",
+    "pathe": "^2.0.3"
+  },
+  "devDependencies": {
+    "@arethetypeswrong/cli": "catalog:",
+    "@modelcontextprotocol/client": "^2.4.0",
+    "@modelcontextprotocol/server": "^2.6.0",
+    "@trelon/cli": "workspace:*",
+    "@trelon/router": "workspace:*",
+    "@trelon/utils": "workspace:*",
+    "hono": "catalog:",
+    "publint": "catalog:",
+    "rimraf": "^6.1.4",
+    "tsdown": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:",
+    "zod": "^4.6.7"
+  },
+  "peerDependencies": {
+    "@modelcontextprotocol/server": ">=2.0.0",
+    "@trelon/cli": ">=0.4.2",
+    "@trelon/router": ">=0.4.1",
+    "hono": ">=4.12.5"
+  },
+  "peerDependenciesMeta": {
+    "@modelcontextprotocol/server": {
+      "optional": true
+    },
+    "@trelon/cli": {
+      "optional": true
+    },
+    "@trelon/router": {
+      "optional": true
+    },
+    "hono": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}

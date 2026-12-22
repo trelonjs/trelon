@@ -1,0 +1,62 @@
+# @trelon/mcp
+
+Model Context Protocol (MCP) integration and plugin for Trelon. Expose your file-based Trelon routes as MCP tools without duplicating validation schemas, middleware, or handlers.
+
+## Installation
+
+```bash
+npm install @trelon/mcp @modelcontextprotocol/server
+# or
+pnpm add @trelon/mcp @modelcontextprotocol/server
+```
+
+## Usage
+
+Enable the plugin in `trelon.config.ts` to mount an MCP Streamable HTTP endpoint at `/.mcp` (under your app's `basePath`):
+
+```ts
+import { defineConfig } from "@trelon/cli";
+import { mcp } from "@trelon/mcp/plugin";
+
+export default defineConfig({
+  plugins: [
+    mcp({
+      name: "my-api",
+      version: "1.0.0",
+    }),
+  ],
+});
+```
+
+Annotate routes, layouts, or middlewares with `mcp.tool(...)` or `mcp.hide()` from `@trelon/mcp`. Unspecified fields fall back to `@trelon/openapi` metadata when present:
+
+```ts
+import { mcp } from "@trelon/mcp";
+import { t } from "@trelon/router";
+import { ok } from "@trelon/router/reply";
+import { z } from "zod";
+
+export default t
+  .delete("/planets/:id")
+  .meta(
+    mcp.tool({
+      name: "delete_planet",
+      title: "Delete planet",
+      description: "Permanently deletes a planet.",
+      annotations: { destructiveHint: true, openWorldHint: false },
+    }),
+  )
+  .params(z.object({ id: z.string() }))
+  .returns({ 200: z.object({ deleted: z.boolean() }) })
+  .handler(() => ok({ deleted: true }));
+```
+
+Subpath exports:
+
+- `@trelon/mcp` — `mcp.tool(...)`, `mcp.hide()`, `getMcpToolMeta()`, `MCP_META_KEY`, and metadata types
+- `@trelon/mcp/plugin` — `mcp(options?)` `TrelonPlugin` for `trelon.config.ts`
+- `@trelon/mcp/runtime` — `serveMcp(options?)` runtime plugin and `McpRegistrar` for custom HTTP or stdio servers
+
+## License
+
+[ISC](https://github.com/trelonjs/trelon/blob/main/LICENSE)

@@ -10,6 +10,7 @@
       "@trelon/client",
       "@trelon/tanstack-query",
       "@trelon/openapi",
+      "@trelon/mcp",
       "create-trelon"
     ]
   ],

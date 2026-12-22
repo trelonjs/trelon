@@ -111,6 +111,12 @@ export function createTrelonApp(
     return c.text((err as Error)?.message || "Internal Server Error", 500);
   });
 
+  if (appOptions?.plugins) {
+    for (const plugin of appOptions.plugins) {
+      plugin.mount(app, { basePath, trelon, manifest });
+    }
+  }
+
   for (const [routePath, methods] of Object.entries(manifest.routes)) {
     for (const [methodKey, routeDefinition] of Object.entries(methods)) {
       const layoutIds = manifest.routeLayouts?.[routePath]?.[methodKey];
@@ -171,12 +177,6 @@ export function createTrelonApp(
       } else {
         app.on(method, targetPath, routeHandler);
       }
-    }
-  }
-
-  if (appOptions?.plugins) {
-    for (const plugin of appOptions.plugins) {
-      plugin.mount(app, { basePath, trelon });
     }
   }
 
