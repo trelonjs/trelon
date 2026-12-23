@@ -59,14 +59,15 @@ describe("buildQueryKey", () => {
     expect(key).toEqual(["users", ["id", "u1"], ["zeta", "1"]]);
   });
 
-  it("keeps the splat segment in place with its bound value", () => {
+  it("keeps the splat segment in place with its bound _splat value", () => {
     expect(buildQueryKey("/files/*", { param: { _splat: "a/b.txt" } })).toEqual([
       "files",
       ["_splat", "a/b.txt"],
     ]);
     expect(buildQueryKey("/files/*", { param: { "*": "a/b.txt" } })).toEqual([
       "files",
-      ["_splat", "a/b.txt"],
+      ["_splat"],
+      ["*", "a/b.txt"],
     ]);
   });
 
@@ -246,30 +247,59 @@ describe("createQueryUtils", () => {
     expect(captured[0]?.url).toBe("http://api.test/users?page=2");
   });
 
-  it("merges input headers, request headers, request init, and AbortSignal", async () => {
-    const { client, captured } = makeClient(() => jsonOk({ ok: true }));
-    const $ = createQueryUtils({ client });
+  it("lets input headers override global client headers and preserves globals when undefined", async () => {
+    const captured: Captured[] = [];
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input.toString();
+      captured.push({ url, init });
+      return jsonOk({ ok: true });
+    });
+    const $ = createQueryUtils<typeof manifest>({
+      baseUrl: "http://api.test",
+      headers: { "x-global": "1", "x-shared": "from-global" },
+      fetch: fetchImpl as unknown as typeof fetch,
+    });
     const controller = new AbortController();
 
-    const options = $.get("/users").queryOptions(
-      { headers: { "x-input": "1", "x-shared": "from-input" } },
-      {
-        request: {
-          headers: { "x-request": "2", "x-shared": "from-request" },
-          init: { cache: "no-store" },
-        },
-      },
-    );
+    await $.get("/users")
+      .queryOptions({ headers: { "x-input": "2", "x-shared": "from-input" } })
+      .queryFn({ signal: controller.signal });
 
-    await options.queryFn({ signal: controller.signal });
-    const init = captured[0]?.init;
-    expect(init?.signal).toBe(controller.signal);
-    expect(init?.cache).toBe("no-store");
-    expect(init?.headers).toEqual({
-      "x-input": "1",
-      "x-request": "2",
-      "x-shared": "from-request",
+    expect(captured[0]?.init?.signal).toBe(controller.signal);
+    expect(captured[0]?.init?.headers).toEqual({
+      "x-global": "1",
+      "x-input": "2",
+      "x-shared": "from-input",
     });
+
+    await $.post("/users")
+      .mutationOptions()
+      .mutationFn({ body: { name: "Ann" }, headers: undefined } as any, {});
+    expect(captured[1]?.init?.headers).toMatchObject({
+      "x-global": "1",
+      "x-shared": "from-global",
+    });
+  });
+
+  it("preserves getter-backed input fields and drops stray transport keys", async () => {
+    const { client, captured } = makeClient(() => jsonOk({ ok: true }));
+    const $ = createQueryUtils({ client });
+    const strayFetch = vi.fn(async () => jsonOk({ wrong: true }));
+
+    class UserInput {
+      get param() {
+        return { id: "u1" };
+      }
+    }
+
+    await $.get("/users/:id").queryOptions(new UserInput()).queryFn({});
+    expect(captured[0]?.url).toBe("http://api.test/users/u1");
+
+    await $.post("/users")
+      .mutationOptions()
+      .mutationFn({ body: { name: "Ann" }, fetch: strayFetch } as any, {});
+    expect(strayFetch).not.toHaveBeenCalled();
+    expect(captured[1]?.url).toBe("http://api.test/users");
   });
 
   it("throws TrelonQueryError on a non-2xx status", async () => {
@@ -295,12 +325,20 @@ describe("createQueryUtils", () => {
     }
   });
 
-  it("maps mutation variables through mapInput and lets variables override default request headers", async () => {
-    const { client, captured } = makeClient(() => jsonOk({ id: "u1" }));
-    const $ = createQueryUtils({ client });
+  it("maps mutation variables through mapInput and lets mapped headers override global headers", async () => {
+    const captured: Captured[] = [];
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input.toString();
+      captured.push({ url, init });
+      return jsonOk({ id: "u1" });
+    });
+    const $ = createQueryUtils<typeof manifest>({
+      baseUrl: "http://api.test",
+      headers: { "x-default": "1", "x-shared": "default" },
+      fetch: fetchImpl as unknown as typeof fetch,
+    });
 
     const options = $.post("/users").mutationOptions({
-      request: { headers: { "x-default": "1", "x-shared": "default" } },
       mapInput: (variables: { name: string }) => ({
         body: variables,
         headers: { "x-shared": "override" },

@@ -50,7 +50,6 @@ describe("url utils", () => {
       "files",
       "images%2Fcat.png",
     ]);
-    expect(applyPathParams("/files/*", { "*": "file.txt" })).toEqual(["files", "file.txt"]);
     expect(applyPathParams("/.well-known/jwks", undefined)).toEqual([".well-known", "jwks"]);
     expect(applyPathParams("/annual_report", undefined)).toEqual(["annual_report"]);
     expect(applyPathParams("/annual-report", undefined)).toEqual(["annual-report"]);
@@ -60,6 +59,9 @@ describe("url utils", () => {
   it("throws descriptive error when required path params are missing", () => {
     expect(() => applyPathParams("/users/:id", {})).toThrow('Missing path param "id"');
     expect(() => applyPathParams("/files/*", {})).toThrow('Missing path param "_splat"');
+    expect(() => applyPathParams("/files/*", { "*": "file.txt" })).toThrow(
+      'Missing path param "_splat"',
+    );
   });
 
   it("builds full URLs from baseUrl, path, params, and query", () => {

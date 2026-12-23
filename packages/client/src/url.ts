@@ -21,7 +21,7 @@ export function applyPathParams(
     if (!isDynamicSegment(segment)) return segment;
 
     const name = segmentParamName(segment);
-    const val = name === "_splat" ? (param?._splat ?? param?.["*"]) : param?.[name];
+    const val = param?.[name];
     if (val === undefined || val === null) throw new Error(`Missing path param "${name}"`);
     return encodeURIComponent(String(val));
   });

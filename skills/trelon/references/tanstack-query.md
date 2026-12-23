@@ -33,7 +33,7 @@ export const api = createQueryUtils<AppManifest>({ baseUrl: "/api" });
 ## 2. Queries
 
 `get` and `query` return `{ key, queryKey, queryOptions }`. `queryOptions(input?, options?)` and
-`queryKey(input?, options?)` take `options?: { request?: ClientRequestOptions, scope?: readonly unknown[] }`
+`queryKey(input?, options?)` take `options?: { scope?: readonly unknown[] }`
 (`scope` segments append last, e.g. a tenant id):
 
 ```tsx
@@ -41,9 +41,9 @@ const { data } = useQuery(api.get("/users/:id").queryOptions({ param: { id } }))
 ```
 
 The `input` argument is required exactly when the route schema requires `param`, `query`, or
-`body`; input-free routes allow `queryOptions()` with nothing. `queryFn` merges `input`,
-`options.request`, and TanStack's `AbortSignal` into the single second argument of
-`client.<verb>(path, args)`, unwraps the response with `safe()`, and normalizes an `undefined`
+`body`; input-free routes allow `queryOptions()` with nothing. `input.headers` overrides global
+headers configured on `createQueryUtils()` / `createClient()`. `queryFn` forwards TanStack's
+`AbortSignal` into `init.signal`, unwraps the response with `safe()`, and normalizes an `undefined`
 success payload to `null` (`QueryValue<TData>`) — TanStack Query v5 rejects `undefined` as query
 data.
 
@@ -53,7 +53,7 @@ data.
 
 `post`, `put`, `patch`, and `delete` return `{ key, mutationKey, mutationOptions }`.
 `mutationOptions(options?)` and `mutationKey(options?)` take
-`options?: { request?, mutationKey?, mapInput? }`. Default variables are the pure route input
+`options?: { mutationKey?, mapInput? }`. Default variables are the pure route input
 (`{ param?, query?, body?, headers? }`, without transport options); with `mapInput`, variables are
 inferred from its parameter instead. Default `mutationKey` is
 `[...keyPrefix, ...pathSegments, "VERB"]`.

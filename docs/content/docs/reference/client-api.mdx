@@ -116,7 +116,7 @@ The second argument is mandatory whenever the route schema requires `param`, `qu
 Paths are passed verbatim with zero character rewriting:
 
 - **Dynamic Parameters (`:id`)**: `api.get("/users/:id", { param: { id: "123" } })`
-- **Wildcards (`*`)**: `api.get("/assets/*", { param: { _splat: "image.png" } })` (also accepts `"*"`)
+- **Wildcards (`*`)**: `api.get("/assets/*", { param: { _splat: "image.png" } })`
 - **Leading Dots (`/.well-known/jwks`)**: `api.get("/.well-known/jwks")`
 - **Leading Underscores (`/_health`)**: `api.get("/_health")`
 - **Hyphens vs Underscores**: `api.get("/annual-report")` and `api.get("/annual_report")` stay distinct

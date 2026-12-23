@@ -74,13 +74,12 @@ async function executeRequest(
   };
 
   if (onRequest) {
-    const req = new Request(url, init);
-    const intercepted = await onRequest(req);
+    const intercepted = await onRequest(new Request(url, init));
     if (intercepted instanceof Response) return intercepted;
     if (intercepted instanceof Request) {
       return finalize(await fetchImpl(intercepted), intercepted);
     }
-    return finalize(await fetchImpl(url, init), req);
+    return finalize(await fetchImpl(url, init));
   }
 
   return finalize(await fetchImpl(url, init));

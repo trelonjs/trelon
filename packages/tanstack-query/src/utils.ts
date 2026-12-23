@@ -1,6 +1,5 @@
 import { createClient } from "@trelon/client";
 import type {
-  ClientRequestOptions,
   ClientResponse,
   ClientResponseFor,
   CreateClientOptions,
@@ -48,14 +47,12 @@ export type QueryArgs<TInput> =
     : [input?: TInput, options?: QueryCallOptions];
 
 export type QueryCallOptions = {
-  request?: ClientRequestOptions;
   scope?: readonly unknown[];
 };
 
 export type MutationArgs<TVariables> = [options?: MutationCallOptions<TVariables>];
 
 export type MutationCallOptions<TVariables = ClientInput> = {
-  request?: ClientRequestOptions;
   mutationKey?: readonly unknown[];
   mapInput?: (variables: TVariables) => ClientInput;
 };
@@ -167,7 +164,7 @@ function createScopedUtils(
         queryKey,
         queryOptions: (input?: ClientInput, callOpts?: QueryCallOptions) => ({
           queryKey: queryKey(input, callOpts),
-          queryFn: createQueryFn((args) => client[verb](fullPath, args), input, callOpts?.request),
+          queryFn: createQueryFn((args) => client[verb](fullPath, args), input),
         }),
       };
     };
@@ -186,11 +183,7 @@ function createScopedUtils(
         mutationKey,
         mutationOptions: (callOpts?: MutationCallOptions<unknown>) => ({
           mutationKey: mutationKey(callOpts),
-          mutationFn: createMutationFn(
-            (args) => client[verb](fullPath, args),
-            callOpts?.request,
-            callOpts?.mapInput,
-          ),
+          mutationFn: createMutationFn((args) => client[verb](fullPath, args), callOpts?.mapInput),
         }),
       };
     };

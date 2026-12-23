@@ -1,13 +1,7 @@
-import {
-  safe,
-  type ClientRequestOptions,
-  type HttpMethodName,
-  type UntypedClientArgs,
-} from "@trelon/client";
+import { safe, type HttpMethodName, type UntypedClientArgs } from "@trelon/client";
 import {
   buildQueryEntries,
   isDynamicSegment,
-  resolveHeaders,
   segmentParamName,
   splitPath,
   type HeaderValue,
@@ -46,9 +40,6 @@ export type QueryValue<TData> =
   | Exclude<TData, undefined>
   | (undefined extends TData ? null : never);
 
-const SPLAT_SEGMENT = "*";
-const SPLAT_PARAM = "_splat";
-
 const byKey = ([a]: readonly [string, unknown], [b]: readonly [string, unknown]) =>
   a < b ? -1 : a > b ? 1 : 0;
 
@@ -80,7 +71,7 @@ function resolvePath(
     }
 
     const name = segmentParamName(segment);
-    const raw = param?.[name] ?? (name === SPLAT_PARAM ? param?.[SPLAT_SEGMENT] : undefined);
+    const raw = param?.[name];
 
     if (raw === undefined || raw === null) {
       pathKey.push([name]);
@@ -89,7 +80,6 @@ function resolvePath(
 
     pathKey.push([name, String(raw)]);
     bound.add(name);
-    if (name === SPLAT_PARAM) bound.add(SPLAT_SEGMENT);
   }
 
   return { pathKey, bound };
@@ -141,28 +131,19 @@ export class TrelonQueryError<TBody = unknown> extends Error {
   }
 }
 
-function mergeCallArgs(
-  base: UntypedClientArgs | undefined,
-  override: UntypedClientArgs | undefined,
+function toClientArgs(
+  input: ClientInput | undefined,
   signal?: AbortSignal,
 ): UntypedClientArgs | undefined {
-  if (!base && !override && !signal) return undefined;
+  if (!input && !signal) return undefined;
 
-  const merged: UntypedClientArgs = { ...base, ...override };
-
-  if (base?.headers && override?.headers) {
-    merged.headers = () => resolveHeaders(base.headers, override.headers);
-  }
-
-  if (base?.init || override?.init || signal) {
-    merged.init = {
-      ...base?.init,
-      ...override?.init,
-      ...(signal ? { signal } : {}),
-    };
-  }
-
-  return merged;
+  const args: UntypedClientArgs = {};
+  if (input?.param !== undefined) args.param = input.param;
+  if (input?.query !== undefined) args.query = input.query;
+  if (input?.body !== undefined) args.body = input.body;
+  if (input?.headers !== undefined) args.headers = input.headers;
+  if (signal) args.init = { signal };
+  return args;
 }
 
 async function unwrap(response: Response): Promise<unknown> {
@@ -174,10 +155,9 @@ async function unwrap(response: Response): Promise<unknown> {
 export function createQueryFn<TData>(
   request: (args?: UntypedClientArgs) => Promise<unknown>,
   input: ClientInput | undefined,
-  baseOptions?: ClientRequestOptions,
 ): (context: QueryFunctionContext) => Promise<QueryValue<TData>> {
   return async ({ signal }) => {
-    const response = (await request(mergeCallArgs(input, baseOptions, signal))) as Response;
+    const response = (await request(toClientArgs(input, signal))) as Response;
     const data = await unwrap(response);
     return (data === undefined ? null : data) as QueryValue<TData>;
   };
@@ -185,12 +165,11 @@ export function createQueryFn<TData>(
 
 export function createMutationFn<TData, TVariables>(
   request: (args?: UntypedClientArgs) => Promise<unknown>,
-  baseOptions?: ClientRequestOptions,
   mapInput?: (variables: TVariables) => ClientInput,
 ): (variables: TVariables, context?: MutationFunctionContext) => Promise<TData> {
   return async (variables) => {
     const input = mapInput ? mapInput(variables) : (variables as ClientInput | undefined);
-    const response = (await request(mergeCallArgs(baseOptions, input))) as Response;
+    const response = (await request(toClientArgs(input))) as Response;
     return (await unwrap(response)) as TData;
   };
 }

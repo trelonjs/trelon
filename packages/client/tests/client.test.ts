@@ -160,8 +160,9 @@ describe("createClient unit tests", () => {
       req.headers.set("x-intercepted", "true");
     });
 
-    const onResponse = vi.fn((res: Response) => {
+    const onResponse = vi.fn((res: Response, req: Request) => {
       expect(res.headers.get("x-custom-res")).toBe("123");
+      expect(req.headers.get("x-intercepted")).toBeNull();
     });
 
     const client = createClient({

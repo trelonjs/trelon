@@ -285,22 +285,16 @@ await queryClient.prefetchQuery(api.get("/users/:id").queryOptions({ param: { id
 queryClient.setQueryData(api.get("/users/:id").queryKey({ param: { id } }), user);
 ```
 
-Pass the client's `fetch` override when prefetching in-process, for example in a test or an SSR pass that calls the app directly:
-
-```ts
-api
-  .get("/users")
-  .queryOptions(
-    { query: { page: "1" } },
-    { request: { fetch: (input, init) => app.fetch(new Request(input, init)) } },
-  );
-```
-
-`input` is the URL the client built, and `new Request(...)` needs an **absolute** URL — a relative one such as `"/api/users"` throws a `TypeError`. So the override works with an absolute `baseUrl`:
+Pass the client's `fetch` override to `createQueryUtils()` when prefetching in-process, for example in a test or an SSR pass that calls the app directly:
 
 ```ts title="src/lib/api.ts"
-export const api = createQueryUtils<AppManifest>({ baseUrl: "http://localhost:3000/api" });
+export const api = createQueryUtils<AppManifest>({
+  baseUrl: "http://localhost:3000/api",
+  fetch: (input, init) => app.fetch(new Request(input, init)),
+});
 ```
+
+`input` is the URL the client built, and `new Request(...)` needs an **absolute** URL — a relative one such as `"/api/users"` throws a `TypeError`.
 
 <Callout type="warn" title="Interceptors need an absolute baseUrl">
   `onRequest` and `onResponse` receive a `Request`, and the client builds it from the final URL. In
@@ -313,20 +307,14 @@ export const api = createQueryUtils<AppManifest>({ baseUrl: "http://localhost:30
 
 If you keep a relative `baseUrl` (the usual choice behind a proxy or in the browser), resolve it before constructing the `Request`:
 
-```ts
-api.get("/users").queryOptions(
-  { query: { page: "1" } },
-  {
-    request: {
-      fetch: (input, init) =>
-        app.fetch(
-          input instanceof Request
-            ? input
-            : new Request(new URL(input, "http://localhost:3000"), init),
-        ),
-    },
-  },
-);
+```ts title="src/lib/api.ts"
+export const api = createQueryUtils<AppManifest>({
+  baseUrl: "/api",
+  fetch: (input, init) =>
+    app.fetch(
+      input instanceof Request ? input : new Request(new URL(input, "http://localhost:3000"), init),
+    ),
+});
 ```
 
 ---
