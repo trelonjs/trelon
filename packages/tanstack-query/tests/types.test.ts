@@ -150,6 +150,16 @@ describe("route() sub-clients", () => {
     // @ts-expect-error - unknown prefix
     void $.route("/missing");
   });
+
+  it("rejects transport options on untyped query and mutation helpers", () => {
+    const untyped = createQueryUtils({ baseUrl: "http://api.test" });
+    // @ts-expect-error - transport options are factory-only
+    void untyped.get("/users").queryOptions({ fetch: globalThis.fetch });
+    const mutation = untyped.post("/users").mutationOptions();
+    type Variables = Parameters<typeof mutation.mutationFn>[0];
+    expectTypeOf<Variables>().not.toHaveProperty("fetch");
+    expectTypeOf<Variables>().not.toHaveProperty("init");
+  });
 });
 
 describe("mutationKey() typing", () => {

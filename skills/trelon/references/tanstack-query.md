@@ -27,6 +27,8 @@ export const api = createQueryUtils<AppManifest>({ baseUrl: "/api" });
   interceptors. Factory options and `{ client }` are mutually exclusive.
 - Scope helpers to a prefix (nestable, supports `:param` segments with params enforced at the call
   site): `const users = api.route("/users"); users.get("/:id").queryOptions({ param: { id } }); users.key()`.
+  Passing a pre-scoped client (`createQueryUtils({ client: client.route("/users") })`) automatically
+  preserves its prefix in query/mutation keys without double-prefixing URLs.
 
 ---
 

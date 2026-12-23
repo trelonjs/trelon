@@ -11,6 +11,7 @@ import type {
   SubRoutes,
   UntypedClientArgs,
 } from "@trelon/client";
+import { CLIENT_PREFIX_KEY } from "@trelon/client/internal";
 import { joinRoutePath } from "@trelon/utils";
 
 import {
@@ -73,10 +74,8 @@ export type MutationLeaf<TInput, TResponse> = KeyLeaf & {
   mutationKey: (options?: Pick<MutationCallOptions, "mutationKey">) => readonly unknown[];
 };
 
-type UntypedQueryMethod = (path: string) => QueryLeaf<UntypedClientArgs, ClientResponse<unknown>>;
-type UntypedMutationMethod = (
-  path: string,
-) => MutationLeaf<UntypedClientArgs, ClientResponse<unknown>>;
+type UntypedQueryMethod = (path: string) => QueryLeaf<ClientInput, ClientResponse<unknown>>;
+type UntypedMutationMethod = (path: string) => MutationLeaf<ClientInput, ClientResponse<unknown>>;
 
 type TypedQueryMethod<Routes extends Record<string, any>, Method extends QueryHttpMethod> = <
   P extends PathsForMethod<Routes, Method>,
@@ -137,25 +136,28 @@ type RawClient = Record<
 function createScopedUtils(
   client: RawClient,
   keyPrefix: readonly unknown[],
+  baseRoutePrefix: string,
   prefix: string,
 ): Record<string, unknown> {
+  const fullPrefix = baseRoutePrefix ? joinRoutePath(baseRoutePrefix, prefix) : prefix;
   const utils: Record<string, unknown> = {
     key: (path?: string) => [
       ...keyPrefix,
-      ...buildBranchKey(path ? joinRoutePath(prefix, path) : prefix),
+      ...buildBranchKey(path ? joinRoutePath(fullPrefix, path) : fullPrefix),
     ],
     route: (nextPrefix: string) =>
-      createScopedUtils(client, keyPrefix, joinRoutePath(prefix, nextPrefix)),
+      createScopedUtils(client, keyPrefix, baseRoutePrefix, joinRoutePath(prefix, nextPrefix)),
   };
 
   for (const method of QUERY_METHODS) {
     const verb = method.toLowerCase() as QueryMethodKey;
     utils[verb] = (path: string) => {
-      const fullPath = joinRoutePath(prefix, path);
-      const baseKey = [...keyPrefix, ...buildBranchKey(fullPath)];
+      const clientPath = joinRoutePath(prefix, path);
+      const keyPath = baseRoutePrefix ? joinRoutePath(baseRoutePrefix, clientPath) : clientPath;
+      const baseKey = [...keyPrefix, ...buildBranchKey(keyPath)];
       const queryKey = (input?: ClientInput, callOpts?: QueryCallOptions): readonly unknown[] => [
         ...keyPrefix,
-        ...buildQueryKey(fullPath, input, method),
+        ...buildQueryKey(keyPath, input, method),
         ...(callOpts?.scope ?? []),
       ];
 
@@ -164,7 +166,7 @@ function createScopedUtils(
         queryKey,
         queryOptions: (input?: ClientInput, callOpts?: QueryCallOptions) => ({
           queryKey: queryKey(input, callOpts),
-          queryFn: createQueryFn((args) => client[verb](fullPath, args), input),
+          queryFn: createQueryFn((args) => client[verb](clientPath, args), input),
         }),
       };
     };
@@ -173,8 +175,9 @@ function createScopedUtils(
   for (const method of MUTATION_METHODS) {
     const verb = method.toLowerCase() as MutationMethodKey;
     utils[verb] = (path: string) => {
-      const fullPath = joinRoutePath(prefix, path);
-      const baseKey = [...keyPrefix, ...buildBranchKey(fullPath)];
+      const clientPath = joinRoutePath(prefix, path);
+      const keyPath = baseRoutePrefix ? joinRoutePath(baseRoutePrefix, clientPath) : clientPath;
+      const baseKey = [...keyPrefix, ...buildBranchKey(keyPath)];
       const mutationKey = (callOpts?: Pick<MutationCallOptions, "mutationKey">) =>
         callOpts?.mutationKey ?? [...baseKey, method];
 
@@ -183,7 +186,10 @@ function createScopedUtils(
         mutationKey,
         mutationOptions: (callOpts?: MutationCallOptions<unknown>) => ({
           mutationKey: mutationKey(callOpts),
-          mutationFn: createMutationFn((args) => client[verb](fullPath, args), callOpts?.mapInput),
+          mutationFn: createMutationFn(
+            (args) => client[verb](clientPath, args),
+            callOpts?.mapInput,
+          ),
         }),
       };
     };
@@ -204,7 +210,8 @@ export function createQueryUtils(
   const { keyPrefix = [], ...rest } = options;
   const client = (
     "client" in options ? options.client : createClient(rest as CreateClientOptions)
-  ) as RawClient;
+  ) as RawClient & { [CLIENT_PREFIX_KEY]?: string };
+  const clientRoutePrefix = client[CLIENT_PREFIX_KEY] ?? "";
 
-  return createScopedUtils(client, keyPrefix, "") as TanStackQueryUtils;
+  return createScopedUtils(client, keyPrefix, clientRoutePrefix, "") as TanStackQueryUtils;
 }

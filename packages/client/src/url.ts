@@ -1,5 +1,7 @@
 import { stripTrailingSlashes } from "@trelon/utils";
 
+export const CLIENT_PREFIX_KEY = Symbol.for("trelon.client.prefix");
+
 export function splitPath(path: string): string[] {
   return path.split("/").filter(Boolean);
 }

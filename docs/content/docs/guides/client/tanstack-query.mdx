@@ -65,6 +65,18 @@ const user = users.route("/:id");
 useQuery(user.get("/posts").queryOptions({ param: { id } })); // key: ["users", ["id", id], "posts", "GET"]
 ```
 
+You can also wrap a pre-scoped client directly — its route prefix is automatically preserved in every query and mutation key without double-prefixing the URL:
+
+```ts
+import { createClient } from "@trelon/client";
+import { createQueryUtils } from "@trelon/tanstack-query";
+
+const client = createClient<AppManifest>({ baseUrl: "/api" });
+export const usersApi = createQueryUtils({ client: client.route("/users") });
+
+usersApi.get("/:id").queryKey({ param: { id: "u1" } }); // ["users", ["id", "u1"], "GET"]
+```
+
 ---
 
 ## 3. Queries

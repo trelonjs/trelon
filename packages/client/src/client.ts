@@ -12,7 +12,7 @@ import type {
   CreateClientOptions,
   UntypedClientArgs,
 } from "./types.js";
-import { buildUrl, resolveHeaders } from "./url.js";
+import { buildUrl, CLIENT_PREFIX_KEY, resolveHeaders } from "./url.js";
 
 function encodeBody(
   method: HttpMethodName,
@@ -89,6 +89,8 @@ function createVerbClient(options: CreateClientOptions, prefix: string): Record<
   const client: Record<string, unknown> = {
     route: (nextPrefix: string) => createVerbClient(options, joinRoutePath(prefix, nextPrefix)),
   };
+
+  Object.defineProperty(client, CLIENT_PREFIX_KEY, { value: prefix });
 
   for (const method of HTTP_METHODS) {
     const key = method.toLowerCase() as ClientMethodName;

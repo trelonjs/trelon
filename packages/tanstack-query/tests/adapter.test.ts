@@ -425,6 +425,24 @@ describe("createQueryUtils", () => {
       .queryFn({});
     expect(captured[0]?.url).toBe("http://api.test/users/u1");
   });
+
+  it("includes a pre-scoped client's route prefix in keys without double-prefixing URLs", async () => {
+    const { client, captured } = makeClient(() => jsonOk({ ok: true }));
+    const users = createQueryUtils({ client: client.route("/users"), keyPrefix: ["api"] });
+
+    expect(users.key()).toEqual(["api", "users"]);
+    expect(users.get("/:id").queryKey({ param: { id: "u1" } })).toEqual([
+      "api",
+      "users",
+      ["id", "u1"],
+      "GET",
+    ]);
+    await users
+      .get("/:id")
+      .queryOptions({ param: { id: "u1" } })
+      .queryFn({});
+    expect(captured[0]?.url).toBe("http://api.test/users/u1");
+  });
 });
 
 describe("client factory form", () => {
