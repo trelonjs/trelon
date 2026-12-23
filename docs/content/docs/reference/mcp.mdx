@@ -264,7 +264,7 @@ Metadata is collected outer-to-inner across the route chain:
 - If two facets share a property name (for example, `id` in both `.params()` and `.body()`), the input schema automatically falls back to a faceted object: `{ params, query, body }`.
 - Non-object bodies (such as arrays or strings) are placed under a `body` property when that key does not collide.
 - Trailing optional path params (`:category?`) stay optional and are omitted from the URL when not provided. Wildcards (`*`) map to `wildcard`.
-- `outputSchema` is derived from the route's primary `2xx` `.returns()` schema (preferring `200`, skipping `204`/`304`), and omitted when absent or non-object (MCP requires `outputSchema.type === "object"`).
+- `outputSchema` is an object-rooted schema emitted only when a single `2xx` object `.returns()` schema is declared (omitted when absent, non-object, multi-`2xx`, or when `204`/`304` is declared).
 - Schemas are wrapped as passthrough Standard Schemas so `@modelcontextprotocol/server` advertises them verbatim while Trelon's own pipeline performs all runtime validation.
 
 ---
@@ -284,6 +284,7 @@ Every tool call builds a Web `Request` and dispatches it through `app.fetch(requ
   - Other binary → embedded resource block with base64 `blob`
   - HTTP `>= 400` (including validation `422` and auth `401`/`403`) or thrown errors → `{ content: [{ type: "text", text }], isError: true }`
 - **Cookie transitions (`Set-Cookie`)**: MCP `CallToolResult` cannot forward HTTP `Set-Cookie` headers to the client. Cookie-based login/logout routes should be hidden with `mcp.hide()`; authenticate MCP clients with request headers (`Authorization` or pre-set `Cookie`) via `forwardHeaders`.
+- **Streams & redirects**: Tool responses are buffered into a single `CallToolResult` (do not expose unbounded SSE/streaming routes), and `3xx` redirect status/`Location` headers are not propagated back to MCP clients — return `401`/`403` for denied MCP calls.
 
 ---
 

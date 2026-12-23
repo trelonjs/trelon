@@ -110,12 +110,13 @@ Rules:
 - Non-colliding `params`, `query`, and plain-object `body` fields flatten into one `inputSchema` object; key collisions fall back to `{ params, query, body }`.
 - Non-object bodies wrap under `body` (when it doesn't collide).
 - `#/components/schemas/*` refs are rewritten to self-contained `#/$defs/*`.
-- `outputSchema` is an object-rooted schema derived from the primary `2xx` `.returns()` schema only when every declared `2xx` status returns an object (any `204`/`304` or non-object `2xx` omits it).
+- `outputSchema` is an object-rooted schema emitted only when a single `2xx` object `.returns()` schema is declared (omitted for `204`/`304`, non-object, or multi-`2xx` routes).
 - Schemas use passthrough Standard Schema wrappers so Trelon's own validation runs untouched.
 - Responses map cleanly: JSON objects return `content` + `structuredContent`; JSON arrays/primitives and `text/*` return `content` only; `image/*`, `audio/*`, and binary return typed content/resource blocks; `204`/`304` return `{ content: [] }`.
 - HTTP `>= 400` (including `422` validation and `401`/`403` auth) and thrown errors return `{ content: [...], isError: true }`.
 - W3C trace meta keys (`traceparent`, `tracestate`, `baggage`) and configured `forwardHeaders` are passed to dispatched routes.
 - `Set-Cookie` response headers are not propagated back to MCP clients; do not expose cookie-based login/logout routes with `mcp.tool()`, and use header-based auth (`Authorization` or pre-set `Cookie`).
+- Responses are buffered into a single `CallToolResult` (avoid unbounded SSE/streaming routes), and `3xx` redirects (`Location`) are not propagated (prefer `401`/`403` for auth denials).
 
 ---
 

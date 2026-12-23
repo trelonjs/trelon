@@ -151,7 +151,13 @@ function decodePathSegment(segment: string): string {
   try {
     return decodeURI(segment);
   } catch {
-    return segment;
+    return segment.replace(/%(?:[0-9a-fA-F]{2})+/g, (match) => {
+      try {
+        return decodeURI(match);
+      } catch {
+        return match;
+      }
+    });
   }
 }
 
@@ -293,6 +299,8 @@ function splitToolArgs(
   const query: Record<string, unknown> = {};
   const bodyObj: Record<string, unknown> = {};
   let hasBodyEntries = false;
+  let wrappedBody: unknown;
+  let hasWrappedBody = false;
 
   for (const [key, value] of Object.entries(args)) {
     if (inputPlan.paramKeys.has(key)) {
@@ -300,13 +308,15 @@ function splitToolArgs(
     } else if (inputPlan.queryKeys.has(key)) {
       query[key] = value;
     } else if (inputPlan.wrappedBodyKey && key === inputPlan.wrappedBodyKey) {
-      return { params, query, body: value };
+      wrappedBody = value;
+      hasWrappedBody = true;
     } else if (inputPlan.bodyKeys.has(key) || inputPlan.hasBody) {
       bodyObj[key] = value;
       hasBodyEntries = true;
     }
   }
 
+  if (hasWrappedBody) return { params, query, body: wrappedBody };
   return { params, query, body: hasBodyEntries ? bodyObj : undefined };
 }
 
