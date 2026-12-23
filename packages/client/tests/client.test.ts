@@ -6,14 +6,60 @@ import { formBody } from "../src/form-body.js";
 type FetchCall = [input: RequestInfo | URL, init?: RequestInit];
 
 describe("createClient unit tests", () => {
-  it("memoizes proxy nodes for repeated property access", () => {
+  it("exposes plain HTTP verb methods and route() with no proxy", () => {
     const client = createClient({ baseUrl: "http://localhost:3000/api" });
-    const anyClient = client as unknown as {
-      users: { $get: () => Promise<Response>; _id: { $get: () => Promise<Response> } };
-    };
 
-    expect(anyClient.users).toBe(anyClient.users);
-    expect(anyClient.users._id).toBe(anyClient.users._id);
+    expect(Object.keys(client).sort()).toEqual([
+      "delete",
+      "get",
+      "options",
+      "patch",
+      "post",
+      "put",
+      "query",
+      "route",
+    ]);
+  });
+
+  it("scopes requests through route(prefix) including nested and parameterized prefixes", async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () => Response.json({ ok: true }));
+    const client = createClient({
+      baseUrl: "http://localhost:3000/api",
+      fetch: fetchMock,
+    });
+
+    const users = client.route("/users");
+    await users.get("/");
+    await users.get("/active");
+
+    const posts = client.route("/users/:id").route("/posts");
+    await posts.get("/:postId", { param: { id: "u1", postId: "p9" } });
+
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      "http://localhost:3000/api/users",
+      "http://localhost:3000/api/users/active",
+      "http://localhost:3000/api/users/u1/posts/p9",
+    ]);
+  });
+
+  it("preserves underscores, hyphens, leading dots, and leading underscores verbatim", async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () => Response.json({ ok: true }));
+    const client = createClient({
+      baseUrl: "http://localhost:3000",
+      fetch: fetchMock,
+    });
+
+    await client.get("/annual-report");
+    await client.get("/annual_report");
+    await client.get("/.well-known/jwks");
+    await client.get("/_health");
+
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      "http://localhost:3000/annual-report",
+      "http://localhost:3000/annual_report",
+      "http://localhost:3000/.well-known/jwks",
+      "http://localhost:3000/_health",
+    ]);
   });
 
   it("sends JSON payloads and sets Content-Type header", async () => {
@@ -23,11 +69,7 @@ describe("createClient unit tests", () => {
       fetch: fetchMock,
     });
 
-    const anyClient = client as unknown as {
-      users: { $post: (args: { body: { name: string; age: number } }) => Promise<Response> };
-    };
-
-    await anyClient.users.$post({ body: { name: "Alice", age: 30 } });
+    await client.post("/users", { body: { name: "Alice", age: 30 } });
 
     expect(fetchMock).toHaveBeenCalledOnce();
     const [url, init] = fetchMock.mock.calls[0] as unknown as FetchCall;
@@ -37,43 +79,36 @@ describe("createClient unit tests", () => {
     expect((init?.headers as Record<string, string>)?.["Content-Type"]).toBe("application/json");
   });
 
-  it("substitutes path parameters and query strings", async () => {
+  it("substitutes path parameters, query strings, and per-call init in one 2nd arg", async () => {
     const fetchMock = vi.fn<typeof fetch>(async () => Response.json({ id: "123" }));
+    const controller = new AbortController();
     const client = createClient({
       baseUrl: "http://localhost:3000/api",
       fetch: fetchMock,
     });
 
-    const anyClient = client as unknown as {
-      users: {
-        _id: {
-          $get: (args: {
-            param: { id: string };
-            query?: { detail?: boolean };
-          }) => Promise<Response>;
-        };
-      };
-    };
-
-    await anyClient.users._id.$get({ param: { id: "user_42" }, query: { detail: true } });
+    await client.get("/users/:id", {
+      param: { id: "user_42" },
+      query: { detail: true },
+      headers: { "X-Call": "1" },
+      init: { signal: controller.signal },
+    });
 
     const [url, init] = fetchMock.mock.calls[0] as unknown as FetchCall;
     expect(url).toBe("http://localhost:3000/api/users/user_42?detail=true");
     expect(init?.method).toBe("GET");
+    expect(init?.signal).toBe(controller.signal);
+    expect((init?.headers as Record<string, string>)?.["X-Call"]).toBe("1");
   });
 
-  it("supports root endpoint $get calls directly on client", async () => {
+  it("supports root endpoint calls", async () => {
     const fetchMock = vi.fn<typeof fetch>(async () => Response.json({ status: "alive" }));
     const client = createClient({
       baseUrl: "http://localhost:3000",
       fetch: fetchMock,
     });
 
-    const anyClient = client as unknown as {
-      $get: () => Promise<Response>;
-    };
-
-    await anyClient.$get();
+    await client.get("/");
 
     const [url] = fetchMock.mock.calls[0] as unknown as FetchCall;
     expect(url).toBe("http://localhost:3000");
@@ -87,12 +122,7 @@ describe("createClient unit tests", () => {
     });
 
     const fd = formBody({ title: "My Title", count: 5 });
-
-    const anyClient = client as unknown as {
-      upload: { $post: (args: { body: FormData }) => Promise<Response> };
-    };
-
-    await anyClient.upload.$post({ body: fd });
+    await client.post("/upload", { body: fd });
 
     const [, init] = fetchMock.mock.calls[0] as unknown as FetchCall;
     expect(init?.body).toBe(fd);
@@ -108,16 +138,12 @@ describe("createClient unit tests", () => {
       fetch: fetchMock,
     });
 
-    const anyClient = client as unknown as {
-      profile: { $get: () => Promise<Response> };
-    };
-
-    await anyClient.profile.$get();
+    await client.get("/profile");
     let [, init] = fetchMock.mock.calls[0] as unknown as FetchCall;
     expect((init?.headers as Record<string, string>)?.["Authorization"]).toBe("Bearer token-1");
 
     token = "token-2";
-    await anyClient.profile.$get();
+    await client.get("/profile");
     [, init] = fetchMock.mock.calls[1] as unknown as FetchCall;
     expect((init?.headers as Record<string, string>)?.["Authorization"]).toBe("Bearer token-2");
   });
@@ -134,8 +160,9 @@ describe("createClient unit tests", () => {
       req.headers.set("x-intercepted", "true");
     });
 
-    const onResponse = vi.fn((res: Response) => {
+    const onResponse = vi.fn((res: Response, req: Request) => {
       expect(res.headers.get("x-custom-res")).toBe("123");
+      expect(req.headers.get("x-intercepted")).toBeNull();
     });
 
     const client = createClient({
@@ -145,22 +172,9 @@ describe("createClient unit tests", () => {
       onResponse,
     });
 
-    const anyClient = client as unknown as {
-      status: { $get: () => Promise<Response> };
-    };
-
-    await anyClient.status.$get();
+    await client.get("/status");
 
     expect(onRequest).toHaveBeenCalledOnce();
     expect(onResponse).toHaveBeenCalledOnce();
-  });
-
-  it("throws error when accessing an invalid property chain that is not a method", () => {
-    const client = createClient({ baseUrl: "http://localhost:3000" });
-    const anyClient = client as unknown as {
-      users: { notAValidMethod: () => void };
-    };
-
-    expect(() => anyClient.users.notAValidMethod()).toThrow("Invalid client method path");
   });
 });

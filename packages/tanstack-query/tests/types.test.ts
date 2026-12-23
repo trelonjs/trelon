@@ -14,7 +14,7 @@ const $ = createQueryUtils<AppManifest>({ baseUrl: "http://api.test" });
 
 describe("queryOptions payloads", () => {
   it("carries the handler's response payload", () => {
-    const options = $.users.$get.queryOptions();
+    const options = $.get("/users").queryOptions();
     type Payload = Awaited<ReturnType<typeof options.queryFn>>;
 
     expectTypeOf<Payload>().toEqualTypeOf<{ users: { id: number; name: string }[] }>();
@@ -22,43 +22,37 @@ describe("queryOptions payloads", () => {
   });
 
   it("stays available on a non-JSON route", () => {
-    // The client method resolves `ClientResponse<string, "text">`, which must still satisfy the
-    // adapter's method constraint.
-    const options = $.text.$get.queryOptions({ query: { page: "1" } });
+    const options = $.get("/text").queryOptions({ query: { page: "1" } });
     type Payload = Awaited<ReturnType<typeof options.queryFn>>;
 
     expectTypeOf<Payload>().toEqualTypeOf<string>();
-    expectTypeOf($.text.$get.queryKey).toBeCallableWith({ query: { page: "1" } });
+    expectTypeOf($.get("/text").queryKey).toBeCallableWith({ query: { page: "1" } });
   });
 
   it("derives decoded payload types for binary and empty routes", () => {
-    type BufferMethod = () => Promise<ClientResponse<ArrayBuffer | Uint8Array, "binary">>;
-    type EmptyMethod = () => Promise<ClientResponse<null, "json">>;
-    type RedirectMethod = () => Promise<ClientResponse<null, "redirect">>;
+    type BufferRes = ClientResponse<ArrayBuffer | Uint8Array, "binary">;
+    type EmptyRes = ClientResponse<null, "json">;
+    type RedirectRes = ClientResponse<null, "redirect">;
 
-    expectTypeOf<AdapterOutput<BufferMethod>>().toEqualTypeOf<Blob>();
-    expectTypeOf<AdapterOutput<EmptyMethod>>().toEqualTypeOf<null | undefined>();
-    expectTypeOf<AdapterOutput<RedirectMethod>>().toEqualTypeOf<undefined>();
+    expectTypeOf<AdapterOutput<BufferRes>>().toEqualTypeOf<Blob>();
+    expectTypeOf<AdapterOutput<EmptyRes>>().toEqualTypeOf<null | undefined>();
+    expectTypeOf<AdapterOutput<RedirectRes>>().toEqualTypeOf<undefined>();
   });
 
   it("widens only empty query payloads to null", () => {
-    type PlainMethod = () => Promise<ClientResponse<{ ok: boolean }, "json">>;
-    type EmptyMethod = () => Promise<ClientResponse<null, "json">>;
+    type PlainRes = ClientResponse<{ ok: boolean }, "json">;
+    type EmptyRes = ClientResponse<null, "json">;
 
-    // TanStack rejects `undefined` query data, so an empty success resolves `null`…
-    expectTypeOf<AdapterQueryOutput<EmptyMethod>>().toEqualTypeOf<null>();
-    // …while an ordinary payload keeps its exact type.
-    expectTypeOf<AdapterQueryOutput<PlainMethod>>().toEqualTypeOf<{ ok: boolean }>();
-    // Mutations are untouched: they still surface the raw decoded value.
-    expectTypeOf<AdapterOutput<EmptyMethod>>().toEqualTypeOf<null | undefined>();
+    expectTypeOf<AdapterQueryOutput<EmptyRes>>().toEqualTypeOf<null>();
+    expectTypeOf<AdapterQueryOutput<PlainRes>>().toEqualTypeOf<{ ok: boolean }>();
+    expectTypeOf<AdapterOutput<EmptyRes>>().toEqualTypeOf<null | undefined>();
   });
 
   it("carries payloads through dynamic segments", () => {
-    const options = $.users._id.$get.queryOptions({ param: { id: "u1" } });
+    const options = $.get("/users/:id").queryOptions({ param: { id: "u1" } });
     type Payload = Awaited<ReturnType<typeof options.queryFn>>;
 
     expectTypeOf<Payload>().toEqualTypeOf<{ id: string; email: string }>();
-    // Negative control: the payload is the route's shape, not something else.
     // @ts-expect-error - `email` is the only address field on this payload
     const wrong: Payload = { phone: "123" };
     void wrong;
@@ -68,32 +62,34 @@ describe("queryOptions payloads", () => {
 describe("input enforcement", () => {
   it("requires input when the route has required path params", () => {
     // @ts-expect-error - `param.id` is required for /users/:id
-    $.users._id.$get.queryKey();
+    $.get("/users/:id").queryKey();
   });
 
   it("accepts input that satisfies the route schemas", () => {
-    expectTypeOf($.users._id.$get.queryKey).toBeCallableWith({ param: { id: "u1" } });
-    expectTypeOf($.users.$get.queryKey).toBeCallableWith({ query: { page: "2" } });
+    expectTypeOf($.get("/users/:id").queryKey).toBeCallableWith({ param: { id: "u1" } });
+    expectTypeOf($.get("/users").queryKey).toBeCallableWith({ query: { page: "2" } });
   });
 });
 
 describe("mutationOptions", () => {
-  it("uses the route's input as the variables type", () => {
-    const options = $.users.$post.mutationOptions();
+  it("uses the route's pure input (without transport options) as the variables type", () => {
+    const options = $.post("/users").mutationOptions();
     type Variables = Parameters<typeof options.mutationFn>[0];
 
-    expectTypeOf<Variables>().toEqualTypeOf<InferRequestType<typeof api.users.$post>>();
+    expectTypeOf<Variables>().toEqualTypeOf<InferRequestType<typeof api, "post", "/users">>();
+    expectTypeOf<Variables>().not.toHaveProperty("init");
+    expectTypeOf<Variables>().not.toHaveProperty("fetch");
   });
 
   it("carries the response type into the mutation result", () => {
-    const options = $.users.$post.mutationOptions();
+    const options = $.post("/users").mutationOptions();
     type Payload = Awaited<ReturnType<typeof options.mutationFn>>;
 
     expectTypeOf<Payload>().toEqualTypeOf<{ created: boolean; name: string }>();
   });
 
   it("infers caller variables from mapInput", () => {
-    const options = $.users.$post.mutationOptions({
+    const options = $.post("/users").mutationOptions({
       mapInput: (variables: { name: string }) => ({ body: variables }),
     });
 
@@ -102,32 +98,33 @@ describe("mutationOptions", () => {
 });
 
 describe("leaf shape", () => {
-  it("stays callable with the original client signature", () => {
-    expectTypeOf($.users.$get).toBeCallableWith({ query: { page: "1" } });
+  it("has no query helpers on mutation verbs", () => {
+    // @ts-expect-error - post is a mutation; queryOptions is not exposed
+    void $.post("/users").queryOptions;
   });
 
-  it("has no query helpers on mutation verbs", () => {
-    // @ts-expect-error - $post is a mutation; queryOptions is not exposed
-    void $.users.$post.queryOptions;
+  it("restricts paths by HTTP method", () => {
+    // @ts-expect-error - /users/:id has no POST handler
+    void $.post("/users/:id");
   });
 });
 
 describe("key() typing", () => {
-  it("exists on branches and leaves", () => {
-    expectTypeOf($.users.key).toBeFunction();
-    expectTypeOf($.users.$get.key).toBeFunction();
+  it("exists on root and leaves", () => {
     expectTypeOf($.key).toBeFunction();
+    expectTypeOf($.get("/users").key).toBeFunction();
+    expectTypeOf($.post("/users").key).toBeFunction();
   });
 
   it("returns a readonly key", () => {
-    expectTypeOf($.users.key()).toEqualTypeOf<readonly unknown[]>();
+    expectTypeOf($.key("/users")).toEqualTypeOf<readonly unknown[]>();
   });
 });
 
 describe("client factory form", () => {
   it("accepts a pre-built client and keeps its exact type", () => {
     const decorated = createQueryUtils({ client: api });
-    const options = decorated.users._id.$get.queryOptions({ param: { id: "u1" } });
+    const options = decorated.get("/users/:id").queryOptions({ param: { id: "u1" } });
     type Payload = Awaited<ReturnType<typeof options.queryFn>>;
 
     expectTypeOf<Payload>().toEqualTypeOf<{ id: string; email: string }>();
@@ -139,14 +136,40 @@ describe("client factory form", () => {
   });
 });
 
+describe("route() sub-clients", () => {
+  it("slices route paths and enforces prefix params at the call site", () => {
+    const user = $.route("/users/:id");
+    // @ts-expect-error - prefix param `id` is required at call site
+    void user.get("/").queryKey();
+    const options = user.get("/").queryOptions({ param: { id: "u1" } });
+    type Payload = Awaited<ReturnType<typeof options.queryFn>>;
+    expectTypeOf<Payload>().toEqualTypeOf<{ id: string; email: string }>();
+
+    const users = $.route("/users");
+    expectTypeOf(users.post("/").mutationKey()).toEqualTypeOf<readonly unknown[]>();
+    // @ts-expect-error - unknown prefix
+    void $.route("/missing");
+  });
+
+  it("rejects transport options on untyped query and mutation helpers", () => {
+    const untyped = createQueryUtils({ baseUrl: "http://api.test" });
+    // @ts-expect-error - transport options are factory-only
+    void untyped.get("/users").queryOptions({ fetch: globalThis.fetch });
+    const mutation = untyped.post("/users").mutationOptions();
+    type Variables = Parameters<typeof mutation.mutationFn>[0];
+    expectTypeOf<Variables>().not.toHaveProperty("fetch");
+    expectTypeOf<Variables>().not.toHaveProperty("init");
+  });
+});
+
 describe("mutationKey() typing", () => {
   it("exists on mutation verbs only", () => {
-    expectTypeOf($.users.$post.mutationKey).toBeFunction();
-    // @ts-expect-error - $get is a query; mutationKey is not exposed
-    void $.users.$get.mutationKey;
+    expectTypeOf($.post("/users").mutationKey).toBeFunction();
+    // @ts-expect-error - get is a query; mutationKey is not exposed
+    void $.get("/users").mutationKey;
   });
 
   it("returns a readonly key", () => {
-    expectTypeOf($.users.$post.mutationKey()).toEqualTypeOf<readonly unknown[]>();
+    expectTypeOf($.post("/users").mutationKey()).toEqualTypeOf<readonly unknown[]>();
   });
 });

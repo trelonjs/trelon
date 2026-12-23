@@ -33,7 +33,7 @@ where it goes.
 ## 2. Name Resources, Not Operations
 
 The URL is a noun and the method is the verb. That rule settles most naming arguments and makes the
-typed client read like data (`api.admin.reports._id.$patch(...)`).
+typed client read like HTTP (`api.patch("/admin/reports/:id", ...)`).
 
 - Plural collections: `/reports`, `/sessions`, `/users`.
 - Lowercase kebab-case: `/audit-events`.

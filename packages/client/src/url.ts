@@ -1,54 +1,44 @@
 import { stripTrailingSlashes } from "@trelon/utils";
 
-import { CLIENT_METHODS } from "./constants.js";
+export const CLIENT_PREFIX_KEY = Symbol.for("trelon.client.prefix");
 
-export function isClientMethod(key: string): boolean {
-  return CLIENT_METHODS.has(key);
-}
-
-export function clientMethodToHttp(method: string): string {
-  return method.replace(/^\$/, "").toUpperCase();
+export function splitPath(path: string): string[] {
+  return path.split("/").filter(Boolean);
 }
 
 export function isDynamicSegment(segment: string): boolean {
-  return segment === "*" || segment.startsWith(":") || segment.startsWith("_");
+  return segment === "*" || segment.startsWith(":");
 }
 
-/** The param name a dynamic segment binds: `*`/`_splat` share `_splat`, `:id`/`_id` both give `id`. */
-export function clientSegmentParam(segment: string): string {
-  return segment === "*" || segment === "_splat" ? "_splat" : segment.slice(1);
-}
-
-export function decodeClientSegment(segment: string): string {
-  if (isDynamicSegment(segment)) return segment;
-  if (segment.startsWith("$")) return `.${segment.slice(1).replaceAll("_", "-")}`;
-  return segment.replaceAll("_", "-");
-}
-
-export function joinUrl(baseUrl: string, segments: string[]): string {
-  const base = stripTrailingSlashes(baseUrl);
-  const path = segments
-    .flatMap((s) => s.split("/"))
-    .filter(Boolean)
-    .join("/");
-  return `${base}${path ? `/${path}` : ""}` || "/";
+/** The param name a dynamic segment binds: `*` maps to `_splat`, `:id` maps to `id`. */
+export function segmentParamName(segment: string): string {
+  return segment === "*" ? "_splat" : segment.slice(1);
 }
 
 export function applyPathParams(
-  segments: string[],
+  path: string,
   param: Record<string, unknown> | undefined,
 ): string[] {
-  return segments
-    .flatMap((s) => s.split("/"))
-    .filter(Boolean)
-    .map((segment) => {
-      if (!isDynamicSegment(segment)) return decodeClientSegment(segment);
+  return splitPath(path).map((segment) => {
+    if (!isDynamicSegment(segment)) return segment;
 
-      const name = clientSegmentParam(segment);
-      const val = name === "_splat" ? (param?._splat ?? param?.["*"]) : param?.[name];
-      if (val === undefined || val === null) throw new Error(`Missing path param "${name}"`);
-      return encodeURIComponent(String(val));
-    });
+    const name = segmentParamName(segment);
+    const val = param?.[name];
+    if (val === undefined || val === null) throw new Error(`Missing path param "${name}"`);
+    return encodeURIComponent(String(val));
+  });
+}
+
+export function buildUrl(
+  baseUrl: string,
+  path: string,
+  param?: Record<string, unknown>,
+  query?: Record<string, unknown>,
+): string {
+  const base = stripTrailingSlashes(baseUrl);
+  const pathname = applyPathParams(path, param).join("/");
+  const queryString = buildSearchParams(query);
+  return `${`${base}${pathname ? `/${pathname}` : ""}` || "/"}${queryString}`;
 }
 
 const serializeQueryValue = (value: unknown): string =>

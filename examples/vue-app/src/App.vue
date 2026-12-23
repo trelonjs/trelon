@@ -3,7 +3,7 @@ import { api } from "./api";
 import { useApi } from "./composables/useApi";
 import Hello from "./Hello.vue";
 
-const { data, loading, error, refetch } = useApi(() => api.$get());
+const { data, loading, error, refetch } = useApi(() => api.get("/"));
 </script>
 
 <template>

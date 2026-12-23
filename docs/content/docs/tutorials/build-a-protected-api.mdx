@@ -179,7 +179,7 @@ In this tutorial, you will build a `/admin/reports` endpoint using the four core
     });
 
     export async function createReport() {
-      const res = await api.admin.reports.$post({
+      const res = await api.post("/admin/reports", {
         body: { title: "Q4 Metrics", format: "csv" },
       });
 

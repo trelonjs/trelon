@@ -44,56 +44,57 @@ const api = createClient<typeof manifest>({ baseUrl: "http://api.test" });
  */
 describe("non-JSON route inference", () => {
   it("infers the request type for a text route", () => {
-    type Args = InferRequestType<typeof api.text.$get>;
+    type Args = InferRequestType<typeof api, "get", "/text">;
 
     expectTypeOf<Args>().not.toBeNever();
     expectTypeOf<NonNullable<Args>>().toHaveProperty("query");
   });
 
   it("infers the response type for a text route", () => {
-    expectTypeOf<InferResponseType<typeof api.text.$get>>().toEqualTypeOf<string>();
+    expectTypeOf<InferResponseType<typeof api, "get", "/text">>().toEqualTypeOf<string>();
   });
 
   it("still infers JSON routes", () => {
-    expectTypeOf<InferResponseType<typeof api.json.$get>>().toEqualTypeOf<{ ok: boolean }>();
+    expectTypeOf<InferResponseType<typeof api, "get", "/json">>().toEqualTypeOf<{ ok: boolean }>();
   });
 });
 
 describe("json accessor narrowing", () => {
   it("is never on a text route and callable on a JSON route", () => {
-    // Never invoked: the body only has to compile (or not).
     const check = async () => {
-      const text = await api.text.$get();
+      const textRes = await api.get("/text");
       // @ts-expect-error - a text route has no `json()` accessor
-      await text.json();
+      await textRes.json();
 
-      const json = await api.json.$get();
-      const value: { ok: boolean } = await json.json();
-      await text.text();
-      await json.text();
+      const jsonRes = await api.get("/json");
+      const value: { ok: boolean } = await jsonRes.json();
+      await textRes.text();
+      await jsonRes.text();
       return value;
     };
     void check;
 
-    type TextJson = Awaited<ReturnType<typeof api.text.$get>>["json"];
-    type JsonJson = Awaited<ReturnType<typeof api.json.$get>>["json"];
+    type TextJson = Awaited<ReturnType<typeof api.get<"/text">>>["json"];
+    type JsonJson = Awaited<ReturnType<typeof api.get<"/json">>>["json"];
 
     expectTypeOf<TextJson>().toEqualTypeOf<never>();
     expectTypeOf<JsonJson>().toEqualTypeOf<() => Promise<{ ok: boolean }>>();
   });
 
   it("ignores non-2xx error formats when inferring the 2xx response format", () => {
-    expectTypeOf<InferResponseFormat<typeof api.file.$get>>().toEqualTypeOf<"binary">();
-    expectTypeOf<SafeData<ReturnType<typeof api.file.$get>>>().toEqualTypeOf<Blob>();
+    expectTypeOf<InferResponseFormat<typeof api, "get", "/file">>().toEqualTypeOf<"binary">();
+    expectTypeOf<SafeData<ReturnType<typeof api.get<"/file">>>>().toEqualTypeOf<Blob>();
 
-    type FileJson = Awaited<ReturnType<typeof api.file.$get>>["json"];
+    type FileJson = Awaited<ReturnType<typeof api.get<"/file">>>["json"];
     expectTypeOf<FileJson>().toEqualTypeOf<never>();
   });
 
   it("aggregates multiple 2xx response shapes into a single ClientResponse", () => {
-    expectTypeOf<InferResponseType<typeof api.mixed.$get>>().toEqualTypeOf<
+    expectTypeOf<InferResponseType<typeof api, "get", "/mixed">>().toEqualTypeOf<
       { ok: boolean } | string
     >();
-    expectTypeOf<InferResponseFormat<typeof api.mixed.$get>>().toEqualTypeOf<"json" | "text">();
+    expectTypeOf<InferResponseFormat<typeof api, "get", "/mixed">>().toEqualTypeOf<
+      "json" | "text"
+    >();
   });
 });

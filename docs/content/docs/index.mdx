@@ -60,7 +60,7 @@ import { createClient } from "@trelon/client";
 import type { AppManifest } from "./.trelon/routes.gen.js";
 
 const api = createClient<AppManifest>({ baseUrl: "http://localhost:3000" });
-const res = await api.admin.reports.$post({ body: { title: "Q4 Metrics" } });
+const res = await api.post("/admin/reports", { body: { title: "Q4 Metrics" } });
 const data = await res.json();
 //    ^? { id: string; by: string; title: string }
 ```

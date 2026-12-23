@@ -1,6 +1,6 @@
 # @trelon/client
 
-Type-safe client-side RPC and fetch proxy for Trelon.
+Type-safe REST fetch client for Trelon.
 
 ## Installation
 

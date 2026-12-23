@@ -221,7 +221,7 @@ const client = createClient<AppManifest>({
   fetch: (input, init) => app.fetch(new Request(input, init)),
 });
 
-const res = await client.reports._id.$get({ param: { id: "rep_123" } });
+const res = await client.get("/reports/:id", { param: { id: "rep_123" } });
 ```
 
 The absolute `baseUrl` matters: `new Request(input, init)` rejects relative URLs outside the browser.

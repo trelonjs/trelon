@@ -124,7 +124,7 @@ import type { AppManifest } from "./.trelon/routes.gen.js";
 
 const api = createClient<AppManifest>({ baseUrl: "http://localhost:3000" });
 
-const res = await api.admin.reports.$post({ body: { title: "Q4 Metrics" } });
+const res = await api.post("/admin/reports", { body: { title: "Q4 Metrics" } });
 const data = await res.json();
 //    ^? { id: string; by: string; title: string }
 ```
@@ -137,14 +137,14 @@ const data = await res.json();
 
 ## Why Developers Switch to Trelon
 
-| What You Get                | Why It Matters                                                                                                                               |
-| :-------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Cascading Layout State**  | Folder hierarchy defines middleware order and flows typed `state` downward with zero `as` casts or global `Variables` generics.              |
-| **Compile-Time Guardrails** | Branch-bound middleware fails `tsc` on the wrong route, and `.use()` is locked out after schemas so middleware order can't break.            |
-| **End-to-End Proxy Client** | RPC-style autocomplete and response inference straight from `AppManifest` with no OpenAPI codegen step, plus opt-in `.returns()` contracts.  |
-| **Batteries Included**      | Standard Schema validation (**Zod**, **Valibot**, **ArkType**) plus built-in `cors`, `jwt`/`jwk`, signed `cookie`, `csrf`, `etag`, and more. |
-| **Facet-Split Handlers**    | `{ req, ctx, state, ...services }` cleanly separates HTTP inputs, `createContext()` boot/request singletons, and middleware state.           |
-| **Built for AI Agents**     | Filesystem routing + `trelon generate && tsc --noEmit` catches route collisions and missing auth boundaries before code lands.               |
+| What You Get                | Why It Matters                                                                                                                                    |
+| :-------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Cascading Layout State**  | Folder hierarchy defines middleware order and flows typed `state` downward with zero `as` casts or global `Variables` generics.                   |
+| **Compile-Time Guardrails** | Branch-bound middleware fails `tsc` on the wrong route, and `.use()` is locked out after schemas so middleware order can't break.                 |
+| **End-to-End Typed Client** | Verb-first REST autocomplete and response inference straight from `AppManifest` with no OpenAPI codegen step, plus opt-in `.returns()` contracts. |
+| **Batteries Included**      | Standard Schema validation (**Zod**, **Valibot**, **ArkType**) plus built-in `cors`, `jwt`/`jwk`, signed `cookie`, `csrf`, `etag`, and more.      |
+| **Facet-Split Handlers**    | `{ req, ctx, state, ...services }` cleanly separates HTTP inputs, `createContext()` boot/request singletons, and middleware state.                |
+| **Built for AI Agents**     | Filesystem routing + `trelon generate && tsc --noEmit` catches route collisions and missing auth boundaries before code lands.                    |
 
 ---
 
@@ -216,7 +216,7 @@ LLM-friendly docs: [`/llms.txt`](https://trelon.dev/llms.txt) · [`/llms-full.tx
 | Package                                                                          | Purpose                                                                                                                                                                       |
 | :------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [`@trelon/router`](https://www.npmjs.com/package/@trelon/router)                 | Route & layout builders (`t`), scoped `middleware()`, `defineTrelon()`, reply & stream helpers, and the Hono server runtime (`createTrelonApp()` via `@trelon/router/server`) |
-| [`@trelon/client`](https://www.npmjs.com/package/@trelon/client)                 | Lightweight typed proxy client inferred from `AppManifest`                                                                                                                    |
+| [`@trelon/client`](https://www.npmjs.com/package/@trelon/client)                 | Lightweight typed REST client inferred from `AppManifest`                                                                                                                     |
 | [`@trelon/tanstack-query`](https://www.npmjs.com/package/@trelon/tanstack-query) | TanStack Query adapter: inferred `queryKey`, `queryOptions`, and `mutationOptions`                                                                                            |
 | [`@trelon/plugin`](https://www.npmjs.com/package/@trelon/plugin)                 | Bundler plugins for Vite, Next.js, Nitro, Webpack, Rspack, Rollup, Rolldown, and Esbuild                                                                                      |
 | [`@trelon/cli`](https://www.npmjs.com/package/@trelon/cli)                       | Route scaffolding and standalone `trelon generate` for CI/typechecking                                                                                                        |

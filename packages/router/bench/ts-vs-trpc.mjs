@@ -176,14 +176,13 @@ export default t.layout("/org/*").use(async (_cx, next) => {
     const isOrg = r % 2 === 1;
     const prefix = isOrg ? `/org/${res}` : `/${res}`;
     const layouts = isOrg ? `["/*", "/org/*"]` : `["/*"]`;
-    const base = isOrg ? `api.org.${res}` : `api.${res}`;
 
     const defs = [
       {
         suffix: "list",
         method: "GET",
         canonicalPath: prefix,
-        call: `const r${created} = await ${base}.$get({ query: { page: "1", limit: "10" } }); const d${created}: { items: Array<{ id: string; name: string }>; total: number } = await r${created}.json();`,
+        call: `const r${created} = await api.get("${prefix}", { query: { page: "1", limit: "10" } }); const d${created}: { items: Array<{ id: string; name: string }>; total: number } = await r${created}.json();`,
         code: `import { t } from "@trelon/router";
 import { json } from "@trelon/router/reply";
 import { schema } from "../schema.js";
@@ -201,7 +200,7 @@ export default t.get("${prefix}").query(querySchema)${returnsSuffix}.handler(({ 
         suffix: "get",
         method: "GET",
         canonicalPath: `${prefix}/:id`,
-        call: `const r${created + 1} = await ${base}._id.$get({ param: { id: "1" } }); const d${created + 1}: { id: string; name: string; createdAt: string } = await r${created + 1}.json();`,
+        call: `const r${created + 1} = await api.get("${prefix}/:id", { param: { id: "1" } }); const d${created + 1}: { id: string; name: string; createdAt: string } = await r${created + 1}.json();`,
         code: `import { t } from "@trelon/router";
 import { json } from "@trelon/router/reply";
 import { schema } from "../schema.js";
@@ -218,7 +217,7 @@ export default t.get("${prefix}/:id").params(paramsSchema)${returnsSuffix}.handl
         suffix: "create",
         method: "POST",
         canonicalPath: prefix,
-        call: `const r${created + 2} = await ${base}.$post({ body: { name: "a", tags: ["x"] } }); const d${created + 2}: { id: string; name: string; created: boolean } = await r${created + 2}.json();`,
+        call: `const r${created + 2} = await api.post("${prefix}", { body: { name: "a", tags: ["x"] } }); const d${created + 2}: { id: string; name: string; created: boolean } = await r${created + 2}.json();`,
         code: `import { t } from "@trelon/router";
 import { json } from "@trelon/router/reply";
 import { schema } from "../schema.js";
@@ -235,7 +234,7 @@ export default t.post("${prefix}").body(bodySchema)${returnsSuffix}.handler(({ r
         suffix: "update",
         method: "PUT",
         canonicalPath: `${prefix}/:id`,
-        call: `const r${created + 3} = await ${base}._id.$put({ param: { id: "1" }, body: { active: true } }); const d${created + 3}: { id: string; updated: boolean } = await r${created + 3}.json();`,
+        call: `const r${created + 3} = await api.put("${prefix}/:id", { param: { id: "1" }, body: { active: true } }); const d${created + 3}: { id: string; updated: boolean } = await r${created + 3}.json();`,
         code: `import { t } from "@trelon/router";
 import { json } from "@trelon/router/reply";
 import { schema } from "../schema.js";
@@ -253,7 +252,7 @@ export default t.put("${prefix}/:id").params(paramsSchema).body(bodySchema)${ret
         suffix: "delete",
         method: "DELETE",
         canonicalPath: `${prefix}/:id`,
-        call: `const r${created + 4} = await ${base}._id.$delete({ param: { id: "1" } }); const d${created + 4}: { id: string; deleted: boolean } = await r${created + 4}.json();`,
+        call: `const r${created + 4} = await api.delete("${prefix}/:id", { param: { id: "1" } }); const d${created + 4}: { id: string; deleted: boolean } = await r${created + 4}.json();`,
         code: `import { t } from "@trelon/router";
 import { json } from "@trelon/router/reply";
 import { schema } from "../schema.js";

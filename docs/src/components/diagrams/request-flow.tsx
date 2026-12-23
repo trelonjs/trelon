@@ -187,15 +187,18 @@ const FLOW_STEPS: FlowStep[] = [
     icon: Send,
     tone: "rose",
     description:
-      "Hono returns the Web Response to the host. Frontends import AppManifest from the same routes.gen.ts and call endpoints with createClient — proxy methods mirror filesystem routes with param/query/body typing.",
+      "Hono returns the Web Response to the host. Frontends import AppManifest from the same routes.gen.ts and call endpoints with createClient — plain HTTP verb methods mirror filesystem routes with param/query/body typing.",
     details: [
       { label: "Reply Helpers", value: "json(), created(), redirect(), pipe(), sse()" },
       { label: "Cookie Jar", value: "cookie() layout middleware → cookies in handler args" },
-      { label: "Client SDK", value: "client.users._id.$get({ param: { id } }) with inferred JSON" },
+      {
+        label: "Client SDK",
+        value: 'client.get("/users/:id", { param: { id } }) with inferred JSON',
+      },
     ],
     codeSnippet: {
       filename: "src/client.ts",
-      code: `import { createClient } from "@trelon/client"\nimport type { AppManifest } from "./.trelon/routes.gen"\n\nconst client = createClient<AppManifest>({ baseUrl: "/api" })\nconst res = await client.users._id.$get({ param: { id: "usr_1" } })`,
+      code: `import { createClient } from "@trelon/client"\nimport type { AppManifest } from "./.trelon/routes.gen"\n\nconst client = createClient<AppManifest>({ baseUrl: "/api" })\nconst res = await client.get("/users/:id", { param: { id: "usr_1" } })`,
     },
   },
 ];

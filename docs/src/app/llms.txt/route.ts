@@ -74,7 +74,7 @@ import { createClient } from "@trelon/client";
 import type { AppManifest } from "./.trelon/routes.gen.js";
 
 const api = createClient<AppManifest>({ baseUrl: "/api" });
-await api.users._id.$get({ param: { id: "..." } });
+await api.get("/users/:id", { param: { id: "..." } });
 \`\`\`
 
 ## Reply Helpers

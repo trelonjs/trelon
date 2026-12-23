@@ -8,7 +8,7 @@ export const Route = createFileRoute("/")({ component: Home });
 function Home() {
   const { data } = useQuery({
     queryKey: ["greeting"],
-    queryFn: () => api.greeting.$get().then((res) => res.json()),
+    queryFn: () => api.get("/greeting").then((res) => res.json()),
   });
 
   return (

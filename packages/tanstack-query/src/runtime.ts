@@ -1,9 +1,10 @@
-import { safe, type ClientRequestOptions } from "@trelon/client";
+import { safe, type HttpMethodName, type UntypedClientArgs } from "@trelon/client";
 import {
   buildQueryEntries,
-  clientSegmentParam,
-  decodeClientSegment,
   isDynamicSegment,
+  segmentParamName,
+  splitPath,
+  type HeaderValue,
 } from "@trelon/client/internal";
 import { isPlainObject } from "@trelon/utils";
 
@@ -31,16 +32,13 @@ export type ClientInput = {
   param?: Record<string, unknown>;
   query?: Record<string, unknown>;
   body?: unknown;
-  headers?: Record<string, string>;
+  headers?: HeaderValue;
 };
 
 /** TanStack rejects `undefined` query data, so empty successes normalize to `null`. */
 export type QueryValue<TData> =
   | Exclude<TData, undefined>
   | (undefined extends TData ? null : never);
-
-const SPLAT_SEGMENT = "*";
-const SPLAT_PARAM = "_splat";
 
 const byKey = ([a]: readonly [string, unknown], [b]: readonly [string, unknown]) =>
   a < b ? -1 : a > b ? 1 : 0;
@@ -60,20 +58,20 @@ function normalizeBody(value: unknown): unknown {
 }
 
 function resolvePath(
-  segments: readonly string[],
+  path: string,
   param: Record<string, unknown> | undefined,
 ): { pathKey: unknown[]; bound: Set<string> } {
   const pathKey: unknown[] = [];
   const bound = new Set<string>();
 
-  for (const segment of segments.flatMap((s) => s.split("/")).filter(Boolean)) {
+  for (const segment of splitPath(path)) {
     if (!isDynamicSegment(segment)) {
-      pathKey.push(decodeClientSegment(segment));
+      pathKey.push(segment);
       continue;
     }
 
-    const name = clientSegmentParam(segment);
-    const raw = param?.[name] ?? (name === SPLAT_PARAM ? param?.[SPLAT_SEGMENT] : undefined);
+    const name = segmentParamName(segment);
+    const raw = param?.[name];
 
     if (raw === undefined || raw === null) {
       pathKey.push([name]);
@@ -82,25 +80,24 @@ function resolvePath(
 
     pathKey.push([name, String(raw)]);
     bound.add(name);
-    if (name === SPLAT_PARAM) bound.add(SPLAT_SEGMENT);
   }
 
   return { pathKey, bound };
 }
 
-export function buildBranchKey(segments: readonly string[]): readonly unknown[] {
-  return resolvePath(segments, undefined).pathKey;
+export function buildBranchKey(path = ""): readonly unknown[] {
+  return resolvePath(path, undefined).pathKey;
 }
 
 export function buildQueryKey(
-  segments: readonly string[],
+  path: string,
   input: ClientInput = {},
-  methodKey?: string,
+  method?: HttpMethodName,
 ): readonly unknown[] {
-  const { pathKey, bound } = resolvePath(segments, input.param);
+  const { pathKey, bound } = resolvePath(path, input.param);
   const key: unknown[] = [...pathKey];
 
-  if (methodKey) key.push(methodKey);
+  if (method) key.push(method);
 
   if (input.param) {
     const extras = Object.entries(input.param)
@@ -134,8 +131,20 @@ export class TrelonQueryError<TBody = unknown> extends Error {
   }
 }
 
-const withSignal = (base: ClientRequestOptions | undefined, signal: AbortSignal | undefined) =>
-  signal ? { ...base, init: { ...base?.init, signal } } : base;
+function toClientArgs(
+  input: ClientInput | undefined,
+  signal?: AbortSignal,
+): UntypedClientArgs | undefined {
+  if (!input && !signal) return undefined;
+
+  const args: UntypedClientArgs = {};
+  if (input?.param !== undefined) args.param = input.param;
+  if (input?.query !== undefined) args.query = input.query;
+  if (input?.body !== undefined) args.body = input.body;
+  if (input?.headers !== undefined) args.headers = input.headers;
+  if (signal) args.init = { signal };
+  return args;
+}
 
 async function unwrap(response: Response): Promise<unknown> {
   const result = await safe(Promise.resolve(response));
@@ -144,25 +153,23 @@ async function unwrap(response: Response): Promise<unknown> {
 }
 
 export function createQueryFn<TData>(
-  request: (input: unknown, options?: ClientRequestOptions) => Promise<unknown>,
-  input: unknown,
-  baseOptions?: ClientRequestOptions,
+  request: (args?: UntypedClientArgs) => Promise<unknown>,
+  input: ClientInput | undefined,
 ): (context: QueryFunctionContext) => Promise<QueryValue<TData>> {
   return async ({ signal }) => {
-    const response = (await request(input, withSignal(baseOptions, signal))) as Response;
+    const response = (await request(toClientArgs(input, signal))) as Response;
     const data = await unwrap(response);
     return (data === undefined ? null : data) as QueryValue<TData>;
   };
 }
 
 export function createMutationFn<TData, TVariables>(
-  request: (input: unknown, options?: ClientRequestOptions) => Promise<unknown>,
-  baseOptions?: ClientRequestOptions,
-  mapInput?: (variables: TVariables) => unknown,
+  request: (args?: UntypedClientArgs) => Promise<unknown>,
+  mapInput?: (variables: TVariables) => ClientInput,
 ): (variables: TVariables, context?: MutationFunctionContext) => Promise<TData> {
   return async (variables) => {
-    const input = mapInput ? mapInput(variables) : variables;
-    const response = (await request(input, baseOptions)) as Response;
+    const input = mapInput ? mapInput(variables) : (variables as ClientInput | undefined);
+    const response = (await request(toClientArgs(input))) as Response;
     return (await unwrap(response)) as TData;
   };
 }

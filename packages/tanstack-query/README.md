@@ -20,15 +20,15 @@ import type { AppManifest } from "../.trelon/routes.gen.js";
 export const api = createQueryUtils<AppManifest>({ baseUrl: "/api" });
 ```
 
-Every `$verb` stays callable and gains helpers inferred from the manifest:
+Pass the HTTP verb and exact route pattern from your manifest:
 
 ```ts
-useQuery(api.users._id.$get.queryOptions({ param: { id } }));
-useMutation(api.admin.reports.$post.mutationOptions());
-queryClient.invalidateQueries({ queryKey: api.admin.key() });
+useQuery(api.get("/users/:id").queryOptions({ param: { id } }));
+useMutation(api.post("/admin/reports").mutationOptions());
+queryClient.invalidateQueries({ queryKey: api.key("/admin") });
 ```
 
-To decorate a client you already created, pass it as `client` instead of the client options.
+To reuse a client you already created, pass it as `client` instead of the client options.
 
 ## Documentation
 

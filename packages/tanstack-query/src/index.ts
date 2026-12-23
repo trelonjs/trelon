@@ -9,19 +9,23 @@ export type {
   KeyLeaf,
   MutationArgs,
   MutationCallOptions,
+  MutationHttpMethod,
   MutationLeaf,
   MutationMethodKey,
   QueryArgs,
   QueryCallOptions,
+  QueryHttpMethod,
   QueryLeaf,
   QueryMethodKey,
   QueryUtilsOptions,
-  TanStackMutationLeaf,
-  TanStackQueryBranch,
-  TanStackQueryLeaf,
   TanStackQueryUtils,
 } from "./utils.js";
 
-export { TrelonQueryError, buildQueryKey } from "./runtime.js";
+export { TrelonQueryError, buildBranchKey, buildQueryKey } from "./runtime.js";
 
-export type { QueryValue, TrelonMutationOptions, TrelonQueryOptions } from "./runtime.js";
+export type {
+  ClientInput,
+  QueryValue,
+  TrelonMutationOptions,
+  TrelonQueryOptions,
+} from "./runtime.js";

@@ -4,86 +4,83 @@ import {
   applyPathParams,
   buildQueryEntries,
   buildSearchParams,
-  clientMethodToHttp,
-  decodeClientSegment,
-  isClientMethod,
+  buildUrl,
   isDynamicSegment,
-  joinUrl,
   resolveHeaders,
+  segmentParamName,
+  splitPath,
 } from "../src/url.js";
 
 describe("url utils", () => {
-  it("determines client methods and maps them to HTTP verbs", () => {
-    expect(isClientMethod("$get")).toBe(true);
-    expect(isClientMethod("$post")).toBe(true);
-    expect(isClientMethod("$delete")).toBe(true);
-    expect(isClientMethod("get")).toBe(false);
-    expect(isClientMethod("users")).toBe(false);
-
-    expect(clientMethodToHttp("$get")).toBe("GET");
-    expect(clientMethodToHttp("$post")).toBe("POST");
-    expect(clientMethodToHttp("$put")).toBe("PUT");
-    expect(clientMethodToHttp("$patch")).toBe("PATCH");
-    expect(clientMethodToHttp("$delete")).toBe("DELETE");
-    expect(clientMethodToHttp("$options")).toBe("OPTIONS");
-    expect(clientMethodToHttp("$query")).toBe("QUERY");
+  it("splits paths into non-empty segments without transforming characters", () => {
+    expect(splitPath("/")).toEqual([]);
+    expect(splitPath("/users/:id")).toEqual(["users", ":id"]);
+    expect(splitPath("/annual_report")).toEqual(["annual_report"]);
+    expect(splitPath("/annual-report")).toEqual(["annual-report"]);
+    expect(splitPath("/.well-known/jwks")).toEqual([".well-known", "jwks"]);
+    expect(splitPath("/_health")).toEqual(["_health"]);
   });
 
-  it("decodes client segments", () => {
-    expect(decodeClientSegment("_id")).toBe("_id");
-    expect(decodeClientSegment(":id")).toBe(":id");
-    expect(decodeClientSegment("_splat")).toBe("_splat");
-    expect(decodeClientSegment("*")).toBe("*");
-    expect(decodeClientSegment("$well_known")).toBe(".well-known");
-    expect(decodeClientSegment("user_profiles")).toBe("user-profiles");
-    expect(decodeClientSegment("users")).toBe("users");
+  it("classifies dynamic segments strictly as :param or *", () => {
+    for (const segment of ["*", ":id", ":slug"]) {
+      expect(isDynamicSegment(segment)).toBe(true);
+    }
+    for (const segment of [
+      "users",
+      "_health",
+      "_id",
+      "_splat",
+      ".well-known",
+      "annual_report",
+      "",
+    ]) {
+      expect(isDynamicSegment(segment)).toBe(false);
+    }
   });
 
-  it("joins base url and segments cleanly", () => {
-    expect(joinUrl("http://localhost:3000/api", [])).toBe("http://localhost:3000/api");
-    expect(joinUrl("http://localhost:3000/api/", [])).toBe("http://localhost:3000/api");
-    expect(joinUrl("http://localhost:3000", [])).toBe("http://localhost:3000");
-    expect(joinUrl("/api", [])).toBe("/api");
-    expect(joinUrl("http://localhost:3000/api", ["users"])).toBe("http://localhost:3000/api/users");
-    expect(joinUrl("http://localhost:3000/api/", ["users"])).toBe(
-      "http://localhost:3000/api/users",
-    );
-    expect(joinUrl("http://localhost:3000/api", ["users", "123"])).toBe(
-      "http://localhost:3000/api/users/123",
-    );
-    expect(joinUrl("http://localhost:3000/api", [".well-known", "jwks"])).toBe(
-      "http://localhost:3000/api/.well-known/jwks",
-    );
-    expect(joinUrl("http://localhost:3000/api", ["user-profiles", "active-users"])).toBe(
-      "http://localhost:3000/api/user-profiles/active-users",
-    );
-    expect(joinUrl("", ["users", "123"])).toBe("/users/123");
-    expect(joinUrl("", [])).toBe("/");
-    expect(joinUrl("/api", ["/users/:id"])).toBe("/api/users/:id");
+  it("maps dynamic segment names", () => {
+    expect(segmentParamName(":id")).toBe("id");
+    expect(segmentParamName("*")).toBe("_splat");
   });
 
-  it("substitutes path parameters with URL encoding", () => {
-    expect(applyPathParams(["users", "_id"], { id: "123" })).toEqual(["users", "123"]);
-    expect(applyPathParams(["users", ":id"], { id: "456" })).toEqual(["users", "456"]);
-    expect(applyPathParams(["users", "_id"], { id: "a/b" })).toEqual(["users", "a%2Fb"]);
-    expect(applyPathParams(["files", "_splat"], { _splat: "images/cat.png" })).toEqual([
+  it("substitutes path parameters with URL encoding while preserving literal segments", () => {
+    expect(applyPathParams("/users/:id", { id: "123" })).toEqual(["users", "123"]);
+    expect(applyPathParams("/users/:id", { id: "a/b" })).toEqual(["users", "a%2Fb"]);
+    expect(applyPathParams("/files/*", { _splat: "images/cat.png" })).toEqual([
       "files",
       "images%2Fcat.png",
     ]);
-    expect(applyPathParams(["files", "*"], { "*": "file.txt" })).toEqual(["files", "file.txt"]);
-    expect(applyPathParams(["/users/:id"], { id: "999" })).toEqual(["users", "999"]);
-    expect(applyPathParams(["$well_known", "jwks"], undefined)).toEqual([".well-known", "jwks"]);
-    expect(applyPathParams(["user_profiles", "active_users"], undefined)).toEqual([
-      "user-profiles",
-      "active-users",
-    ]);
+    expect(applyPathParams("/.well-known/jwks", undefined)).toEqual([".well-known", "jwks"]);
+    expect(applyPathParams("/annual_report", undefined)).toEqual(["annual_report"]);
+    expect(applyPathParams("/annual-report", undefined)).toEqual(["annual-report"]);
+    expect(applyPathParams("/_health", undefined)).toEqual(["_health"]);
   });
 
   it("throws descriptive error when required path params are missing", () => {
-    expect(() => applyPathParams(["users", "_id"], {})).toThrow('Missing path param "id"');
-    expect(() => applyPathParams(["users", ":id"], {})).toThrow('Missing path param "id"');
-    expect(() => applyPathParams(["files", "_splat"], {})).toThrow('Missing path param "_splat"');
-    expect(() => applyPathParams(["files", "*"], {})).toThrow('Missing path param "_splat"');
+    expect(() => applyPathParams("/users/:id", {})).toThrow('Missing path param "id"');
+    expect(() => applyPathParams("/files/*", {})).toThrow('Missing path param "_splat"');
+    expect(() => applyPathParams("/files/*", { "*": "file.txt" })).toThrow(
+      'Missing path param "_splat"',
+    );
+  });
+
+  it("builds full URLs from baseUrl, path, params, and query", () => {
+    expect(buildUrl("http://localhost:3000/api", "/")).toBe("http://localhost:3000/api");
+    expect(buildUrl("http://localhost:3000/api/", "/")).toBe("http://localhost:3000/api");
+    expect(
+      buildUrl("http://localhost:3000/api/", "/users/:id", { id: "42" }, { detail: true }),
+    ).toBe("http://localhost:3000/api/users/42?detail=true");
+    expect(buildUrl("http://localhost:3000", "/annual_report")).toBe(
+      "http://localhost:3000/annual_report",
+    );
+    expect(buildUrl("http://localhost:3000", "/annual-report")).toBe(
+      "http://localhost:3000/annual-report",
+    );
+    expect(buildUrl("http://localhost:3000", "/.well-known/jwks")).toBe(
+      "http://localhost:3000/.well-known/jwks",
+    );
+    expect(buildUrl("", "/users")).toBe("/users");
+    expect(buildUrl("", "/")).toBe("/");
   });
 
   it("builds query strings properly", () => {
@@ -95,17 +92,7 @@ describe("url utils", () => {
     expect(buildSearchParams({ empty: null, undef: undefined, keep: 1 })).toBe("?keep=1");
   });
 
-  it("classifies dynamic segments with one rule", () => {
-    for (const segment of ["_splat", "*", "_id", ":id", "_"]) {
-      expect(isDynamicSegment(segment)).toBe(true);
-    }
-    for (const segment of ["users", "$well_known", "user-profiles", ""]) {
-      expect(isDynamicSegment(segment)).toBe(false);
-    }
-  });
-
   it("exposes the query entries a URL will actually carry", () => {
-    // `buildSearchParams` is a thin renderer over this, so the two cannot disagree.
     expect(buildQueryEntries(undefined)).toEqual([]);
     expect(buildQueryEntries({})).toEqual([]);
     expect(buildQueryEntries({ keep: 1, drop: null, gone: undefined })).toEqual([["keep", "1"]]);

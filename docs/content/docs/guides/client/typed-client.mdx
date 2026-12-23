@@ -7,7 +7,7 @@ icon: Cable
 import { Callout } from "fumadocs-ui/components/callout";
 import { Card, Cards } from "fumadocs-ui/components/card";
 
-`@trelon/client` wraps `fetch` in a lightweight TypeScript proxy driven by your generated `AppManifest` type, giving you autocomplete for paths, params, query strings, bodies, and response payloads.
+`@trelon/client` wraps `fetch` in a lightweight TypeScript REST client driven by your generated `AppManifest` type, giving you autocomplete for verbs, exact route paths, params, query strings, bodies, and response payloads — with no proxy and no path-segment rewriting.
 
 ---
 
@@ -29,33 +29,51 @@ export const api = createClient<AppManifest>({
 
 ## 2. Calling Routes & Dynamic Params
 
-Path segments map directly to proxy properties. A dynamic segment becomes a property prefixed with `_`, and its value is passed through `param`:
+Call `api.<verb>(path, args?)` with the exact route pattern from your manifest. Every HTTP verb (`get`, `post`, `put`, `patch`, `delete`, `options`, `query`) narrows autocomplete to the routes that implement it:
 
 ```ts
 // GET /users
-const listRes = await api.users.$get({ query: { page: 1 } });
+const listRes = await api.get("/users", { query: { page: 1 } });
 const users = await listRes.json();
 
-// GET /users/:id  ->  param key is the bare name, "id"
-const userRes = await api.users._id.$get({ param: { id: "usr_123" } });
+// GET /users/:id  ->  pass dynamic values in `param`
+const userRes = await api.get("/users/:id", { param: { id: "usr_123" } });
 const user = await userRes.json();
 
 // POST /admin/reports
-const createRes = await api.admin.reports.$post({
+const createRes = await api.post("/admin/reports", {
   body: { title: "Q4 Metrics" },
 });
 ```
 
-<Callout type="warn" title="Dynamic segments are not callable">
-  `api.users.$id("usr_123")` throws `Invalid client method path`. The `$` prefix is reserved for
-  method calls (`$get`, `$post`, …), so dynamic segments use `_` and receive their values from
-  `param`. The wildcard segment follows the same rule: `api.files._splat.$get({ param: { _splat: "a/b.txt" } })`.
+Paths are matched verbatim — `/annual-report`, `/annual_report`, `/.well-known/jwks`, and `/_health` require no escaping or aliases:
+
+```ts
+await api.get("/annual-report");
+await api.get("/annual_report");
+await api.get("/.well-known/jwks");
+await api.get("/files/*", { param: { _splat: "a/b.txt" } });
+```
+
+<Callout type="info" title="Single Second Argument">
+  Request input (`param`, `query`, `body`) and per-request transport options (`headers`, `fetch`,
+  `onRequest`, `onResponse`, `init`) share one second argument. Required `param`, `query`, or `body`
+  fields remain mandatory — passing `{ init: { signal } }` alone is a type error.
 </Callout>
 
-<Callout type="info" title="Per-Request Overrides">
-  Pass a second `ClientRequestOptions` argument (`{ headers, fetch, init }`) for per-request
-  `headers`, a custom `fetch`, or `RequestInit` options such as `init: { signal, credentials }`.
-</Callout>
+### Sub-Clients (`route(prefix)`)
+
+Group related endpoints with `api.route(prefix)`. Sub-clients share the parent's options and can be
+nested; prefixes may contain `:param` segments, and required params stay enforced at the call site:
+
+```ts
+const users = api.route("/users");
+await users.get("/"); // GET /users
+await users.get("/:id", { param: { id: "usr_123" } }); // GET /users/usr_123
+
+const user = api.route("/users/:id");
+await user.get("/posts", { param: { id: "usr_123" } }); // GET /users/usr_123/posts
+```
 
 ---
 
@@ -69,13 +87,13 @@ import type { InferResponseType } from "@trelon/client";
 
 import { api } from "../lib/api.js";
 
-export type User = InferResponseType<typeof api.users._id.$get>;
+export type User = InferResponseType<typeof api, "get", "/users/:id">;
 
 export function useUser(id: string) {
   return useQuery({
     queryKey: ["users", id],
     queryFn: async () => {
-      const res = await api.users._id.$get({ param: { id } });
+      const res = await api.get("/users/:id", { param: { id } });
       if (!res.ok) throw new Error("Failed to load user");
       return res.json();
     },

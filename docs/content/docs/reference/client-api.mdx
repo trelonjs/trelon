@@ -8,7 +8,7 @@ import { Callout } from "fumadocs-ui/components/callout";
 import { Card, Cards } from "fumadocs-ui/components/card";
 import { TypeTable } from "@/components/type-table";
 
-The `@trelon/client` package provides a lightweight, manifest-inferred typed proxy client that infers routes, parameter inputs, and response return shapes directly from your backend router definitions.
+The `@trelon/client` package provides a lightweight, manifest-inferred typed REST client that infers routes, parameter inputs, and response return shapes directly from your backend router definitions — with no proxy and no path-segment transformation.
 
 ---
 
@@ -16,7 +16,7 @@ The `@trelon/client` package provides a lightweight, manifest-inferred typed pro
 
 ### `createClient<TApp>(options)`
 
-Creates an auto-completing typed proxy client. Pass `AppManifest` from `src/.trelon/routes.gen.ts` as `TApp` to infer endpoints, parameters, query schemas, and return contracts:
+Creates a typed REST client. Pass `AppManifest` from `src/.trelon/routes.gen.ts` as `TApp` to infer endpoints, parameters, query schemas, and return contracts:
 
 ```ts
 function createClient<TApp = never>(options?: CreateClientOptions): Client<TApp>;
@@ -88,73 +88,53 @@ function formBody<T extends Record<string, FormBodyField>>(fields: T): FormBody<
 
 ---
 
-## Per-Request Options (`ClientRequestOptions`)
+## Calling Signatures
 
-Every client method takes an optional second argument for request-specific configuration:
+The client exposes plain HTTP verb methods that take the exact route pattern and a single second argument combining input and transport overrides:
 
-```ts
-export type ClientRequestOptions = {
-  headers?:
-    Record<string, string> | (() => Record<string, string> | Promise<Record<string, string>>);
-  fetch?: typeof fetch;
-  init?: RequestInit;
-};
-```
-
-<TypeTable
-  type={{
-    headers: {
-      description:
-        "Additional headers or async header resolver merged with client baseUrl headers.",
-      type: "Record<string, string> | (() => Record<string, string> | Promise<Record<string, string>>)",
-    },
-    fetch: {
-      description: "Custom fetch implementation for this specific request invocation.",
-      type: "typeof fetch",
-    },
-    init: {
-      description:
-        "Standard RequestInit configuration options (credentials, signal, cache, mode, etc.).",
-      type: "RequestInit",
-    },
-  }}
-/>
-
----
-
-## Client Proxy Calling Signatures
-
-The client exposes methods named with `$<method>`:
-
-| Method     | Signature                                                                                                                                                                                |
-| :--------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `$get`     | `(input?: { query?: Record<string, unknown>; param?: Record<string, string>; headers?: HeaderValue }, options?: ClientRequestOptions) => Promise<ClientResponse<TJson>>`                 |
-| `$post`    | `(input?: { body?: unknown; query?: Record<string, unknown>; param?: Record<string, string>; headers?: HeaderValue }, options?: ClientRequestOptions) => Promise<ClientResponse<TJson>>` |
-| `$put`     | `(input?: { body?: unknown; query?: Record<string, unknown>; param?: Record<string, string>; headers?: HeaderValue }, options?: ClientRequestOptions) => Promise<ClientResponse<TJson>>` |
-| `$patch`   | `(input?: { body?: unknown; query?: Record<string, unknown>; param?: Record<string, string>; headers?: HeaderValue }, options?: ClientRequestOptions) => Promise<ClientResponse<TJson>>` |
-| `$delete`  | `(input?: { query?: Record<string, unknown>; param?: Record<string, string>; headers?: HeaderValue }, options?: ClientRequestOptions) => Promise<ClientResponse<TJson>>`                 |
-| `$options` | `(input?: { query?: Record<string, unknown>; param?: Record<string, string>; headers?: HeaderValue }, options?: ClientRequestOptions) => Promise<ClientResponse<TJson>>`                 |
-| `$query`   | `(input?: { body?: unknown; query?: Record<string, unknown>; param?: Record<string, string>; headers?: HeaderValue }, options?: ClientRequestOptions) => Promise<ClientResponse<TJson>>` |
-
-`param` entries are matched by the bare name, without the `_` prefix used for the property:
+| Method    | Signature                                                                                                               |
+| :-------- | :---------------------------------------------------------------------------------------------------------------------- |
+| `get`     | `(path, args?: { param?; query?; headers?; fetch?; onRequest?; onResponse?; init? }) => Promise<ClientResponse>`        |
+| `post`    | `(path, args?: { param?; query?; body?; headers?; fetch?; onRequest?; onResponse?; init? }) => Promise<ClientResponse>` |
+| `put`     | `(path, args?: { param?; query?; body?; headers?; fetch?; onRequest?; onResponse?; init? }) => Promise<ClientResponse>` |
+| `patch`   | `(path, args?: { param?; query?; body?; headers?; fetch?; onRequest?; onResponse?; init? }) => Promise<ClientResponse>` |
+| `delete`  | `(path, args?: { param?; query?; body?; headers?; fetch?; onRequest?; onResponse?; init? }) => Promise<ClientResponse>` |
+| `options` | `(path, args?: { param?; query?; headers?; fetch?; onRequest?; onResponse?; init? }) => Promise<ClientResponse>`        |
+| `query`   | `(path, args?: { param?; query?; body?; headers?; fetch?; onRequest?; onResponse?; init? }) => Promise<ClientResponse>` |
 
 ```ts
 // GET /users/:id
-await api.users._id.$get({ param: { id: "usr_123" } });
+await api.get("/users/:id", { param: { id: "usr_123" }, init: { signal } });
 ```
+
+The second argument is mandatory whenever the route schema requires `param`, `query`, or `body`. Transport options (`headers`, `fetch`, `onRequest`, `onResponse`, `init`) are all optional and do not satisfy required route inputs.
 
 ---
 
-## Path Segment Conventions
+## Exact Path Semantics
 
-URL paths are accessed through property chaining on the client:
+Paths are passed verbatim with zero character rewriting:
 
-- **Dynamic Parameters (`:id`)**: Property is prefixed with `_` (e.g. `api.users._id.$get({ param: { id: "123" } })`).
-- **Wildcards (`*`)**: Property is `_splat` (e.g. `api.assets._splat.$get({ param: { _splat: "image.png" } })`).
-- **Leading Dots (`.well-known`)**: Property starts with `$` (e.g. `api.$well_known.jwks.$get()`).
-- **Hyphens (`user-profiles`)**: Replaced with underscores in property names (e.g. `api.user_profiles.$get()`).
-- **Root Route (`/`)**: Method called directly on client instance (e.g. `api.$get()`).
-- **Literal Index (`/index`)**: Property `index` (e.g. `api.index.$get()`).
+- **Dynamic Parameters (`:id`)**: `api.get("/users/:id", { param: { id: "123" } })`
+- **Wildcards (`*`)**: `api.get("/assets/*", { param: { _splat: "image.png" } })`
+- **Leading Dots (`/.well-known/jwks`)**: `api.get("/.well-known/jwks")`
+- **Leading Underscores (`/_health`)**: `api.get("/_health")`
+- **Hyphens vs Underscores**: `api.get("/annual-report")` and `api.get("/annual_report")` stay distinct
+- **Root Route (`/`)**: `api.get("/")`
+
+### Sub-Clients (`route(prefix)`)
+
+`api.route(prefix)` returns a typed sub-client scoped to `prefix`, slicing matching route keys while preserving each route's full input contract (including any `:param` inside `prefix`):
+
+```ts
+const users = api.route("/users");
+await users.get("/active"); // GET /users/active
+
+const user = api.route("/users/:id");
+await user.get("/posts", { param: { id: "usr_123" } }); // GET /users/usr_123/posts
+```
+
+Sub-clients nest (`api.route("/users/:id").route("/posts")`), share the parent's `baseUrl`/`headers`/`fetch`/interceptors, and reject unknown prefixes at compile time.
 
 ---
 
@@ -215,6 +195,18 @@ A `never` accessor is a compile error if you call it, so `await res.json()` on a
 2. **`.returns()` override** — if the route declares any successful (`2xx`) status, those schemas' output types replace handler inference (`.returns({ 200: A, 201: B })` yields `A | B`). Error-only maps keep handler inference.
 3. **Fallback** — `unknown`.
 
+### Extracting Route Types
+
+Use `InferRequestType`, `InferResponseType`, and `InferResponseFormat` with either `typeof api` or `AppManifest`:
+
+```ts
+import type { InferRequestType, InferResponseFormat, InferResponseType } from "@trelon/client";
+
+type User = InferResponseType<typeof api, "get", "/users/:id">;
+type UserInput = InferRequestType<typeof api, "get", "/users/:id">; // param, query, body, headers only
+type UserFormat = InferResponseFormat<AppManifest, "get", "/users/:id">;
+```
+
 ### `safe()` — Value-Based Error Handling
 
 The client never throws on `4xx`/`5xx`; it resolves a `Response` for every status. `safe()` turns the resulting `if (!res.ok)` ladder into one discriminated value:
@@ -222,7 +214,7 @@ The client never throws on `4xx`/`5xx`; it resolves a `Response` for every statu
 ```ts
 import { safe } from "@trelon/client";
 
-const result = await safe(api.users._id.$get({ param: { id } }));
+const result = await safe(api.get("/users/:id", { param: { id } }));
 
 if (result.isSuccess) {
   result.data.email; // typed from the handler or .returns()
@@ -251,18 +243,18 @@ There is no `isDefined` discriminant: errors are distinguished by `status`, not 
 
 ```ts
 import type {
+  CallArgsTuple,
   Client,
-  ClientArgsFor,
-  ClientMethodFn,
-  ClientMethodReturn,
-  ClientMethods,
+  ClientMethodName,
   ClientRequestOptions,
   ClientResponse,
+  ClientResponseFor,
   ClientResponseFormat,
   CreateClientOptions,
   FormBody,
   FormBodyField,
   FormBodyInput,
+  HttpMethodName,
   InferRequestType,
   InferResponseFormat,
   InferResponseType,
@@ -271,11 +263,17 @@ import type {
   InferSchemaOutput,
   InferredJsonOutput,
   InferredResponseFormat,
+  PathsForMethod,
+  RouteCallArgs,
+  RouteInput,
+  RoutePrefixes,
   SafeData,
   SafeFailure,
   SafeResult,
   SafeSuccess,
+  SubRoutes,
   SuccessStatusCode,
+  UntypedClientArgs,
 } from "@trelon/client";
 
 import { createClient, formBody, safe } from "@trelon/client";

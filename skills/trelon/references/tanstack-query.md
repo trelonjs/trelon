@@ -3,9 +3,9 @@
 Read when wiring a Trelon API into TanStack Query — `queryOptions`, `mutationOptions`, cache keys,
 invalidation, prefetching, or SSR.
 
-The adapter decorates the typed client from [client.md](client.md): every `$verb` stays directly
-callable, and helpers are inferred from `AppManifest` — no hooks layer, no hand-written cache keys,
-so a renamed route breaks `tsc` instead of a cache key.
+The adapter mirrors `@trelon/client` ([client.md](client.md)) with zero proxy: call
+`api.<verb>(path)` to get helpers inferred from `AppManifest` — no hooks layer, no hand-written
+cache keys, so a renamed route breaks `tsc` instead of a cache key.
 
 ---
 
@@ -25,39 +25,45 @@ export const api = createQueryUtils<AppManifest>({ baseUrl: "/api" });
   `onResponse`) plus `keyPrefix?: readonly unknown[]` for namespacing a shared `QueryClient`.
 - Reusing a client you already built: pass `{ client, keyPrefix? }` instead — same identity, same
   interceptors. Factory options and `{ client }` are mutually exclusive.
+- Scope helpers to a prefix (nestable, supports `:param` segments with params enforced at the call
+  site): `const users = api.route("/users"); users.get("/:id").queryOptions({ param: { id } }); users.key()`.
+  Passing a pre-scoped client (`createQueryUtils({ client: client.route("/users") })`) automatically
+  preserves its prefix in query/mutation keys without double-prefixing URLs.
 
 ---
 
 ## 2. Queries
 
-`$get` and `$query` expose `.queryOptions(input?, options?)` and `.queryKey(input?, options?)`, where
-`options` is `{ request?: ClientRequestOptions, scope?: readonly unknown[] }` (`scope` segments
-append last, e.g. a tenant id):
+`get` and `query` return `{ key, queryKey, queryOptions }`. `queryOptions(input?, options?)` and
+`queryKey(input?, options?)` take `options?: { scope?: readonly unknown[] }`
+(`scope` segments append last, e.g. a tenant id):
 
 ```tsx
-const { data } = useQuery(api.users._id.$get.queryOptions({ param: { id } }));
+const { data } = useQuery(api.get("/users/:id").queryOptions({ param: { id } }));
 ```
 
 The `input` argument is required exactly when the route schema requires `param`, `query`, or
-`body`; input-free routes allow `queryOptions()` with nothing. `queryFn` forwards TanStack's
-`AbortSignal` into `request.init.signal`, unwraps the response with `safe()`, and normalizes an
-`undefined` success payload to `null` (`QueryValue<TData>`) — TanStack Query v5 rejects `undefined`
-as query data.
+`body`; input-free routes allow `queryOptions()` with nothing. `input.headers` overrides global
+headers configured on `createQueryUtils()` / `createClient()`. `queryFn` forwards TanStack's
+`AbortSignal` into `init.signal`, unwraps the response with `safe()`, and normalizes an `undefined`
+success payload to `null` (`QueryValue<TData>`) — TanStack Query v5 rejects `undefined` as query
+data.
 
 ---
 
 ## 3. Mutations
 
-`$post`, `$put`, `$patch`, and `$delete` expose `.mutationOptions(options?)` and
-`.mutationKey(options?)`, where `options` is `{ request?, mutationKey?, mapInput? }`. Default
-variables are the route input (`{ param?, query?, body?, headers? }`); with `mapInput`, variables
-are inferred from its parameter instead. Default `mutationKey` is
-`[...keyPrefix, ...branchSegments, "$verb"]`.
+`post`, `put`, `patch`, and `delete` return `{ key, mutationKey, mutationOptions }`.
+`mutationOptions(options?)` and `mutationKey(options?)` take
+`options?: { mutationKey?, mapInput? }`. Default variables are the pure route input
+(`{ param?, query?, body?, headers? }`, without transport options); with `mapInput`, variables are
+inferred from its parameter instead. Default `mutationKey` is
+`[...keyPrefix, ...pathSegments, "VERB"]`.
 
 ```tsx
 const create = useMutation({
-  ...api.admin.reports.$post.mutationOptions(),
-  onSuccess: () => queryClient.invalidateQueries({ queryKey: api.admin.key() }),
+  ...api.post("/admin/reports").mutationOptions(),
+  onSuccess: () => queryClient.invalidateQueries({ queryKey: api.key("/admin") }),
 });
 
 create.mutate({ body: { title: "Q4 Metrics" } });
@@ -67,7 +73,7 @@ With a component-local variables shape, map it at the call site:
 
 ```ts
 const create = useMutation(
-  api.admin.reports.$post.mutationOptions({
+  api.post("/admin/reports").mutationOptions({
     mapInput: (variables: { title: string }) => ({ body: variables }),
   }),
 );
@@ -82,23 +88,25 @@ create.mutate({ title: "Q4 Metrics" });
 Query key shape:
 
 ```
-[...keyPrefix, ...urlSegments, "$verb", [extraParamName, value]..., { query }?, { body }?, ...scope]
+[...keyPrefix, ...pathSegments, "VERB", [extraParamName, value]..., { query }?, { body }?, ...scope]
 ```
 
+- Literal path segments are preserved verbatim — `/annual-report`, `/annual_report`,
+  `/.well-known/jwks`, and `/_health` never collide or transform.
 - Dynamic segments stay in place as `[paramName]` (unbound) or `[paramName, String(value)]`
   (bound); `*` splats use `_splat`. Params key in URL string form, so `{ id: 1 }` and `{ id: "1" }`
   share one key.
 - `query` entries are sorted and keyed in URL form — `null`, `undefined`, empty arrays, and empty
   objects drop out, while `0`, `false`, and `""` stay. `body` objects are recursively key-sorted
   with `undefined` properties stripped; an absent body differs from `false`/`0`/`null`/`""`.
-- `buildQueryKey(segments, input?, methodKey?)` is exported for custom key construction.
+- `buildQueryKey(path, input?, method?)` and `buildBranchKey(path?)` are exported for custom key
+  construction.
 
-TanStack matches keys by prefix, so invalidate through `key()` — the path without the verb, present
-on the root, every branch, and every leaf — never a hand-written key array:
+TanStack matches keys by prefix, so invalidate through `key(path?)` — never a hand-written array:
 
 - `api.key()` → `[]` (or `[...keyPrefix]`)
-- `api.admin.key()` → `["admin"]`
-- `api.users._id.$get.key()` → `["users", ["id"]]`, prefixing every bound `id` variant
+- `api.key("/admin")` → `["admin"]`
+- `api.get("/users/:id").key()` → `["users", ["id"]]`, prefixing every bound `id` variant
 
 The segment slot keeps `/users/:id/posts` from colliding with `/users/posts`.
 
@@ -114,7 +122,7 @@ The typed client resolves non-2xx as a plain `Response`; the adapter converts it
 import { TrelonQueryError } from "@trelon/tanstack-query";
 
 useQuery({
-  ...api.users._id.$get.queryOptions({ param: { id } }),
+  ...api.get("/users/:id").queryOptions({ param: { id } }),
   retry: (failureCount, error) => {
     if (error instanceof TrelonQueryError && error.status < 500) return false;
     return failureCount < 2;
@@ -144,6 +152,6 @@ the usual choice behind a proxy or in the browser — resolve before constructin
 
 ## Verify
 
-1. `tsc --noEmit` — `queryOptions` requires input exactly when the route schema does.
-2. Invalidation goes through `key()` prefixes; keys in devtools follow the route path.
+1. `tsc --noEmit` — `queryOptions` requires input exactly when the route schema does, and paths are restricted to the verb.
+2. Invalidation goes through `api.key(path)` prefixes; keys in devtools follow the exact route path.
 3. A `422` surfaces as `TrelonQueryError` with the `{ errors: [...] }` body, and a 4xx does not retry.

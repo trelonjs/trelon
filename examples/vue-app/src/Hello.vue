@@ -2,7 +2,7 @@
 import { api } from "./api";
 import { useApi } from "./composables/useApi";
 
-const { data, loading, error, refetch } = useApi(() => api.hello.$get());
+const { data, loading, error, refetch } = useApi(() => api.get("/hello"));
 </script>
 
 <template>

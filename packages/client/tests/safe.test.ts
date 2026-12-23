@@ -62,7 +62,7 @@ const overTheWire = (res: Response): Response =>
 describe("safe() runtime", () => {
   it("returns data on success", async () => {
     const api = makeClient(() => jsonResponse({ id: "u1", email: "a@b.c" }));
-    const result = await safe(api.users._id.$get({ param: { id: "u1" } }));
+    const result = await safe(api.get("/users/:id", { param: { id: "u1" } }));
 
     expect(result.isSuccess).toBe(true);
     expect(result.data).toEqual({ id: "u1", email: "a@b.c" });
@@ -72,7 +72,7 @@ describe("safe() runtime", () => {
 
   it("returns the parsed error body on failure instead of throwing", async () => {
     const api = makeClient(() => jsonResponse({ message: "nope" }, 404));
-    const result = await safe(api.users._id.$get({ param: { id: "x" } }));
+    const result = await safe(api.get("/users/:id", { param: { id: "x" } }));
 
     expect(result.isSuccess).toBe(false);
     expect(result.status).toBe(404);
@@ -84,7 +84,7 @@ describe("safe() runtime", () => {
     const api = makeClient(
       () => new Response("hello", { headers: { "content-type": "text/plain; charset=utf-8" } }),
     );
-    const result = await safe(api.text.$get());
+    const result = await safe(api.get("/text"));
 
     expect(result.isSuccess).toBe(true);
     expect(result.data).toBe("hello");
@@ -97,7 +97,7 @@ describe("safe() runtime", () => {
           headers: { "content-type": "application/octet-stream" },
         }),
     );
-    const result = await safe(api.file.$get());
+    const result = await safe(api.get("/file"));
 
     expect(result.isSuccess).toBe(true);
     expect(result.data).toBeInstanceOf(Blob);
@@ -107,7 +107,7 @@ describe("safe() runtime", () => {
     const api = makeClient(
       () => new Response("boom", { status: 500, headers: { "content-type": "text/plain" } }),
     );
-    const result = await safe(api.plain.$get());
+    const result = await safe(api.get("/plain"));
 
     expect(result.isSuccess).toBe(false);
     expect(result.status).toBe(500);
@@ -123,12 +123,12 @@ describe("safe() runtime", () => {
       fetch: fetchImpl as unknown as typeof fetch,
     });
 
-    await expect(safe(api.plain.$get())).rejects.toThrow("offline");
+    await expect(safe(api.get("/plain"))).rejects.toThrow("offline");
   });
 
   it("exposes the raw response for escape hatches", async () => {
     const api = makeClient(() => jsonResponse({ ok: true }));
-    const result = await safe(api.plain.$get());
+    const result = await safe(api.get("/plain"));
 
     expect(result.response).toBeInstanceOf(Response);
     expect(result.response.headers.get("content-type")).toContain("application/json");
@@ -136,7 +136,7 @@ describe("safe() runtime", () => {
 
   it("treats 204 as a successful empty payload", async () => {
     const api = makeClient(() => new Response(null, { status: 204 }));
-    const result = await safe(api.plain.$get());
+    const result = await safe(api.get("/plain"));
 
     expect(result.isSuccess).toBe(true);
     expect(result.data).toBeUndefined();
@@ -146,7 +146,7 @@ describe("safe() runtime", () => {
     const api = makeClient(
       () => new Response("", { headers: { "content-type": "application/json" } }),
     );
-    const result = await safe(api.plain.$get());
+    const result = await safe(api.get("/plain"));
 
     expect(result.isSuccess).toBe(true);
     expect(result.data).toBeUndefined();
@@ -165,14 +165,14 @@ describe("safe() runtime", () => {
         ),
     );
 
-    await expect(safe(api.plain.$get())).rejects.toThrow("stream broke");
+    await expect(safe(api.get("/plain"))).rejects.toThrow("stream broke");
   });
 
   it("tolerates malformed JSON on error responses while letting body-read errors reject", async () => {
     const malformedApi = makeClient(
       () => new Response("{bad", { status: 500, headers: { "content-type": "application/json" } }),
     );
-    const malformed = await safe(malformedApi.plain.$get());
+    const malformed = await safe(malformedApi.get("/plain"));
     expect(malformed.isSuccess).toBe(false);
     expect(malformed.status).toBe(500);
     expect(malformed.error).toBeUndefined();
@@ -188,7 +188,7 @@ describe("safe() runtime", () => {
           { status: 500, headers: { "content-type": "application/json" } },
         ),
     );
-    await expect(safe(brokenStreamApi.plain.$get())).rejects.toThrow("error stream broke");
+    await expect(safe(brokenStreamApi.get("/plain"))).rejects.toThrow("error stream broke");
   });
 
   it("honours the transported format over the content type", async () => {
@@ -196,7 +196,7 @@ describe("safe() runtime", () => {
     const api = makeClient(() =>
       overTheWire(blob(new Blob(['{"a":1}'], { type: "application/json" }))),
     );
-    const result = await safe(api.file.$get());
+    const result = await safe(api.get("/file"));
 
     expect(result.isSuccess).toBe(true);
     expect(result.data).toBeInstanceOf(Blob);
@@ -212,7 +212,7 @@ describe("safe() runtime", () => {
     });
     const api = makeClient(() => overTheWire(pipe(stream)));
 
-    const result = await safe(api.stream.$get());
+    const result = await safe(api.get("/stream"));
 
     expect(result.isSuccess).toBe(true);
     expect(result.data).toBe(stream);
@@ -221,12 +221,12 @@ describe("safe() runtime", () => {
 
   it("decodes empty ok() and binary ok() responses according to their stamped format", async () => {
     const emptyApi = makeClient(() => overTheWire(ok()));
-    const emptyResult = await safe(emptyApi.plain.$get());
+    const emptyResult = await safe(emptyApi.get("/plain"));
     expect(emptyResult.isSuccess).toBe(true);
     expect(emptyResult.data).toBeUndefined();
 
     const binaryApi = makeClient(() => overTheWire(ok(new Uint8Array([1, 2, 3]))));
-    const binaryResult = await safe(binaryApi.file.$get());
+    const binaryResult = await safe(binaryApi.get("/file"));
     expect(binaryResult.isSuccess).toBe(true);
     expect(binaryResult.data).toBeInstanceOf(Blob);
   });
@@ -236,7 +236,7 @@ describe("safe() types", () => {
   it("narrows data to the handler payload on the success branch", () => {
     const api = makeClient(() => jsonResponse({ ok: true }));
 
-    const check = safe(api.plain.$get()).then((result) => {
+    const check = safe(api.get("/plain")).then((result) => {
       if (!result.isSuccess) return;
       // Concrete payload, not `any` and not `unknown`.
       // @ts-expect-error - `data` is { ok: boolean }
@@ -250,7 +250,7 @@ describe("safe() types", () => {
   it("carries a string payload for text routes", () => {
     const api = makeClient(() => new Response("x"));
 
-    const check = safe(api.text.$get()).then((result) => {
+    const check = safe(api.get("/text")).then((result) => {
       if (!result.isSuccess) return;
       const value: string = result.data;
       return value;
@@ -261,7 +261,7 @@ describe("safe() types", () => {
   it("carries a Blob payload for binary routes", () => {
     const api = makeClient(() => new Response("x"));
 
-    const check = safe(api.file.$get()).then((result) => {
+    const check = safe(api.get("/file")).then((result) => {
       if (!result.isSuccess) return;
       const value: Blob = result.data;
       return value;
@@ -272,7 +272,7 @@ describe("safe() types", () => {
   it("derives a Blob for buffer() routes rather than their ArrayBuffer payload", () => {
     const api = makeClient(() => new Response("x"));
 
-    const check = safe(api.buffer.$get()).then((result) => {
+    const check = safe(api.get("/buffer")).then((result) => {
       if (!result.isSuccess) return;
       // The decoder reads these as a Blob, so the type must not claim ArrayBuffer.
       // @ts-expect-error - `data` is a Blob
@@ -286,7 +286,7 @@ describe("safe() types", () => {
   it("admits undefined for a 204 success", () => {
     const api = makeClient(() => new Response(null, { status: 204 }));
 
-    const check = safe(api.empty.$get()).then((result) => {
+    const check = safe(api.get("/empty")).then((result) => {
       if (!result.isSuccess) return;
       const value: null | undefined = result.data;
       return value;
@@ -297,7 +297,7 @@ describe("safe() types", () => {
   it("types the failure branch as a status number", () => {
     const api = makeClient(() => jsonResponse({ ok: true }));
 
-    const check = safe(api.plain.$get()).then((result) => {
+    const check = safe(api.get("/plain")).then((result) => {
       if (result.isSuccess) return;
       const status: number = result.status;
       return status;

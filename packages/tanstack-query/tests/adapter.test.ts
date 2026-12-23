@@ -5,7 +5,6 @@ import { TrelonQueryError, buildQueryKey, createQueryUtils } from "../src/index.
 
 type Captured = { url: string; init: RequestInit | undefined };
 
-/** Minimal manifest shape: enough for the client proxy to resolve paths. */
 const manifest = {
   routes: {
     "/": { GET: {} },
@@ -13,8 +12,10 @@ const manifest = {
     "/users/:id": { GET: {} },
     "/files/*": { GET: {} },
     "/search": { GET: {}, QUERY: {} },
-    // Reached as `$.$well_known.jwks.$get`: a `$`-prefixed alias, not a method.
     "/.well-known/jwks": { GET: {} },
+    "/_health": { GET: {} },
+    "/annual-report": { GET: {} },
+    "/annual_report": { GET: {} },
   },
 } as const;
 
@@ -40,14 +41,13 @@ const jsonOk = (body: unknown) =>
   });
 
 describe("buildQueryKey", () => {
-  it("uses proxy path segments", () => {
-    expect(buildQueryKey(["users"])).toEqual(["users"]);
+  it("uses literal path segments", () => {
+    expect(buildQueryKey("/users")).toEqual(["users"]);
   });
 
   it("keeps dynamic segments in place instead of appending them at the end", () => {
-    // `/users/:id/posts` and `/users/posts` must never collide.
-    expect(buildQueryKey(["users", "_id", "posts"])).toEqual(["users", ["id"], "posts"]);
-    expect(buildQueryKey(["users", "_id", "posts"], { param: { id: "u1" } })).toEqual([
+    expect(buildQueryKey("/users/:id/posts")).toEqual(["users", ["id"], "posts"]);
+    expect(buildQueryKey("/users/:id/posts", { param: { id: "u1" } })).toEqual([
       "users",
       ["id", "u1"],
       "posts",
@@ -55,79 +55,72 @@ describe("buildQueryKey", () => {
   });
 
   it("keeps dynamic segments in place and appends extra params in sorted order", () => {
-    const key = buildQueryKey(["users", "_id"], { param: { zeta: 1, id: "u1" } });
-    // Param values key as their URL form, so `1` and `"1"` share one entry.
+    const key = buildQueryKey("/users/:id", { param: { zeta: 1, id: "u1" } });
     expect(key).toEqual(["users", ["id", "u1"], ["zeta", "1"]]);
   });
 
-  it("keeps the splat segment in place with its bound value", () => {
-    expect(buildQueryKey(["files", "_splat"], { param: { _splat: "a/b.txt" } })).toEqual([
+  it("keeps the splat segment in place with its bound _splat value", () => {
+    expect(buildQueryKey("/files/*", { param: { _splat: "a/b.txt" } })).toEqual([
       "files",
       ["_splat", "a/b.txt"],
     ]);
-    expect(buildQueryKey(["files", "*"], { param: { "*": "a/b.txt" } })).toEqual([
+    expect(buildQueryKey("/files/*", { param: { "*": "a/b.txt" } })).toEqual([
       "files",
-      ["_splat", "a/b.txt"],
+      ["_splat"],
+      ["*", "a/b.txt"],
     ]);
   });
 
-  it("normalizes direct path indexing and client segment aliases to the same key", () => {
-    expect(buildQueryKey(["/users/:id"], { param: { id: "u1" } })).toEqual(
-      buildQueryKey(["users", "_id"], { param: { id: "u1" } }),
-    );
-    expect(buildQueryKey(["user_profiles"])).toEqual(buildQueryKey(["user-profiles"]));
-    expect(buildQueryKey(["$well_known", "jwks"])).toEqual(buildQueryKey([".well-known", "jwks"]));
+  it("keeps underscores, hyphens, dots, and leading underscores distinct", () => {
+    expect(buildQueryKey("/annual-report")).toEqual(["annual-report"]);
+    expect(buildQueryKey("/annual_report")).toEqual(["annual_report"]);
+    expect(buildQueryKey("/.well-known/jwks")).toEqual([".well-known", "jwks"]);
+    expect(buildQueryKey("/_health")).toEqual(["_health"]);
   });
 
   it("is stable regardless of object key order", () => {
-    const a = buildQueryKey(["users"], { query: { page: 1, sort: "name" } });
-    const b = buildQueryKey(["users"], { query: { sort: "name", page: 1 } });
+    const a = buildQueryKey("/users", { query: { page: 1, sort: "name" } });
+    const b = buildQueryKey("/users", { query: { sort: "name", page: 1 } });
     expect(a).toEqual(b);
   });
 
   it("includes body for mutation-shaped key segments", () => {
-    expect(buildQueryKey(["users"], { body: { name: "Ann" } })).toEqual([
+    expect(buildQueryKey("/users", { body: { name: "Ann" } })).toEqual([
       "users",
       { body: { name: "Ann" } },
     ]);
   });
 
   it("keeps distinct JSON bodies distinct", () => {
-    // Empty containers and array positions must survive normalization: `{}`, `[]`, `[[], 1]`, and
-    // `[1]` are four different bodies the server would receive.
-    expect(buildQueryKey(["search"], { body: [[], 1] })).not.toEqual(
-      buildQueryKey(["search"], { body: [1] }),
+    expect(buildQueryKey("/search", { body: [[], 1] })).not.toEqual(
+      buildQueryKey("/search", { body: [1] }),
     );
-    expect(buildQueryKey(["search"], { body: {} })).not.toEqual(
-      buildQueryKey(["search"], { body: [] }),
+    expect(buildQueryKey("/search", { body: {} })).not.toEqual(
+      buildQueryKey("/search", { body: [] }),
     );
   });
 
   it("preserves the object-body key representation", () => {
-    expect(buildQueryKey(["search"], { body: { b: 1, a: 2 } })).toEqual([
+    expect(buildQueryKey("/search", { body: { b: 1, a: 2 } })).toEqual([
       "search",
       { body: { a: 2, b: 1 } },
     ]);
   });
 
   it("keys the query facet as the client serializes it", () => {
-    const withoutQuery = buildQueryKey(["search"]);
+    const withoutQuery = buildQueryKey("/search");
 
-    // `buildSearchParams` skips these, so they must key like an omitted query.
-    expect(buildQueryKey(["search"], { query: {} })).toEqual(withoutQuery);
-    expect(buildQueryKey(["search"], { query: { page: undefined } })).toEqual(withoutQuery);
-    expect(buildQueryKey(["search"], { query: { page: null } })).toEqual(withoutQuery);
-    expect(buildQueryKey(["search"], { query: { tags: [] } })).toEqual(withoutQuery);
+    expect(buildQueryKey("/search", { query: {} })).toEqual(withoutQuery);
+    expect(buildQueryKey("/search", { query: { page: undefined } })).toEqual(withoutQuery);
+    expect(buildQueryKey("/search", { query: { page: null } })).toEqual(withoutQuery);
+    expect(buildQueryKey("/search", { query: { tags: [] } })).toEqual(withoutQuery);
 
-    // These do reach the URL (`?page=0`, `?flag=false`, `?q=`), so they must not collapse.
     for (const query of [{ page: 0 }, { flag: false }, { q: "" }]) {
-      expect(buildQueryKey(["search"], { query })).not.toEqual(withoutQuery);
+      expect(buildQueryKey("/search", { query })).not.toEqual(withoutQuery);
     }
   });
 
   it("never disagrees with the URL the client actually sends", async () => {
-    // The strongest statement of the contract: two inputs share a cache key exactly when they
-    // produce the same request URL. Anything else is either a collision or a needless miss.
     const when = new Date("2024-01-01T00:00:00.000Z");
     const inputs: Record<string, unknown>[] = [
       { query: { page: 1 } },
@@ -145,16 +138,13 @@ describe("buildQueryKey", () => {
       {},
     ];
 
-    // Each input gets its own client and capture, so the requests are independent and can run
-    // concurrently.
     const rows = await Promise.all(
       inputs.map(async (input) => {
         const { client, captured } = makeClient(() => jsonOk({}));
-        const $ = createQueryUtils({ client });
-        await $.search.$get(input);
+        await client.get("/search", input);
         return {
           input: JSON.stringify(input),
-          key: JSON.stringify(buildQueryKey(["search"], input, "$get")),
+          key: JSON.stringify(buildQueryKey("/search", input, "GET")),
           url: captured[0]?.url ?? "",
         };
       }),
@@ -176,23 +166,23 @@ describe("buildQueryKey", () => {
 });
 
 describe("createQueryUtils", () => {
-  it("exposes queryKey and queryOptions on $get", () => {
+  it("exposes queryKey and queryOptions on get", () => {
     const { client } = makeClient(() => jsonOk({ users: [] }));
     const $ = createQueryUtils({ client });
 
-    expect($.users.$get.queryKey({ query: { page: 1 } })).toEqual([
+    expect($.get("/users").queryKey({ query: { page: 1 } })).toEqual([
       "users",
-      "$get",
+      "GET",
       { query: { page: "1" } },
     ]);
-    expect(typeof $.users.$get.queryOptions).toBe("function");
+    expect(typeof $.get("/users").queryOptions).toBe("function");
   });
 
   it("does not expose query helpers on mutation verbs", () => {
     const { client } = makeClient(() => jsonOk({}));
     const $ = createQueryUtils({ client });
 
-    const leaf = $.users.$post as unknown as Record<string, unknown>;
+    const leaf = $.post("/users") as unknown as Record<string, unknown>;
     expect(leaf.queryKey).toBeUndefined();
     expect(leaf.queryOptions).toBeUndefined();
     expect(typeof leaf.mutationKey).toBe("function");
@@ -204,25 +194,46 @@ describe("createQueryUtils", () => {
     const $ = createQueryUtils({ client });
     const input = { query: { q: "x" } };
 
-    const get = $.search.$get.queryKey(input);
-    const query = $.search.$query.queryKey(input);
+    const get = $.get("/search").queryKey(input);
+    const query = $.query("/search").queryKey(input);
 
     expect(get).not.toEqual(query);
-    // Both still live under the branch, so invalidation by prefix keeps working.
     expect(get.slice(0, 1)).toEqual(["search"]);
     expect(query.slice(0, 1)).toEqual(["search"]);
+  });
+
+  it("distinguishes /annual-report, /annual_report, /.well-known/jwks, and /_health", async () => {
+    const { client, captured } = makeClient(() => jsonOk({ ok: true }));
+    const $ = createQueryUtils({ client });
+
+    expect($.get("/annual-report").queryKey()).toEqual(["annual-report", "GET"]);
+    expect($.get("/annual_report").queryKey()).toEqual(["annual_report", "GET"]);
+    expect($.get("/.well-known/jwks").queryKey()).toEqual([".well-known", "jwks", "GET"]);
+    expect($.get("/_health").queryKey()).toEqual(["_health", "GET"]);
+
+    await $.get("/annual-report").queryOptions().queryFn({});
+    await $.get("/annual_report").queryOptions().queryFn({});
+    await $.get("/.well-known/jwks").queryOptions().queryFn({});
+    await $.get("/_health").queryOptions().queryFn({});
+
+    expect(captured.map((c) => c.url)).toEqual([
+      "http://api.test/annual-report",
+      "http://api.test/annual_report",
+      "http://api.test/.well-known/jwks",
+      "http://api.test/_health",
+    ]);
   });
 
   it("distinguishes an absent body from false, 0, null, empty string, and empty containers", () => {
     const { client } = makeClient(() => jsonOk({}));
     const $ = createQueryUtils({ client });
 
-    const absent = $.search.$query.queryKey();
-    const keys = [false, 0, null, "", {}, []].map((body) => $.search.$query.queryKey({ body }));
+    const absent = $.query("/search").queryKey();
+    const keys = [false, 0, null, "", {}, []].map((body) => $.query("/search").queryKey({ body }));
 
     for (const key of keys) expect(key).not.toEqual(absent);
     expect(new Set(keys.map((key) => JSON.stringify(key))).size).toBe(keys.length);
-    expect($.search.$query.queryKey({ body: { q: "x" } })).toContainEqual({
+    expect($.query("/search").queryKey({ body: { q: "x" } })).toContainEqual({
       body: { q: "x" },
     });
   });
@@ -231,9 +242,64 @@ describe("createQueryUtils", () => {
     const { client, captured } = makeClient(() => jsonOk({ users: [{ id: 1 }] }));
     const $ = createQueryUtils({ client });
 
-    const options = $.users.$get.queryOptions({ query: { page: 2 } });
+    const options = $.get("/users").queryOptions({ query: { page: 2 } });
     await expect(options.queryFn({})).resolves.toEqual({ users: [{ id: 1 }] });
     expect(captured[0]?.url).toBe("http://api.test/users?page=2");
+  });
+
+  it("lets input headers override global client headers and preserves globals when undefined", async () => {
+    const captured: Captured[] = [];
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input.toString();
+      captured.push({ url, init });
+      return jsonOk({ ok: true });
+    });
+    const $ = createQueryUtils<typeof manifest>({
+      baseUrl: "http://api.test",
+      headers: { "x-global": "1", "x-shared": "from-global" },
+      fetch: fetchImpl as unknown as typeof fetch,
+    });
+    const controller = new AbortController();
+
+    await $.get("/users")
+      .queryOptions({ headers: { "x-input": "2", "x-shared": "from-input" } })
+      .queryFn({ signal: controller.signal });
+
+    expect(captured[0]?.init?.signal).toBe(controller.signal);
+    expect(captured[0]?.init?.headers).toEqual({
+      "x-global": "1",
+      "x-input": "2",
+      "x-shared": "from-input",
+    });
+
+    await $.post("/users")
+      .mutationOptions()
+      .mutationFn({ body: { name: "Ann" }, headers: undefined } as any, {});
+    expect(captured[1]?.init?.headers).toMatchObject({
+      "x-global": "1",
+      "x-shared": "from-global",
+    });
+  });
+
+  it("preserves getter-backed input fields and drops stray transport keys", async () => {
+    const { client, captured } = makeClient(() => jsonOk({ ok: true }));
+    const $ = createQueryUtils({ client });
+    const strayFetch = vi.fn(async () => jsonOk({ wrong: true }));
+
+    class UserInput {
+      get param() {
+        return { id: "u1" };
+      }
+    }
+
+    await $.get("/users/:id").queryOptions(new UserInput()).queryFn({});
+    expect(captured[0]?.url).toBe("http://api.test/users/u1");
+
+    await $.post("/users")
+      .mutationOptions()
+      .mutationFn({ body: { name: "Ann" }, fetch: strayFetch } as any, {});
+    expect(strayFetch).not.toHaveBeenCalled();
+    expect(captured[1]?.url).toBe("http://api.test/users");
   });
 
   it("throws TrelonQueryError on a non-2xx status", async () => {
@@ -246,7 +312,7 @@ describe("createQueryUtils", () => {
     );
     const $ = createQueryUtils({ client });
 
-    const options = $.users._id.$get.queryOptions({ param: { id: "nope" } });
+    const options = $.get("/users/:id").queryOptions({ param: { id: "nope" } });
     await expect(options.queryFn({})).rejects.toBeInstanceOf(TrelonQueryError);
 
     try {
@@ -259,92 +325,59 @@ describe("createQueryUtils", () => {
     }
   });
 
-  it("forwards an AbortSignal into the underlying request", async () => {
-    const { client, captured } = makeClient(() => jsonOk({ ok: true }));
-    const $ = createQueryUtils({ client });
-    const controller = new AbortController();
+  it("maps mutation variables through mapInput and lets mapped headers override global headers", async () => {
+    const captured: Captured[] = [];
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input.toString();
+      captured.push({ url, init });
+      return jsonOk({ id: "u1" });
+    });
+    const $ = createQueryUtils<typeof manifest>({
+      baseUrl: "http://api.test",
+      headers: { "x-default": "1", "x-shared": "default" },
+      fetch: fetchImpl as unknown as typeof fetch,
+    });
 
-    await $.users.$get.queryOptions().queryFn({ signal: controller.signal });
-    expect(captured[0]?.init?.signal).toBe(controller.signal);
-  });
-
-  it("maps mutation variables through mapInput", async () => {
-    const { client, captured } = makeClient(() => jsonOk({ id: "u1" }));
-    const $ = createQueryUtils({ client });
-
-    const options = $.users.$post.mutationOptions({
-      mapInput: (variables: { name: string }) => ({ body: variables }),
+    const options = $.post("/users").mutationOptions({
+      mapInput: (variables: { name: string }) => ({
+        body: variables,
+        headers: { "x-shared": "override" },
+      }),
     });
 
     await options.mutationFn({ name: "Ann" }, {});
     expect(captured[0]?.url).toBe("http://api.test/users");
     expect(captured[0]?.init?.body).toBe(JSON.stringify({ name: "Ann" }));
+    expect(captured[0]?.init?.headers).toMatchObject({
+      "x-default": "1",
+      "x-shared": "override",
+    });
   });
 
   it("applies keyPrefix and per-call scope", () => {
     const { client } = makeClient(() => jsonOk({}));
     const $ = createQueryUtils({ client, keyPrefix: ["trelon"] });
 
-    expect($.users.$get.queryKey({}, { scope: ["tenant-1"] })).toEqual([
+    expect($.get("/users").queryKey({}, { scope: ["tenant-1"] })).toEqual([
       "trelon",
       "users",
-      "$get",
+      "GET",
       "tenant-1",
     ]);
-  });
-
-  it("keeps the decorated leaf callable with its original signature", async () => {
-    const { client } = makeClient(() => jsonOk({ users: [] }));
-    const $ = createQueryUtils({ client });
-
-    const res = await $.users.$get({ query: { page: 1 } });
-    expect(res.status).toBe(200);
-    await expect(res.json()).resolves.toEqual({ users: [] });
-  });
-
-  it("leaves non-method properties intact", () => {
-    const { client } = makeClient(() => jsonOk({}));
-    const $ = createQueryUtils({ client });
-
-    expect($.users._id).toBeDefined();
-    expect(($.users as unknown as Record<string, unknown>).then).toBeUndefined();
-  });
-
-  it("treats a `$` alias such as $well_known as a branch, not a method leaf", async () => {
-    const { client, captured } = makeClient(() => jsonOk({ keys: [] }));
-    const $ = createQueryUtils({ client });
-
-    // `$.$well_known` is the proxy alias for `/.well-known`; stopping there returned a decorated
-    // callable, so the query helpers never resolved.
-    const options = $.$well_known.jwks.$get.queryOptions();
-
-    expect($.$well_known.jwks.$get.queryKey()).toEqual([".well-known", "jwks", "$get"]);
-    await expect(options.queryFn({})).resolves.toEqual({ keys: [] });
-    expect(captured[0]?.url).toBe("http://api.test/.well-known/jwks");
   });
 
   it("resolves an empty success to null so TanStack does not reject it", async () => {
     const { client } = makeClient(() => new Response(null, { status: 204 }));
     const $ = createQueryUtils({ client });
 
-    // TanStack throws "Query data cannot be undefined"; a bodyless success must not reach it.
-    await expect($.search.$get.queryOptions().queryFn({})).resolves.toBeNull();
+    await expect($.get("/search").queryOptions().queryFn({})).resolves.toBeNull();
   });
 
   it("leaves mutation results untouched when they are empty", async () => {
     const { client } = makeClient(() => new Response(null, { status: 204 }));
     const $ = createQueryUtils({ client });
 
-    await expect($.users.$post.mutationOptions().mutationFn({}, {})).resolves.toBeUndefined();
-  });
-
-  it("keeps node identity stable across accesses", () => {
-    const { client } = makeClient(() => jsonOk({}));
-    const $ = createQueryUtils({ client });
-
-    // React deps and memoised props compare by reference.
-    expect($.users).toBe($.users);
-    expect($.users.$get).toBe($.users.$get);
+    await expect($.post("/users").mutationOptions().mutationFn({}, {})).resolves.toBeUndefined();
   });
 
   it("decodes text routes as text instead of failing on json()", async () => {
@@ -353,7 +386,7 @@ describe("createQueryUtils", () => {
     );
     const $ = createQueryUtils({ client });
 
-    await expect($.users.$get.queryOptions().queryFn({})).resolves.toBe("hello");
+    await expect($.get("/users").queryOptions().queryFn({})).resolves.toBe("hello");
   });
 
   it("rejects with the parsed body on a non-2xx text response", async () => {
@@ -362,13 +395,53 @@ describe("createQueryUtils", () => {
     );
     const $ = createQueryUtils({ client });
 
-    const error = (await $.users.$get
+    const error = (await $.get("/users")
       .queryOptions()
       .queryFn({})
       .catch((e: unknown) => e)) as TrelonQueryError;
     expect(error).toBeInstanceOf(TrelonQueryError);
     expect(error.status).toBe(500);
     expect(error.body).toBeUndefined();
+  });
+  it("scopes queryKey, mutationKey, key(), and requests through route(prefix)", async () => {
+    const { client, captured } = makeClient(() => jsonOk({ ok: true }));
+    const $ = createQueryUtils({ client, keyPrefix: ["api"] });
+
+    const users = $.route("/users");
+    expect(users.key()).toEqual(["api", "users"]);
+    expect(users.get("/:id").queryKey({ param: { id: "u1" } })).toEqual([
+      "api",
+      "users",
+      ["id", "u1"],
+      "GET",
+    ]);
+    expect(users.post("/").mutationKey()).toEqual(["api", "users", "POST"]);
+
+    const user = users.route("/:id");
+    expect(user.key()).toEqual(["api", "users", ["id"]]);
+    await user
+      .get("/")
+      .queryOptions({ param: { id: "u1" } })
+      .queryFn({});
+    expect(captured[0]?.url).toBe("http://api.test/users/u1");
+  });
+
+  it("includes a pre-scoped client's route prefix in keys without double-prefixing URLs", async () => {
+    const { client, captured } = makeClient(() => jsonOk({ ok: true }));
+    const users = createQueryUtils({ client: client.route("/users"), keyPrefix: ["api"] });
+
+    expect(users.key()).toEqual(["api", "users"]);
+    expect(users.get("/:id").queryKey({ param: { id: "u1" } })).toEqual([
+      "api",
+      "users",
+      ["id", "u1"],
+      "GET",
+    ]);
+    await users
+      .get("/:id")
+      .queryOptions({ param: { id: "u1" } })
+      .queryFn({});
+    expect(captured[0]?.url).toBe("http://api.test/users/u1");
   });
 });
 
@@ -380,7 +453,7 @@ describe("client factory form", () => {
       fetch: fetchImpl as unknown as typeof fetch,
     });
 
-    await expect($.users.$get.queryOptions().queryFn({})).resolves.toEqual({
+    await expect($.get("/users").queryOptions().queryFn({})).resolves.toEqual({
       users: [{ id: 1 }],
     });
     expect(fetchImpl).toHaveBeenCalledOnce();
@@ -398,8 +471,7 @@ describe("client factory form", () => {
       fetch: fetchImpl as unknown as typeof fetch,
     });
 
-    await $.users.$get.queryOptions().queryFn({});
-    await $.users.$get();
-    expect(captured).toEqual(["http://api.test/users", "http://api.test/users"]);
+    await $.get("/users").queryOptions().queryFn({});
+    expect(captured).toEqual(["http://api.test/users"]);
   });
 });

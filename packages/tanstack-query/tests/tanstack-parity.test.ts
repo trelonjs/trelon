@@ -6,12 +6,10 @@ import type { AppManifest } from "./fixture/routes.gen.js";
 
 const $ = createQueryUtils<AppManifest>({ baseUrl: "http://api.test" });
 
-/** Guards against the structural shapes drifting from what TanStack requires. */
 describe("@tanstack/query-core compatibility", () => {
   it("queryOptions satisfies QueryOptions", () => {
-    const options = $.users.$get.queryOptions({ query: { page: "1" } });
+    const options = $.get("/users").queryOptions({ query: { page: "1" } });
 
-    // Assignability, not exact equality: TanStack adds optional fields we omit.
     const typed: QueryOptions<{ users: { id: number; name: string }[] }> = options;
     void typed;
 
@@ -19,14 +17,14 @@ describe("@tanstack/query-core compatibility", () => {
   });
 
   it("queryOptions satisfies QueryOptions for dynamic segments", () => {
-    const options = $.users._id.$get.queryOptions({ param: { id: "u1" } });
+    const options = $.get("/users/:id").queryOptions({ param: { id: "u1" } });
 
     const typed: QueryOptions<{ id: string; email: string }> = options;
     void typed;
   });
 
   it("mutationOptions satisfies MutationOptions", () => {
-    const options = $.users.$post.mutationOptions();
+    const options = $.post("/users").mutationOptions();
 
     const typed: MutationOptions<
       { created: boolean; name: string },
@@ -39,10 +37,9 @@ describe("@tanstack/query-core compatibility", () => {
   });
 
   it("works as a queryClient.fetchQuery options bag", () => {
-    const options = $.users.$get.queryOptions();
+    const options = $.get("/users").queryOptions();
     type Context = Parameters<typeof options.queryFn>[0];
 
-    // TanStack passes a QueryFunctionContext; `signal` is the field we consume.
     expectTypeOf<Context>().toHaveProperty("signal");
   });
 });

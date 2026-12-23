@@ -130,7 +130,7 @@ import type { AppManifest } from "./.trelon/routes.gen.js";
 const api = createClient<AppManifest>({ baseUrl: "http://localhost:3000" });
 
 // Path, body, and response are all inferred from the route file.
-const res = await api.admin.reports.$post({
+const res = await api.post("/admin/reports", {
   body: { title: "Q4 Metrics" },
 });
 const data = await res.json();
