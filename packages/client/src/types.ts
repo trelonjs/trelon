@@ -24,7 +24,7 @@ type ClientTransportOptions = {
   fetch?: typeof fetch;
   onRequest?: (req: Request) => Request | Response | Promise<Request | Response | void> | void;
   onResponse?: (res: Response, req: Request) => Response | Promise<Response | void> | void;
-  init?: RequestInit;
+  init?: Omit<RequestInit, "body" | "method" | "headers">;
 };
 
 export type ClientRequestOptions = ClientTransportOptions & {
