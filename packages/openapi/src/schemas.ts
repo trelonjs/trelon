@@ -2,6 +2,7 @@ import { toOpenAPISchema } from "@standard-community/standard-openapi";
 import type { StandardSchemaV1 } from "@standard-schema/spec";
 import type { RouteDefinition } from "@trelon/router";
 import type { RouteManifest } from "@trelon/router/server";
+import { collectRouteChain as collectChain } from "@trelon/utils";
 import type { OpenAPIV3_1 } from "openapi-types";
 
 import { VALIDATION_ERROR_SCHEMA, VALIDATION_ERROR_SCHEMA_NAME } from "./constants.js";
@@ -47,20 +48,18 @@ export function collectRouteChain(
   route: RouteDefinition,
   layoutIds: readonly string[],
 ): ChainHolder[] {
-  const chain: ChainHolder[] = [];
-  for (const layoutId of layoutIds) {
-    const layout = manifest.layouts?.[layoutId];
-    if (!layout) continue;
-    for (const mw of layout.middlewares ?? []) {
-      chain.push(mw as ChainHolder);
-    }
-    chain.push(layout as ChainHolder);
-  }
-  for (const mw of route.middlewares ?? []) {
-    chain.push(mw as ChainHolder);
-  }
-  chain.push(route as ChainHolder);
-  return chain;
+  return collectChain<ChainHolder>(
+    manifest.layouts as
+      | Readonly<
+          Record<
+            string,
+            ChainHolder & { readonly middlewares?: readonly ChainHolder[] | undefined }
+          >
+        >
+      | undefined,
+    route as ChainHolder & { readonly middlewares?: readonly ChainHolder[] | undefined },
+    layoutIds,
+  );
 }
 
 function derefLocalSchema(

@@ -20,6 +20,7 @@ import route_10 from "../routes/posts.{-$category}.get.js";
 import route_11 from "../routes/secure/ping.get.js";
 import route_12 from "../routes/users.get.js";
 import openApiRuntimePlugin from "./openapi.gen.js";
+import mcpRuntimePlugin from "./mcp.gen.js";
 
 const layoutParents = {
   "/*": [],
@@ -75,10 +76,10 @@ export type RouteManifest = typeof routeManifest;
 export type AppManifest = RouteManifest;
 
 export { trelon };
-export const app = createTrelonApp(routeManifest, trelon, { plugins: [openApiRuntimePlugin] });
+export const app = createTrelonApp(routeManifest, trelon, { plugins: [openApiRuntimePlugin, mcpRuntimePlugin] });
 export default app;
 export const createApp = (overrideTrelon?: typeof trelon) =>
-  createTrelonApp(routeManifest, overrideTrelon ?? trelon, { plugins: [openApiRuntimePlugin] });
+  createTrelonApp(routeManifest, overrideTrelon ?? trelon, { plugins: [openApiRuntimePlugin, mcpRuntimePlugin] });
 
 declare module "@trelon/router" {
   interface RouterRegister {

@@ -13,6 +13,7 @@ export type TrelonApp = Hono;
 export interface TrelonRuntimePluginContext {
   readonly basePath: string;
   readonly trelon?: TrelonDefinition<any> | undefined;
+  readonly manifest?: RouteManifest | undefined;
 }
 
 export interface TrelonRuntimePlugin {

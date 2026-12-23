@@ -29,3 +29,32 @@ export function joinRoutePath(basePath: string, routePath: string): string {
   if (normalizedRoute === "/") return normalizedBase;
   return `${normalizedBase}${normalizedRoute}`;
 }
+
+export interface ChainLayer<T = unknown> {
+  readonly middlewares?: readonly T[] | undefined;
+}
+
+/**
+ * Collects a route's execution chain in outer-to-inner order:
+ * outer layout middlewares -> outer layout -> ... -> route middlewares -> route.
+ */
+export function collectRouteChain<T>(
+  layouts: Readonly<Record<string, ChainLayer<T> & T>> | undefined,
+  route: ChainLayer<T> & T,
+  layoutIds: readonly string[],
+): T[] {
+  const chain: T[] = [];
+  for (const layoutId of layoutIds) {
+    const layout = layouts?.[layoutId];
+    if (!layout) continue;
+    for (const mw of layout.middlewares ?? []) {
+      chain.push(mw);
+    }
+    chain.push(layout);
+  }
+  for (const mw of route.middlewares ?? []) {
+    chain.push(mw);
+  }
+  chain.push(route);
+  return chain;
+}

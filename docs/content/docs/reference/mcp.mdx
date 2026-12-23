@@ -1,0 +1,458 @@
+---
+title: "@trelon/mcp"
+description: "Model Context Protocol (MCP) tool exposure and Streamable HTTP plugin for @trelon/mcp."
+icon: Plug
+---
+
+import { TypeTable } from "@/components/type-table";
+import { Callout } from "fumadocs-ui/components/callout";
+
+`@trelon/mcp` exposes your Trelon routes as [Model Context Protocol (MCP)](https://modelcontextprotocol.io) tools so AI agents can discover and call them directly. It reuses the same route manifest, validation schemas, middleware, context hooks, and OpenAPI metadata your app already has — no duplicate tool definitions.
+
+```bash
+pnpm add @trelon/mcp @modelcontextprotocol/server
+```
+
+<Callout type="info" title="TypeScript 6.x">
+  `@modelcontextprotocol/server` references Node's `Buffer` in its published declarations. On
+  TypeScript 6+, make sure your `tsconfig.json` includes `"types": ["node"]` in `compilerOptions`.
+</Callout>
+
+---
+
+## 1. Subpath Exports
+
+| Subpath Export        | Export                                         | Purpose                                                                |
+| :-------------------- | :--------------------------------------------- | :--------------------------------------------------------------------- |
+| `@trelon/mcp`         | `mcp`, `getMcpToolMeta`, `MCP_META_KEY`, types | Annotate middlewares, layouts, and routes (no MCP SDK runtime import). |
+| `@trelon/mcp/plugin`  | `mcp(options?)`, default export, types         | `TrelonPlugin` for `trelon.config.ts`.                                 |
+| `@trelon/mcp/runtime` | `serveMcp(options?)`, `McpRegistrar`, types    | Runtime plugin and registrar for Streamable HTTP or custom servers.    |
+
+<Callout type="info">
+  The build plugin auto-registers the runtime plugin for you. Import `@trelon/mcp/runtime` directly
+  only when wiring `serveMcp()` or `McpRegistrar` by hand (for example, stdio servers or dynamic
+  `filter` / `headers` callbacks).
+</Callout>
+
+---
+
+## 2. Enabling the Plugin
+
+```ts title="trelon.config.ts"
+import { defineConfig } from "@trelon/cli";
+import { mcp } from "@trelon/mcp/plugin";
+import { openapi } from "@trelon/openapi/plugin";
+
+export default defineConfig({
+  serverDir: "src",
+  routesDir: "routes",
+  outputDir: ".trelon",
+  app: "trelon.ts",
+  plugins: [
+    openapi({
+      title: "Trelon Basic App API",
+      version: "0.0.1",
+    }),
+    mcp({
+      name: "Trelon Basic App",
+      version: "0.0.1",
+    }),
+  ],
+});
+```
+
+### `McpPluginOptions`
+
+<TypeTable
+  type={{
+    enabled: {
+      description:
+        "Enable/disable the MCP runtime plugin. Accepts a boolean or a function evaluated at generate time.",
+      type: "boolean | (() => boolean)",
+      default: "true",
+    },
+    path: {
+      description: "Streamable HTTP MCP endpoint path, relative to `basePath`.",
+      type: "string",
+      default: '"/.mcp"',
+    },
+    name: {
+      description: "Server name advertised during MCP initialization.",
+      type: "string",
+      default: '"trelon-api"',
+    },
+    version: {
+      description: "Server version advertised during MCP initialization.",
+      type: "string",
+      default: '"1.0.0"',
+    },
+    instructions: {
+      description: "Optional server-level instructions advertised to MCP clients.",
+      type: "string",
+      default: "undefined",
+    },
+    forwardHeaders: {
+      description: "Incoming MCP HTTP header names forwarded to dispatched route requests.",
+      type: "readonly string[]",
+      default: '["authorization", "cookie", "accept-language"]',
+    },
+    legacy: {
+      description: "How 2025-era non-envelope MCP HTTP requests are handled.",
+      type: '"stateless" | "reject"',
+      default: '"stateless"',
+    },
+    responseMode: {
+      description: "Response mode for modern MCP HTTP exchanges.",
+      type: '"auto" | "sse" | "json"',
+      default: '"auto"',
+    },
+  }}
+/>
+
+<Callout type="info" title="Serializable options only">
+  Because the CLI plugin writes `.trelon/mcp.gen.ts` as source code, function-valued options (except
+  `enabled`) are rejected. Use `serveMcp()` directly when you need runtime callbacks such as
+  `filter` or dynamic `headers`.
+</Callout>
+
+---
+
+## 3. Generated Artifact
+
+The CLI plugin writes one file into `outputDir` (`.trelon` by default):
+
+| Artifact     | Purpose                                                                                                        |
+| :----------- | :------------------------------------------------------------------------------------------------------------- |
+| `mcp.gen.ts` | Calls `serveMcp(...)` and is auto-mounted on `createTrelonApp()` via `routes.gen.ts`. Do not edit it directly. |
+
+Because `createTrelonApp()` passes `manifest` on `TrelonRuntimePluginContext`, `serveMcp()` inspects your live `routeManifest` with no extra manifest file and no circular imports. When `enabled` evaluates to `false`, `mcp.gen.ts` is removed and the endpoint is omitted. Config changes (including `enabled`) require a restart.
+
+---
+
+## 4. Annotating Routes
+
+Import `mcp` from `@trelon/mcp` and attach it with `.meta()` on a **middleware**, a **layout**, or a **route**:
+
+```ts title="src/routes/planets/$id.delete.ts"
+import { mcp } from "@trelon/mcp";
+import { t } from "@trelon/router";
+import { ok } from "@trelon/router/reply";
+import { z } from "zod";
+
+export default t
+  .delete("/planets/:id")
+  .meta(
+    mcp.tool({
+      name: "delete_planet",
+      title: "Delete planet",
+      description: "Permanently deletes a planet. Confirm with the user first.",
+      annotations: { destructiveHint: true, openWorldHint: false },
+    }),
+  )
+  .params(z.object({ id: z.string() }))
+  .returns({ 200: z.object({ deleted: z.boolean() }) })
+  .handler(() => ok({ deleted: true }));
+```
+
+### OpenAPI Metadata Fallback
+
+Routes already annotated with [`@trelon/openapi`](/docs/reference/openapi) need no duplicate metadata. Unspecified `mcp.tool()` fields derive automatically:
+
+| MCP Tool Field | Fallback Order                                                                                                                                 |
+| :------------- | :--------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`         | `mcp.name` → OpenAPI `operationId` → sanitized `<method>_<path>` (e.g. `GET /users/:id` → `get_users_id`)                                      |
+| `title`        | `mcp.title` → OpenAPI `summary`                                                                                                                |
+| `description`  | `mcp.description` → OpenAPI `description` → OpenAPI `summary`                                                                                  |
+| `annotations`  | Inferred HTTP method hint merged with `mcp.annotations` (`GET`/`HEAD`/`QUERY` → `readOnlyHint: true`, `PUT`/`DELETE` → `idempotentHint: true`) |
+
+Sanitized tool names replace disallowed characters with `_`, collapse repeated `_`, `_.`, and `._`, and trim leading/trailing `_` and `.`. For example, `GET /.well-known` becomes `get_well-known` and `GET /files/*` becomes `get_files_wildcard`.
+
+If two routes resolve to the same tool name, registration throws a `TypeError` naming both routes so you can disambiguate them with `mcp.tool({ name })` or exclude one via `filter`.
+
+### `McpToolMeta` Fields
+
+<TypeTable
+  type={{
+    name: {
+      description: "Unique tool name on the MCP server.",
+      type: "string",
+      default: "OpenAPI operationId or <method>_<path>",
+    },
+    title: {
+      description: "Human-readable tool title shown in client UIs.",
+      type: "string",
+      default: "OpenAPI summary",
+    },
+    description: {
+      description: "Description read by models to decide when to call the tool.",
+      type: "string",
+      default: "OpenAPI description or summary",
+    },
+    annotations: {
+      description:
+        "Behavior hints merged per-hint over HTTP method defaults. Pass `undefined` to reset.",
+      type: "McpToolAnnotations",
+      default: "Inferred from HTTP method",
+    },
+    icons: {
+      description: "Icons representing the tool in client UIs.",
+      type: "readonly McpToolIcon[]",
+      default: "undefined",
+    },
+    _meta: {
+      description: "Arbitrary metadata attached to the tool definition.",
+      type: "Record<string, unknown>",
+      default: "undefined",
+    },
+    hide: {
+      description: "Omits this route (or every route under a layout) from the MCP server.",
+      type: "boolean",
+      default: "undefined",
+    },
+  }}
+/>
+
+### Opt-In Exposure, Hiding & Special Methods
+
+MCP tools are **opt-in**: unlike OpenAPI, only routes with `mcp.tool()` (or `mcp.tool({ ... })`) on the route, a parent layout, or a middleware are exposed to agents.
+
+Use `mcp.hide()` to opt a specific route back out when a parent layout or middleware enables MCP for its subtree:
+
+```ts title="src/routes/avatars.post.ts"
+import { mcp } from "@trelon/mcp";
+import { t } from "@trelon/router";
+
+export default t
+  .post("/avatars")
+  .meta(mcp.hide())
+  .body(avatarFormSchema, "form")
+  .handler(async ({ req }) => {
+    // ...
+  });
+```
+
+- Routes without `mcp.tool(...)` anywhere in their chain are not exposed as MCP tools.
+- `mcp.hide()` on a layout or route omits it from the MCP server.
+- `.all.ts` routes are skipped unless the route itself carries `mcp.tool(...)` metadata, in which case they register as a single `POST` tool.
+- `.any.ts` routes expand into one tool per configured method (or `GET`, `POST`, `PUT`, `DELETE`, `PATCH` when none are listed), appending `_<method>` to the tool name.
+
+---
+
+## 5. Metadata Cascade & Merge Rules
+
+Metadata is collected outer-to-inner across the route chain:
+
+1. Outer layout middlewares
+2. Outer layout
+3. Inner layout middlewares
+4. Inner layout
+5. Route middlewares
+6. The route itself
+
+| Field kind                                                         | Merge behavior                                                                      |
+| :----------------------------------------------------------------- | :---------------------------------------------------------------------------------- |
+| Scalars (`name`, `title`, `description`, `icons`, `_meta`, `hide`) | Last writer wins — inner layers refine outer layers.                                |
+| `annotations`                                                      | Merged per hint on top of HTTP method defaults; `annotations: undefined` resets it. |
+
+---
+
+## 6. Input & Output Schemas
+
+- Standard Schemas (Zod, Valibot, ArkType, etc.) are converted via `@standard-community/standard-openapi`.
+- Any `#/components/schemas/<Name>` references are rewritten to `#/$defs/<Name>` with only the referenced definitions attached under `$defs`.
+- `inputSchema` flattens path params, query params, and plain-object body fields into one object so models receive ergonomic flat arguments (e.g. `{ id, includeMoons, name }`).
+- If two facets share a property name (for example, `id` in both `.params()` and `.body()`), the input schema automatically falls back to a faceted object: `{ params, query, body }`.
+- Non-object bodies (such as arrays or strings) are placed under a `body` property when that key does not collide.
+- Trailing optional path params (`:category?`) stay optional and are omitted from the URL when not provided. Wildcards (`*`) map to `wildcard`.
+- `outputSchema` is an object-rooted schema emitted only when a single `2xx` object `.returns()` schema is declared (omitted when absent, non-object, multi-`2xx`, or when `204`/`304` is declared).
+- Schemas are wrapped as passthrough Standard Schemas so `@modelcontextprotocol/server` advertises them verbatim while Trelon's own pipeline performs all runtime validation.
+
+---
+
+## 7. Execution, Headers & Responses
+
+Every tool call builds a Web `Request` and dispatches it through `app.fetch(request)`. Your boot context, request context, layout middlewares, route middlewares, schema validation, and `onError` run identically to normal HTTP requests.
+
+- **Forwarded headers**: `authorization`, `cookie`, and `accept-language` are forwarded from the incoming MCP HTTP request by default (override via `forwardHeaders`). W3C trace meta keys (`traceparent`, `tracestate`, `baggage`) from `ctx.mcpReq._meta` are always forwarded when present.
+- **Body encoding**: Matches the route's `.body(schema, mode)` (`json`, `urlencoded`, `form`, `text`, `raw`).
+- **Response mapping**:
+  - `204` / `304` or empty body → `{ content: [] }`
+  - JSON object → `content: [{ type: "text", text }]` **and** `structuredContent`
+  - JSON array / primitive → `content: [{ type: "text", text }]` (no `structuredContent`)
+  - `text/*` → `{ content: [{ type: "text", text }] }`
+  - `image/*` / `audio/*` → base64 image or audio content block
+  - Other binary → embedded resource block with base64 `blob`
+  - HTTP `>= 400` (including validation `422` and auth `401`/`403`) or thrown errors → `{ content: [{ type: "text", text }], isError: true }`
+- **Cookie transitions (`Set-Cookie`)**: MCP `CallToolResult` cannot forward HTTP `Set-Cookie` headers to the client. Cookie-based login/logout routes should be hidden with `mcp.hide()`; authenticate MCP clients with request headers (`Authorization` or pre-set `Cookie`) via `forwardHeaders`.
+- **Streams & redirects**: Tool responses are buffered into a single `CallToolResult` (do not expose unbounded SSE/streaming routes), and `3xx` redirect status/`Location` headers are not propagated back to MCP clients — return `401`/`403` for denied MCP calls.
+
+---
+
+## 8. Connecting an MCP Client
+
+Start your app (`pnpm dev`, or `pnpm build && pnpm start`) and connect any Streamable HTTP MCP client to `http://localhost:<port>/.mcp` (or `<basePath>/.mcp`).
+
+### OpenCode (`opencode.json`)
+
+OpenCode 2.x uses `mcp.servers` (on 1.x, place the entry directly under `mcp`):
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "my-trelon-api": {
+        "type": "remote",
+        "url": "http://localhost:3000/.mcp",
+        "oauth": false,
+        "headers": {
+          "Authorization": "Bearer {env:API_TOKEN}"
+        }
+      }
+    }
+  }
+}
+```
+
+### MCP Inspector
+
+```bash
+npx @modelcontextprotocol/inspector
+```
+
+Select **Streamable HTTP** and enter `http://localhost:3000/.mcp`.
+
+---
+
+## 9. Manual Runtime & Custom Servers
+
+Use `@trelon/mcp/runtime` when you need runtime callbacks (`filter`, dynamic `headers`), an explicit `manifest`, or a non-HTTP transport such as stdio.
+
+### `serveMcp(options?)`
+
+```ts
+import { serveMcp } from "@trelon/mcp/runtime";
+import { createTrelonApp } from "@trelon/router/server";
+
+import { routeManifest, trelon } from "./.trelon/routes.gen.js";
+
+const app = createTrelonApp(routeManifest, trelon, {
+  plugins: [
+    serveMcp({
+      name: "my-api",
+      version: "1.0.0",
+      filter: (route) => !route.openApi.deprecated,
+      headers: (ctx) => {
+        const auth = ctx.http?.req?.headers.get("authorization");
+        return auth ? { authorization: auth } : undefined;
+      },
+    }),
+  ],
+});
+```
+
+<TypeTable
+  type={{
+    path: {
+      description: "Endpoint path relative to `basePath`.",
+      type: "string",
+      default: '"/.mcp"',
+    },
+    name: {
+      description: "Server name advertised during MCP initialization.",
+      type: "string",
+      default: '"trelon-api"',
+    },
+    version: {
+      description: "Server version advertised during MCP initialization.",
+      type: "string",
+      default: '"1.0.0"',
+    },
+    instructions: {
+      description: "Optional server instructions advertised to clients.",
+      type: "string",
+      default: "undefined",
+    },
+    manifest: {
+      description: "Explicit `RouteManifest` when not supplied by `TrelonRuntimePluginContext`.",
+      type: "RouteManifest",
+      default: "ctx.manifest",
+    },
+    filter: {
+      description: "Return `false` to omit a route from registration.",
+      type: "(route: McpRouteInfo) => boolean",
+      default: "undefined",
+    },
+    headers: {
+      description: "Static or per-call headers attached to every dispatched route request.",
+      type: "HeadersInit | ((ctx: ServerContext) => HeadersInit | undefined | Promise<HeadersInit | undefined>)",
+      default: "undefined",
+    },
+    forwardHeaders: {
+      description: "Incoming MCP HTTP headers forwarded to dispatched routes.",
+      type: "readonly string[]",
+      default: '["authorization", "cookie", "accept-language"]',
+    },
+    legacy: {
+      description: "How 2025-era non-envelope MCP HTTP requests are handled.",
+      type: '"stateless" | "reject"',
+      default: '"stateless"',
+    },
+    responseMode: {
+      description: "Response mode for modern MCP HTTP exchanges.",
+      type: '"auto" | "sse" | "json"',
+      default: '"auto"',
+    },
+  }}
+/>
+
+### `McpRegistrar`
+
+Register Trelon routes on any `McpServer` instance (for example, alongside custom MCP resources/prompts or over stdio):
+
+```ts
+import { McpServer } from "@modelcontextprotocol/server";
+import { McpRegistrar } from "@trelon/mcp/runtime";
+
+import { app, routeManifest } from "./.trelon/routes.gen.js";
+
+const registrar = new McpRegistrar(routeManifest, {
+  dispatch: (request) => app.fetch(request),
+  basePath: "/api",
+  filter: (route) => !route.openApi.deprecated,
+});
+
+const server = new McpServer({ name: "my-api", version: "1.0.0" });
+await registrar.register(server);
+```
+
+<TypeTable
+  type={{
+    dispatch: {
+      description:
+        "Function that executes each constructed `Request` (typically `(req) => app.fetch(req)`).",
+      type: "(request: Request) => Response | Promise<Response>",
+      default: "—",
+    },
+    basePath: {
+      description: "Base path the Trelon app is mounted under.",
+      type: "string",
+      default: '""',
+    },
+    filter: {
+      description: "Return `false` to skip registering a route as a tool.",
+      type: "(route: McpRouteInfo) => boolean",
+      default: "undefined",
+    },
+    headers: {
+      description: "Static or per-call extra headers attached to dispatched requests.",
+      type: "McpHeadersOption",
+      default: "undefined",
+    },
+    forwardHeaders: {
+      description: "Incoming MCP HTTP headers forwarded to dispatched routes.",
+      type: "readonly string[]",
+      default: '["authorization", "cookie", "accept-language"]',
+    },
+  }}
+/>

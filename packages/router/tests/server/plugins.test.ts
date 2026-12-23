@@ -32,7 +32,10 @@ describe("createTrelonApp runtime plugins", () => {
             name: "test-openapi",
             mount(honoApp, ctx) {
               honoApp.get(`${ctx.basePath}/.openapi.json`, (c) =>
-                c.json({ basePath: ctx.basePath }),
+                c.json({
+                  basePath: ctx.basePath,
+                  routeCount: Object.keys(ctx.manifest?.routes ?? {}).length,
+                }),
               );
             },
           },
@@ -42,10 +45,41 @@ describe("createTrelonApp runtime plugins", () => {
 
     const res = await app.request("/api/.openapi.json");
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ basePath: "/api" });
+    expect(await res.json()).toEqual({ basePath: "/api", routeCount: 1 });
 
     const notFoundRes = await app.request("/api/missing");
     expect(notFoundRes.status).toBe(404);
     expect(await notFoundRes.text()).toBe("Custom 404: /api/missing");
+  });
+
+  it("mounts plugin endpoints before catch-all manifest routes", async () => {
+    const app = createTrelonApp(
+      {
+        routes: {
+          "/*": {
+            ALL: t.all("/*").handler(() => ok({ caught: true })),
+          },
+        },
+      },
+      undefined,
+      {
+        plugins: [
+          {
+            name: "test-mcp",
+            mount(honoApp) {
+              honoApp.all("/.mcp", (c) => c.json({ plugin: true }));
+            },
+          },
+        ],
+      },
+    );
+
+    const pluginRes = await app.request("/.mcp", { method: "POST" });
+    expect(pluginRes.status).toBe(200);
+    expect(await pluginRes.json()).toEqual({ plugin: true });
+
+    const catchAllRes = await app.request("/other");
+    expect(catchAllRes.status).toBe(200);
+    expect(await catchAllRes.json()).toEqual({ caught: true });
   });
 });

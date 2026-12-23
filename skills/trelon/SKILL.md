@@ -1,6 +1,6 @@
 ---
 name: trelon
-description: Builds and migrates type-safe REST APIs with Trelon. Use when scaffolding a Trelon project, planning a route tree or resourceful REST URLs, deciding where a guard or pre-check belongs, adding routes, layouts, pathless groups, breakout routes or middleware, validating schemas and response contracts, streaming replies or SSE, connecting typed RPC clients, wiring TanStack Query, documenting APIs with OpenAPI/Scalar, testing in-process, integrating with Next.js, TanStack Start, React Router, Nuxt, SvelteKit, Vite, or Express/Fastify/Hono/Elysia hosts, deploying with Nitro, or migrating existing APIs.
+description: Builds and migrates type-safe REST APIs with Trelon. Use when scaffolding a Trelon project, planning a route tree or resourceful REST URLs, deciding where a guard or pre-check belongs, adding routes, layouts, pathless groups, breakout routes or middleware, validating schemas and response contracts, streaming replies or SSE, connecting typed RPC clients, wiring TanStack Query, documenting APIs with OpenAPI/Scalar, exposing routes as MCP tools, testing in-process, integrating with Next.js, TanStack Start, React Router, Nuxt, SvelteKit, Vite, or Express/Fastify/Hono/Elysia hosts, deploying with Nitro, or migrating existing APIs.
 license: ISC
 compatibility: node >=22.0.0
 ---
@@ -54,6 +54,7 @@ When the request matches a branch, read its reference.
 | Call routes from a frontend or test suite with typed RPC (`@trelon/client`), upload `FormData`                        | [references/client.md](references/client.md)                                     |
 | Wire routes into TanStack Query: `createQueryUtils`, `queryOptions`/`mutationOptions`, cache keys, invalidation, SSR  | [references/tanstack-query.md](references/tanstack-query.md)                     |
 | Document APIs with OpenAPI: enable the plugin in `trelon.config.ts`, annotate routes/layouts/middleware, serve Scalar | [references/openapi.md](references/openapi.md)                                   |
+| Expose routes as MCP tools: enable `@trelon/mcp/plugin`, annotate/hide routes, connect OpenCode or MCP clients        | [references/mcp.md](references/mcp.md)                                           |
 | Mount Trelon in Next.js, TanStack Start, React Router, Nuxt, SvelteKit, Vite SPA, Express, Fastify, Hono, Elysia      | [references/integrations.md](references/integrations.md)                         |
 | Build for production, configure Nitro presets (`node-server`, `cloudflare-module`, `vercel`), write start scripts     | [references/deployment.md](references/deployment.md)                             |
 | Configure a database ORM (Drizzle, Prisma, Kysely), logger (Pino, Winston), or validator (Zod, Valibot, ArkType)      | [references/addons.md](references/addons.md)                                     |
