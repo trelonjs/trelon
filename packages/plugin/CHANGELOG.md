@@ -1,5 +1,13 @@
 # @trelon/plugin
 
+## 0.5.1
+
+### Patch Changes
+
+- Updated dependencies [0d09e02]
+  - @trelon/router@0.5.1
+  - @trelon/cli@0.5.1
+
 ## 0.5.0
 
 ### Patch Changes

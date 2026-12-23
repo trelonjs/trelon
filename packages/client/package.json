@@ -1,6 +1,6 @@
 {
   "name": "@trelon/client",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Type-safe REST fetch client for Trelon",
   "keywords": [
     "api-client",
