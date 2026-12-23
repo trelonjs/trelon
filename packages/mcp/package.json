@@ -76,8 +76,8 @@
   },
   "peerDependencies": {
     "@modelcontextprotocol/server": ">=2.0.0",
-    "@trelon/cli": ">=0.4.2",
-    "@trelon/router": ">=0.4.2",
+    "@trelon/cli": ">=0.5.1",
+    "@trelon/router": ">=0.5.1",
     "hono": ">=4.12.5"
   },
   "peerDependenciesMeta": {
