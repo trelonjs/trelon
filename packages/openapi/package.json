@@ -1,6 +1,6 @@
 {
   "name": "@trelon/openapi",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "OpenAPI 3.1 generation and Scalar API reference plugin for Trelon",
   "keywords": [
     "openapi",
@@ -75,7 +75,7 @@
   },
   "peerDependencies": {
     "@trelon/cli": ">=0.4.2",
-    "@trelon/router": ">=0.4.1",
+    "@trelon/router": ">=0.4.2",
     "hono": ">=4.12.5",
     "typescript": ">=5.0.0"
   },

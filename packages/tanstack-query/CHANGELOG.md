@@ -1,5 +1,12 @@
 # @trelon/tanstack-query
 
+## 0.4.2
+
+### Patch Changes
+
+- Updated dependencies [6d88b61]
+  - @trelon/client@0.4.2
+
 ## 0.4.1
 
 ### Patch Changes

@@ -1,5 +1,15 @@
 # @trelon/plugin
 
+## 0.4.2
+
+### Patch Changes
+
+- 19e78b0: Remove `onManifestUpdated` wiring and await `runner.dispose()` on Vite/unplugin `buildEnd`, Nitro `close`, and Next.js `closeTrelonWatcher` so plugin workers shut down cleanly.
+- Updated dependencies [19e78b0]
+- Updated dependencies [6d88b61]
+  - @trelon/cli@0.4.2
+  - @trelon/router@0.4.2
+
 ## 0.4.1
 
 ### Patch Changes

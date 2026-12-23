@@ -1,6 +1,6 @@
 {
   "name": "@trelon/client",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Type-safe client-side RPC and fetch proxy for Trelon",
   "keywords": [
     "api-client",
