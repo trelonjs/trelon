@@ -534,7 +534,7 @@ describe("McpRegistrar schemas, dispatch, and responses", () => {
     }
   });
 
-  it("omits outputSchema when a route declares both object 200 and 204 responses", async () => {
+  it("omits outputSchema for mixed 200/204, 200/304, and multi-2xx routes", async () => {
     const manifest: RouteManifest = {
       routes: {
         "/jobs/:id": {
@@ -550,13 +550,36 @@ describe("McpRegistrar schemas, dispatch, and responses", () => {
               req.params.id === "empty" ? noContent() : ok({ id: req.params.id, status: "done" }),
             ),
         },
+        "/cached": {
+          GET: t
+            .get("/cached")
+            .meta(mcpMeta.tool())
+            .returns({
+              200: z.object({ value: z.string() }),
+              304: z.null(),
+            })
+            .handler(() => ok({ value: "fresh" })),
+        },
+        "/upsert": {
+          PUT: t
+            .put("/upsert")
+            .meta(mcpMeta.tool())
+            .returns({
+              200: z.object({ updated: z.boolean() }),
+              201: z.object({ created: z.boolean() }),
+            })
+            .handler(() => ok({ updated: true })),
+        },
       },
     };
 
     const conn = await connectInMemory(manifest);
     try {
       const { tools } = await conn.client.listTools();
-      expect(tools[0]?.outputSchema).toBeUndefined();
+      const byName = new Map(tools.map((tool) => [tool.name, tool]));
+      expect(byName.get("get_jobs_id")?.outputSchema).toBeUndefined();
+      expect(byName.get("get_cached")?.outputSchema).toBeUndefined();
+      expect(byName.get("put_upsert")?.outputSchema).toBeUndefined();
 
       const emptyRes = await conn.client.callTool({
         name: "get_jobs_id",
