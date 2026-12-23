@@ -52,8 +52,8 @@ export interface OpenApiFallbackMeta {
 export type McpMetaRecord = Record<typeof MCP_META_KEY, McpToolMeta[]>;
 
 export interface McpMetaHelper {
-  /** Attaches MCP tool metadata to a middleware, layout, or route via `.meta(mcp.tool({ ... }))`. */
-  tool(meta: McpToolMeta): McpMetaRecord;
+  /** Opts a middleware, layout, or route into MCP exposure and attaches optional tool metadata. */
+  tool(meta?: McpToolMeta): McpMetaRecord;
   /** Omits this route (or every route in a layout) from the MCP server. */
   hide(): McpMetaRecord;
 }
@@ -63,7 +63,7 @@ function createMeta(meta: McpToolMeta): McpMetaRecord {
 }
 
 export const mcp: McpMetaHelper = {
-  tool: (meta) => createMeta(meta),
+  tool: (meta = {}) => createMeta(meta),
   hide: () => createMeta({ hide: true }),
 };
 
@@ -106,13 +106,13 @@ export function getMcpToolMeta(holder: MetaHolder): McpToolMeta | undefined {
   return entries.length > 0 ? mergeMcpToolMeta(entries) : undefined;
 }
 
-/** Extracts and merges all `mcp.tool(...)` entries across an outer-to-inner chain. */
-export function collectChainMcpMeta(holders: readonly MetaHolder[]): McpToolMeta {
+/** Extracts and merges all `mcp.tool(...)` entries across an outer-to-inner chain, or `undefined` when none exist. */
+export function collectChainMcpMeta(holders: readonly MetaHolder[]): McpToolMeta | undefined {
   const entries: McpToolMeta[] = [];
   for (const holder of holders) {
     entries.push(...readMetaEntries<McpToolMeta>(holder, MCP_META_KEY));
   }
-  return mergeMcpToolMeta(entries);
+  return entries.length > 0 ? mergeMcpToolMeta(entries) : undefined;
 }
 
 /** Extracts relevant `@trelon/openapi` fallback fields across an outer-to-inner chain. */

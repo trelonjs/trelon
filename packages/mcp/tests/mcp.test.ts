@@ -124,6 +124,7 @@ describe("@trelon/mcp metadata", () => {
         "/planets": {
           GET: t
             .get("/planets")
+            .meta(mcpMeta.tool())
             .meta({
               "@trelon/openapi": [
                 {
@@ -138,6 +139,7 @@ describe("@trelon/mcp metadata", () => {
         "/planets/:id": {
           PUT: t
             .put("/planets/:id")
+            .meta(mcpMeta.tool())
             .meta({
               "@trelon/openapi": [{ summary: "Replace planet" }],
             })
@@ -186,20 +188,26 @@ describe("@trelon/mcp metadata", () => {
 });
 
 describe("McpRegistrar filtering and errors", () => {
-  it("omits hidden routes, layout-hidden routes, and unannotated ALL routes while expanding ANY", async () => {
-    const hiddenLayout = t.layout("/internal/*").meta(mcpMeta.hide());
+  it("is opt-in via mcp.tool(), honors mcp.hide(), skips unannotated ALL routes, and expands ANY", async () => {
+    const optedLayout = t.layout("/group/*").meta(mcpMeta.tool());
 
     const manifest: RouteManifest = {
-      layouts: { "/internal/*": hiddenLayout },
+      layouts: { "/group/*": optedLayout },
       routes: {
-        "/internal/debug": {
-          GET: t.get("/internal/debug").handler(() => ok({ ok: true })),
+        "/unannotated": {
+          GET: t.get("/unannotated").handler(() => ok({ ok: true })),
         },
-        "/secret": {
+        "/group/public": {
+          GET: t.get("/group/public").handler(() => ok({ ok: true })),
+        },
+        "/group/secret": {
           GET: t
-            .get("/secret")
+            .get("/group/secret")
             .meta(mcpMeta.hide())
             .handler(() => ok({ ok: true })),
+        },
+        "/group/catch-all": {
+          ALL: t.all("/group/catch-all").handler(() => ok({ ok: true })),
         },
         "/catch-all": {
           ALL: t.all("/catch-all").handler(() => ok({ ok: true })),
@@ -219,12 +227,15 @@ describe("McpRegistrar filtering and errors", () => {
         "/deprecated": {
           GET: t
             .get("/deprecated")
+            .meta(mcpMeta.tool())
             .meta({ "@trelon/openapi": [{ deprecated: true }] })
             .handler(() => ok({ old: true })),
         },
       },
       routeLayouts: {
-        "/internal/debug": { GET: ["/internal/*"] },
+        "/group/public": { GET: ["/group/*"] },
+        "/group/secret": { GET: ["/group/*"] },
+        "/group/catch-all": { ALL: ["/group/*"] },
       },
     };
 
@@ -235,6 +246,7 @@ describe("McpRegistrar filtering and errors", () => {
       const { tools } = await conn.client.listTools();
       expect(tools.map((tool) => tool.name).sort()).toEqual([
         "custom_all",
+        "get_group_public",
         "items_get",
         "items_post",
       ]);
@@ -284,6 +296,7 @@ describe("McpRegistrar schemas, dispatch, and responses", () => {
         "/planets/:id": {
           PATCH: t
             .patch("/planets/:id")
+            .meta(mcpMeta.tool())
             .params(z.object({ id: z.string() }))
             .query(z.object({ includeMoons: z.coerce.boolean().optional() }))
             .body(z.object({ name: z.string(), tag: TagSchema }))
@@ -323,12 +336,18 @@ describe("McpRegistrar schemas, dispatch, and responses", () => {
         },
       });
       expect(tool.outputSchema).toMatchObject({
-        $ref: "#/$defs/Planet",
+        type: "object",
+        properties: {
+          id: { type: "string" },
+          name: { type: "string" },
+          includeMoons: { type: "boolean" },
+          tag: { $ref: "#/$defs/Tag" },
+        },
         $defs: {
-          Planet: expect.objectContaining({ type: "object" }),
           Tag: expect.objectContaining({ type: "object" }),
         },
       });
+      expect(tool.outputSchema).not.toHaveProperty("$ref");
 
       const result = await conn.client.callTool({
         name: "patch_planets_id",
@@ -369,6 +388,7 @@ describe("McpRegistrar schemas, dispatch, and responses", () => {
         "/collide/:id": {
           PUT: t
             .put("/collide/:id")
+            .meta(mcpMeta.tool())
             .params(z.object({ id: z.string() }))
             .body(z.object({ id: z.number(), label: z.string() }))
             .handler(({ req }) => ok({ pathId: req.params.id, bodyId: req.body.id })),
@@ -376,6 +396,7 @@ describe("McpRegistrar schemas, dispatch, and responses", () => {
         "/batch": {
           POST: t
             .post("/batch")
+            .meta(mcpMeta.tool())
             .body(z.array(z.string()))
             .returns({ 200: z.array(z.string()) })
             .handler(({ req }) => ok(req.body.map((s) => s.toUpperCase()))),
@@ -423,11 +444,15 @@ describe("McpRegistrar schemas, dispatch, and responses", () => {
     const manifest: RouteManifest = {
       routes: {
         "/files/:name?": {
-          GET: t.get("/files/:name?").handler(({ req }) => ok({ name: req.params.name ?? null })),
+          GET: t
+            .get("/files/:name?")
+            .meta(mcpMeta.tool())
+            .handler(({ req }) => ok({ name: req.params.name ?? null })),
         },
         "/note": {
           POST: t
             .post("/note")
+            .meta(mcpMeta.tool())
             .body(z.string(), "text")
             .handler(
               ({ req }) =>
@@ -435,19 +460,26 @@ describe("McpRegistrar schemas, dispatch, and responses", () => {
             ),
         },
         "/icon": {
-          GET: t.get("/icon").handler(
-            () =>
-              new Response(new Uint8Array([137, 80, 78, 71]), {
-                headers: { "content-type": "image/png" },
-              }),
-          ),
+          GET: t
+            .get("/icon")
+            .meta(mcpMeta.tool())
+            .handler(
+              () =>
+                new Response(new Uint8Array([137, 80, 78, 71]), {
+                  headers: { "content-type": "image/png" },
+                }),
+            ),
         },
         "/empty": {
-          DELETE: t.delete("/empty").handler(() => noContent()),
+          DELETE: t
+            .delete("/empty")
+            .meta(mcpMeta.tool())
+            .handler(() => noContent()),
         },
         "/fail": {
           POST: t
             .post("/fail")
+            .meta(mcpMeta.tool())
             .body(z.object({ count: z.number().min(5) }))
             .handler(({ req }) => {
               if (req.body.count === 99) return notFound({ error: "missing" });
@@ -502,6 +534,48 @@ describe("McpRegistrar schemas, dispatch, and responses", () => {
     }
   });
 
+  it("omits outputSchema when a route declares both object 200 and 204 responses", async () => {
+    const manifest: RouteManifest = {
+      routes: {
+        "/jobs/:id": {
+          GET: t
+            .get("/jobs/:id")
+            .meta(mcpMeta.tool())
+            .params(z.object({ id: z.string() }))
+            .returns({
+              200: z.object({ id: z.string(), status: z.string() }),
+              204: z.null(),
+            })
+            .handler(({ req }) =>
+              req.params.id === "empty" ? noContent() : ok({ id: req.params.id, status: "done" }),
+            ),
+        },
+      },
+    };
+
+    const conn = await connectInMemory(manifest);
+    try {
+      const { tools } = await conn.client.listTools();
+      expect(tools[0]?.outputSchema).toBeUndefined();
+
+      const emptyRes = await conn.client.callTool({
+        name: "get_jobs_id",
+        arguments: { id: "empty" },
+      });
+      expect(emptyRes.isError).toBeFalsy();
+      expect(emptyRes.content).toEqual([]);
+
+      const okRes = await conn.client.callTool({
+        name: "get_jobs_id",
+        arguments: { id: "job-1" },
+      });
+      expect(okRes.isError).toBeFalsy();
+      expect(okRes.structuredContent).toEqual({ id: "job-1", status: "done" });
+    } finally {
+      await conn.close();
+    }
+  });
+
   it("runs middlewares, context hooks, and forwards configured headers", async () => {
     const trelon = t.app({
       context: createContext({
@@ -514,12 +588,15 @@ describe("McpRegistrar schemas, dispatch, and responses", () => {
       layouts: { "/*": layout },
       routes: {
         "/whoami": {
-          GET: t.get("/whoami").handler(({ ctx, ...rest }) =>
-            ok({
-              auth: (ctx as { requestAuth?: string | null }).requestAuth,
-              role: (rest as { role?: string }).role,
-            }),
-          ),
+          GET: t
+            .get("/whoami")
+            .meta(mcpMeta.tool())
+            .handler(({ ctx, ...rest }) =>
+              ok({
+                auth: (ctx as { requestAuth?: string | null }).requestAuth,
+                role: (rest as { role?: string }).role,
+              }),
+            ),
         },
       },
       routeLayouts: { "/whoami": { GET: ["/*"] } },
@@ -551,6 +628,7 @@ describe("McpRegistrar schemas, dispatch, and responses", () => {
         "/planets/:slug": {
           POST: t
             .post("/planets/:slug")
+            .meta(mcpMeta.tool())
             .params(Param)
             .body(Planet)
             .handler(({ req }) => ok({ slug: req.params.slug, ...req.body })),
@@ -558,6 +636,7 @@ describe("McpRegistrar schemas, dispatch, and responses", () => {
         "/search": {
           GET: t
             .get("/search")
+            .meta(mcpMeta.tool())
             .query(Filter)
             .handler(({ req }) => ok(req.query)),
         },
@@ -601,23 +680,35 @@ describe("McpRegistrar schemas, dispatch, and responses", () => {
     }
   });
 
-  it("rejects path traversal dot segments in wildcard and param arguments before dispatch", async () => {
+  it("rejects path traversal dot segments and leading wildcard slashes before dispatch", async () => {
     const manifest: RouteManifest = {
       routes: {
         "/": {
-          GET: t.get("/").handler(() => ok({ root: true })),
+          GET: t
+            .get("/")
+            .meta(mcpMeta.tool())
+            .handler(() => ok({ root: true })),
         },
         "/secret": {
-          GET: t
-            .get("/secret")
-            .meta(mcpMeta.hide())
-            .handler(() => ok({ secret: true })),
+          GET: t.get("/secret").handler(() => ok({ secret: true })),
         },
         "/files/*": {
-          GET: t.get("/files/*").handler(({ req }) => ok({ splat: req.params._splat })),
+          GET: t
+            .get("/files/*")
+            .meta(mcpMeta.tool())
+            .handler(({ req }) => ok({ splat: req.params._splat })),
+        },
+        "/*": {
+          GET: t
+            .get("/*")
+            .meta(mcpMeta.tool({ name: "get_root_wildcard" }))
+            .handler(({ req }) => ok({ splat: req.params._splat })),
         },
         "/users/:id": {
-          GET: t.get("/users/:id").handler(({ req }) => ok({ id: req.params.id })),
+          GET: t
+            .get("/users/:id")
+            .meta(mcpMeta.tool())
+            .handler(({ req }) => ok({ id: req.params.id })),
         },
       },
     };
@@ -651,6 +742,20 @@ describe("McpRegistrar schemas, dispatch, and responses", () => {
       for (const res of attempts) {
         expect(res.isError).toBe(true);
         expect(JSON.stringify(res.content)).toContain("path traversal");
+      }
+
+      const leadingSlashAttempts = await Promise.all(
+        (
+          [
+            ["get_root_wildcard", { wildcard: "/ignored/secret" }],
+            ["get_files_wildcard", { wildcard: "/x" }],
+          ] as const
+        ).map(([name, args]) => client.callTool({ name, arguments: args })),
+      );
+      for (const res of leadingSlashAttempts) {
+        expect(res.isError).toBe(true);
+        expect(JSON.stringify(res.content)).toContain("leading");
+        expect(JSON.stringify(res.content)).toContain("is not allowed");
       }
       expect(dispatched).toEqual([]);
 
@@ -759,30 +864,53 @@ describe("serveMcp runtime plugin", () => {
     expect(await fallback.json()).toEqual({ caught: true });
   });
 
-  it("blocks parameterized and wildcard tool calls that collide with another route", async () => {
+  it("blocks collisions by router registration order and handles empty segments and percent decoding", async () => {
     const manifest: RouteManifest = {
       routes: {
         "/users/admin": {
-          GET: t
-            .get("/users/admin")
-            .meta(mcpMeta.hide())
-            .handler(() => ok({ handler: "hidden_admin" })),
+          GET: t.get("/users/admin").handler(() => ok({ handler: "hidden_admin" })),
         },
         "/users/:id": {
           GET: t
             .get("/users/:id")
+            .meta(mcpMeta.tool())
             .handler(({ req }) => ok({ handler: "users_param", id: req.params.id })),
         },
-        "/files/internal/keys": {
+        "/items/:id": {
           GET: t
-            .get("/files/internal/keys")
-            .meta(mcpMeta.hide())
-            .handler(() => ok({ handler: "hidden_keys" })),
+            .get("/items/:id")
+            .meta(mcpMeta.tool())
+            .handler(({ req }) => ok({ handler: "items_param", id: req.params.id })),
+        },
+        "/items/special": {
+          GET: t.get("/items/special").handler(() => ok({ handler: "hidden_special" })),
+        },
+        "/files/internal/keys": {
+          GET: t.get("/files/internal/keys").handler(() => ok({ handler: "hidden_keys" })),
+        },
+        "/files/docs/a": {
+          GET: t.get("/files/docs/a").handler(() => ok({ handler: "hidden_doc_a" })),
         },
         "/files/*": {
           GET: t
             .get("/files/*")
+            .meta(mcpMeta.tool())
             .handler(({ req }) => ok({ handler: "files_splat", splat: req.params._splat })),
+        },
+        "/discounts/50%": {
+          GET: t
+            .get("/discounts/50%")
+            .meta(mcpMeta.tool({ name: "get_discount_50" }))
+            .handler(() => ok({ handler: "discount_50" })),
+        },
+        "/names/a%2Fb": {
+          GET: t.get("/names/a%2Fb").handler(() => ok({ handler: "hidden_encoded" })),
+        },
+        "/names/:name": {
+          GET: t
+            .get("/names/:name")
+            .meta(mcpMeta.tool())
+            .handler(({ req }) => ok({ handler: "names_param", name: req.params.name })),
         },
       },
     };
@@ -804,12 +932,43 @@ describe("serveMcp runtime plugin", () => {
       expect(adminCollision.isError).toBe(true);
       expect(JSON.stringify(adminCollision.content)).toContain("GET /users/admin");
 
+      const itemsWinner = await client.callTool({
+        name: "get_items_id",
+        arguments: { id: "special" },
+      });
+      expect(itemsWinner.isError).toBeFalsy();
+      expect(itemsWinner.structuredContent).toEqual({ handler: "items_param", id: "special" });
+
       const fileCollision = await client.callTool({
         name: "get_files_wildcard",
         arguments: { wildcard: "internal/keys" },
       });
       expect(fileCollision.isError).toBe(true);
       expect(JSON.stringify(fileCollision.content)).toContain("GET /files/internal/keys");
+
+      const docCollision = await client.callTool({
+        name: "get_files_wildcard",
+        arguments: { wildcard: "docs/a" },
+      });
+      expect(docCollision.isError).toBe(true);
+
+      const doubleSlashOk = await client.callTool({
+        name: "get_files_wildcard",
+        arguments: { wildcard: "docs//a" },
+      });
+      expect(doubleSlashOk.isError).toBeFalsy();
+      expect(doubleSlashOk.structuredContent).toEqual({ handler: "files_splat", splat: "docs//a" });
+
+      const percentOk = await client.callTool({ name: "get_discount_50", arguments: {} });
+      expect(percentOk.isError).toBeFalsy();
+      expect(percentOk.structuredContent).toEqual({ handler: "discount_50" });
+
+      const encodedCollision = await client.callTool({
+        name: "get_names_name",
+        arguments: { name: "a/b" },
+      });
+      expect(encodedCollision.isError).toBe(true);
+      expect(JSON.stringify(encodedCollision.content)).toContain("GET /names/a%2Fb");
 
       const okUser = await client.callTool({
         name: "get_users_id",

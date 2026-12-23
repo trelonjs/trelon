@@ -84,8 +84,6 @@ interface RoutePattern {
   readonly methods: readonly string[];
   readonly segments: readonly string[];
   readonly trailingOptional: number;
-  readonly hasWildcard: boolean;
-  readonly staticCount: number;
   readonly order: number;
 }
 
@@ -139,18 +137,28 @@ function compileRoutePattern(
     if (!seg || !(seg.startsWith(":") && seg.endsWith("?"))) break;
     trailingOptional += 1;
   }
-  const hasWildcard = segments.includes("*");
-  const staticCount = segments.filter((seg) => seg !== "*" && !seg.startsWith(":")).length;
   return {
     canonicalPath,
     methodKey,
     methods: expandMethods(methodKey, routeDef),
     segments,
     trailingOptional,
-    hasWildcard,
-    staticCount,
     order,
   };
+}
+
+function decodePathSegment(segment: string): string {
+  try {
+    return decodeURI(segment);
+  } catch {
+    return segment;
+  }
+}
+
+function splitPathnameSegments(pathname: string): string[] {
+  const raw = pathname.startsWith("/") ? pathname.slice(1) : pathname;
+  if (!raw) return [];
+  return raw.split("/").map(decodePathSegment);
 }
 
 function matchesRoutePattern(parts: readonly string[], pattern: RoutePattern): boolean {
@@ -168,14 +176,6 @@ function matchesRoutePattern(parts: readonly string[], pattern: RoutePattern): b
   }
 
   return parts.length === segments.length;
-}
-
-function isMoreSpecific(candidate: RoutePattern, target: RoutePattern): boolean {
-  if (candidate.hasWildcard !== target.hasWildcard) return !candidate.hasWildcard;
-  if (candidate.staticCount !== target.staticCount) {
-    return candidate.staticCount > target.staticCount;
-  }
-  return candidate.trailingOptional < target.trailingOptional;
 }
 
 function patternMatchesMethod(pattern: RoutePattern, method: string): boolean {
@@ -241,6 +241,9 @@ function buildUrlPath(
       }
       const str = String(raw);
       const paramName = slot?.key ?? seg;
+      if (slot?.isWildcard && str.startsWith("/")) {
+        throw new Error(`Invalid path parameter "${paramName}": a leading "/" is not allowed.`);
+      }
       segments.push(
         slot?.isWildcard
           ? str
@@ -534,7 +537,6 @@ export class McpRegistrar {
           routeDef,
           order++,
         );
-        // Track every route (including hidden/excluded ones) so tool calls cannot collide into them.
         allPatterns.push(pattern);
 
         const layoutIds = this.manifest.routeLayouts?.[canonicalPath]?.[methodKey] ?? [];
@@ -542,8 +544,7 @@ export class McpRegistrar {
         const mcpMeta = collectChainMcpMeta(chain);
         const openApiMeta = collectChainOpenApiMeta(chain);
 
-        if (mcpMeta.hide) continue;
-        // Skip catch-all `.all.ts` routes unless explicitly opted in via `mcp.tool(...)`.
+        if (!mcpMeta || mcpMeta.hide) continue;
         if (methodKey.toUpperCase() === "ALL" && !routeDef.metadata?.[MCP_META_KEY]) continue;
 
         entries.push({
@@ -660,19 +661,11 @@ export class McpRegistrar {
   }
 
   private findCollidingRoute(pathname: string, tool: CompiledTool): RoutePattern | undefined {
-    const parts = pathname.split("/").filter(Boolean).map(decodeURIComponent);
+    const parts = splitPathnameSegments(pathname);
     for (const pattern of this.routePatterns) {
-      if (
-        pattern.canonicalPath === tool.pattern.canonicalPath &&
-        pattern.methodKey === tool.pattern.methodKey
-      ) {
-        continue;
-      }
+      if (pattern.order >= tool.pattern.order) break;
       if (!patternMatchesMethod(pattern, tool.method)) continue;
-      if (!matchesRoutePattern(parts, pattern)) continue;
-      if (pattern.order < tool.pattern.order || isMoreSpecific(pattern, tool.pattern)) {
-        return pattern;
-      }
+      if (matchesRoutePattern(parts, pattern)) return pattern;
     }
     return undefined;
   }

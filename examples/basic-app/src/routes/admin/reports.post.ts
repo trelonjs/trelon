@@ -1,3 +1,4 @@
+import { mcp } from "@trelon/mcp";
 import { openapi } from "@trelon/openapi";
 import { t } from "@trelon/router";
 import { created } from "@trelon/router/reply";
@@ -30,6 +31,7 @@ export default t
       description: "Generates a CSV or PDF report using injected storage and auth state.",
     }),
   )
+  .meta(mcp.tool())
   .use(requirePaidPlan)
   .body(
     z.object({

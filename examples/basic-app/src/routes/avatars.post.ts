@@ -1,4 +1,3 @@
-import { mcp } from "@trelon/mcp";
 import { t } from "@trelon/router";
 import { created } from "@trelon/router/reply";
 import { z } from "zod";
@@ -11,7 +10,6 @@ import { z } from "zod";
  */
 export default t
   .post("/avatars")
-  .meta(mcp.hide())
   .body(
     z.object({
       label: z.string().min(1),

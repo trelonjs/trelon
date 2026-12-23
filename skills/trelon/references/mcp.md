@@ -67,8 +67,9 @@ Metadata is optional when routes already use `@trelon/openapi`:
 | `description` | `mcp.description` → OpenAPI `description` → OpenAPI `summary`                                                                             |
 | `annotations` | HTTP method defaults (`GET`/`HEAD`/`QUERY` → `readOnlyHint: true`, `PUT`/`DELETE` → `idempotentHint: true`) merged with `mcp.annotations` |
 
-Override or add MCP-specific metadata with `mcp.tool(...)`, and hide routes that should not be
-called by agents (such as `multipart/form-data` `File` uploads) with `mcp.hide()`:
+MCP tools are **opt-in**: only routes carrying `mcp.tool(...)` (directly or via a parent
+layout/middleware) are exposed. Use `mcp.hide()` to opt a specific route back out of a
+layout/middleware opt-in (for example, `multipart/form-data` `File` uploads):
 
 ```ts
 import { mcp } from "@trelon/mcp";
@@ -93,11 +94,12 @@ export default t.post("/avatars").meta(mcp.hide()).body(avatarSchema, "form").ha
 
 Rules:
 
+- Opt-in by default: routes without `mcp.tool(...)` in their chain are not exposed as MCP tools.
 - Cascade order: outer layout middleware → outer layout → inner layout middleware → inner layout → route middleware → route.
 - Scalars (`name`, `title`, `description`, `icons`, `_meta`, `hide`): last writer wins.
 - `annotations`: merged per hint; passing `annotations: undefined` resets instead of merging.
-- `mcp.hide()` on a layout hides every route beneath it.
-- `.all.ts` routes are skipped unless explicitly annotated with `mcp.tool(...)` (registers as a single `POST` tool).
+- `mcp.hide()` on a layout or route omits it from the MCP server (useful to exclude routes under an opted-in layout).
+- `.all.ts` routes are skipped unless explicitly annotated with `mcp.tool(...)` on the route itself (registers as a single `POST` tool).
 - `.any.ts` routes expand to one tool per method with `_<method>` suffixes.
 - Duplicate tool names throw a `TypeError` naming both conflicting routes.
 
@@ -108,12 +110,12 @@ Rules:
 - Non-colliding `params`, `query`, and plain-object `body` fields flatten into one `inputSchema` object; key collisions fall back to `{ params, query, body }`.
 - Non-object bodies wrap under `body` (when it doesn't collide).
 - `#/components/schemas/*` refs are rewritten to self-contained `#/$defs/*`.
-- `outputSchema` comes from the primary `2xx` `.returns()` schema when it is an object schema (non-object and `204`/`304` omit it).
+- `outputSchema` is an object-rooted schema derived from the primary `2xx` `.returns()` schema only when every declared `2xx` status returns an object (any `204`/`304` or non-object `2xx` omits it).
 - Schemas use passthrough Standard Schema wrappers so Trelon's own validation runs untouched.
 - Responses map cleanly: JSON objects return `content` + `structuredContent`; JSON arrays/primitives and `text/*` return `content` only; `image/*`, `audio/*`, and binary return typed content/resource blocks; `204`/`304` return `{ content: [] }`.
 - HTTP `>= 400` (including `422` validation and `401`/`403` auth) and thrown errors return `{ content: [...], isError: true }`.
 - W3C trace meta keys (`traceparent`, `tracestate`, `baggage`) and configured `forwardHeaders` are passed to dispatched routes.
-- `Set-Cookie` response headers are not propagated back to MCP clients; hide cookie-based login/logout routes with `mcp.hide()` and use header-based auth (`Authorization` or pre-set `Cookie`).
+- `Set-Cookie` response headers are not propagated back to MCP clients; do not expose cookie-based login/logout routes with `mcp.tool()`, and use header-based auth (`Authorization` or pre-set `Cookie`).
 
 ---
 

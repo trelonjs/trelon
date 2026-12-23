@@ -399,10 +399,7 @@ export async function resolveToolInputPlan(
   };
 }
 
-/**
- * Resolves the route's primary 2xx `.returns()` schema as an MCP `outputSchema`,
- * or `undefined` when absent or non-object (MCP requires `outputSchema.type === "object"`).
- */
+/** Resolves the primary 2xx schema as an object-rooted MCP `outputSchema`, omitting it if any 2xx status is no-content or non-object. */
 export async function resolveToolOutputSchema(
   routeDef: RouteDefinition,
 ): Promise<JsonSchemaObject | undefined> {
@@ -411,23 +408,36 @@ export async function resolveToolOutputSchema(
 
   const statuses = Object.keys(returns)
     .map(Number)
-    .filter((code) => code >= 200 && code < 300 && !NO_CONTENT_STATUSES.has(code))
+    .filter((code) => code >= 200 && code < 300)
     .sort((a, b) => a - b);
-  const status = statuses[0];
-  if (status === undefined) return undefined;
+  if (statuses.length === 0) return undefined;
+  if (statuses.some((code) => NO_CONTENT_STATUSES.has(code))) return undefined;
 
-  const schema = returns[status];
-  if (!schema) return undefined;
+  const schemas = statuses.map((status) => returns[status]);
+  if (schemas.some((schema) => !schema)) return undefined;
 
-  const allDefs: Record<string, JsonSchemaObject> = {};
-  const usedDefs = new Set<string>();
-  const converted = await convertSchema(schema, "output", allDefs, usedDefs);
-  const resolved = derefDef(converted, allDefs);
-  if (!resolved || (resolved.type !== "object" && !isPlainObject(resolved.properties))) {
-    return undefined;
+  const convertedEntries = await Promise.all(
+    schemas.map(async (schema) => {
+      const defs: Record<string, JsonSchemaObject> = {};
+      const usedDefs = new Set<string>();
+      const converted = await convertSchema(schema!, "output", defs, usedDefs);
+      const resolved = derefDef(converted, defs, usedDefs);
+      return { defs, usedDefs, resolved };
+    }),
+  );
+
+  for (const { resolved } of convertedEntries) {
+    if (!resolved || (resolved.type !== "object" && !isPlainObject(resolved.properties))) {
+      return undefined;
+    }
   }
 
-  return attachReferencedDefs(converted, allDefs, usedDefs);
+  const primary = convertedEntries[0]!;
+  const rootSchema =
+    primary.resolved!.type === "object"
+      ? primary.resolved!
+      : { ...primary.resolved!, type: "object" };
+  return attachReferencedDefs(rootSchema, primary.defs, primary.usedDefs);
 }
 
 const passthroughValidate = (value: unknown) => ({ value });

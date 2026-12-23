@@ -212,9 +212,11 @@ If two routes resolve to the same tool name, registration throws a `TypeError` n
   }}
 />
 
-### Hiding Routes & Special Methods
+### Opt-In Exposure, Hiding & Special Methods
 
-Use `mcp.hide()` on routes that should not be called by agents — such as `multipart/form-data` `File` uploads:
+MCP tools are **opt-in**: unlike OpenAPI, only routes with `mcp.tool()` (or `mcp.tool({ ... })`) on the route, a parent layout, or a middleware are exposed to agents.
+
+Use `mcp.hide()` to opt a specific route back out when a parent layout or middleware enables MCP for its subtree:
 
 ```ts title="src/routes/avatars.post.ts"
 import { mcp } from "@trelon/mcp";
@@ -229,7 +231,8 @@ export default t
   });
 ```
 
-- `mcp.hide()` on a layout hides every route beneath it.
+- Routes without `mcp.tool(...)` anywhere in their chain are not exposed as MCP tools.
+- `mcp.hide()` on a layout or route omits it from the MCP server.
 - `.all.ts` routes are skipped unless the route itself carries `mcp.tool(...)` metadata, in which case they register as a single `POST` tool.
 - `.any.ts` routes expand into one tool per configured method (or `GET`, `POST`, `PUT`, `DELETE`, `PATCH` when none are listed), appending `_<method>` to the tool name.
 

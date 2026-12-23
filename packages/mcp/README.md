@@ -28,7 +28,7 @@ export default defineConfig({
 });
 ```
 
-Annotate routes, layouts, or middlewares with `mcp.tool(...)` or `mcp.hide()` from `@trelon/mcp`. Unspecified fields fall back to `@trelon/openapi` metadata when present:
+MCP tools are **opt-in**: only routes (or layouts/middlewares) annotated with `mcp.tool(...)` from `@trelon/mcp` are exposed, and `mcp.hide()` opts a specific route back out. Unspecified fields fall back to `@trelon/openapi` metadata when present:
 
 ```ts
 import { mcp } from "@trelon/mcp";
