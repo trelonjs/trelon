@@ -929,6 +929,9 @@ describe("serveMcp runtime plugin", () => {
         "/names/a%2Fb": {
           GET: t.get("/names/a%2Fb").handler(() => ok({ handler: "hidden_encoded" })),
         },
+        "/names/bad%zé": {
+          GET: t.get("/names/bad%zé").handler(() => ok({ handler: "hidden_multibyte" })),
+        },
         "/names/:name": {
           GET: t
             .get("/names/:name")
@@ -992,6 +995,13 @@ describe("serveMcp runtime plugin", () => {
       });
       expect(encodedCollision.isError).toBe(true);
       expect(JSON.stringify(encodedCollision.content)).toContain("GET /names/a%2Fb");
+
+      const multiByteCollision = await client.callTool({
+        name: "get_names_name",
+        arguments: { name: "bad%zé" },
+      });
+      expect(multiByteCollision.isError).toBe(true);
+      expect(JSON.stringify(multiByteCollision.content)).toContain("GET /names/bad%zé");
 
       const okUser = await client.callTool({
         name: "get_users_id",

@@ -151,7 +151,7 @@ function decodePathSegment(segment: string): string {
   try {
     return decodeURI(segment);
   } catch {
-    return segment.replace(/%(?:[0-9a-fA-F]{2})+/g, (match) => {
+    return segment.replace(/(?:%[0-9a-fA-F]{2})+/g, (match) => {
       try {
         return decodeURI(match);
       } catch {
