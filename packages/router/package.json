@@ -1,6 +1,6 @@
 {
   "name": "@trelon/router",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Type-safe route builder, middleware composition, and Hono server runtime for Trelon",
   "keywords": [
     "express",
