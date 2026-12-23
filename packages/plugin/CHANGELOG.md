@@ -1,5 +1,12 @@
 # @trelon/plugin
 
+## 0.5.0
+
+### Patch Changes
+
+- @trelon/cli@0.5.0
+  - @trelon/router@0.5.0
+
 ## 0.4.2
 
 ### Patch Changes
