@@ -6,21 +6,13 @@ import { join } from "pathe";
 import { DEFAULT_MCP_PATH, DEFAULT_SERVER_NAME, DEFAULT_SERVER_VERSION } from "./constants.js";
 
 export interface McpPluginOptions {
-  /** Enable/disable the MCP runtime plugin. Defaults to `true`. */
   readonly enabled?: boolean | (() => boolean) | undefined;
-  /** Endpoint path relative to the app's `basePath`. Default: `"/.mcp"`. */
   readonly path?: string | undefined;
-  /** Server name advertised during MCP initialization. Default: `"trelon-api"`. */
   readonly name?: string | undefined;
-  /** Server version advertised during MCP initialization. Default: `"1.0.0"`. */
   readonly version?: string | undefined;
-  /** Optional instructions advertised to MCP clients. */
   readonly instructions?: string | undefined;
-  /** Incoming MCP HTTP headers forwarded to dispatched routes. */
   readonly forwardHeaders?: readonly string[] | undefined;
-  /** How 2025-era non-envelope MCP HTTP requests are handled. Default: `"stateless"`. */
   readonly legacy?: "stateless" | "reject" | undefined;
-  /** Response mode for modern MCP HTTP exchanges. Default: `"auto"`. */
   readonly responseMode?: "auto" | "sse" | "json" | undefined;
 }
 
@@ -61,10 +53,6 @@ export default serveMcp(${JSON.stringify(serveOptions, null, 2)});
 `;
 }
 
-/**
- * Creates the `@trelon/mcp` `TrelonPlugin` for `trelon.config.ts`.
- * Emits `.trelon/mcp.gen.ts` and mounts the MCP HTTP endpoint onto the generated Trelon app.
- */
 export function mcp(options: McpPluginOptions = {}): TrelonPlugin {
   return {
     name: "@trelon/mcp",

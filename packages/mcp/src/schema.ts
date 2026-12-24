@@ -186,7 +186,6 @@ function buildFacetedInputSchema(
   );
 }
 
-/** Resolves a route chain's `params`, `query`, and `body` schemas into a single MCP tool input plan. */
 export async function resolveToolInputPlan(
   chain: readonly ChainHolder[],
   pathParams: readonly RouteParamSlot[],
@@ -313,7 +312,6 @@ export async function resolveToolInputPlan(
   };
 }
 
-/** Resolves the single 2xx schema as an object-rooted MCP `outputSchema`, omitting it for no-content or multi-2xx routes. */
 export async function resolveToolOutputSchema(
   routeDef: RouteDefinition,
 ): Promise<JsonSchemaObject | undefined> {
@@ -341,12 +339,9 @@ export async function resolveToolOutputSchema(
   return attachReferencedDefs(rootSchema, defs, usedDefs);
 }
 
+// Advertises the precomputed JSON schema verbatim; route validation stays in Trelon's pipeline.
 const passthroughValidate = (value: unknown) => ({ value });
 
-/**
- * Wraps a precomputed JSON Schema as a Standard Schema so `@modelcontextprotocol/server`
- * advertises it verbatim while leaving validation to Trelon's own route pipeline.
- */
 export function toPassthroughStandardSchema(jsonSchema: JsonSchemaObject): {
   readonly "~standard": {
     readonly vendor: "trelon";
