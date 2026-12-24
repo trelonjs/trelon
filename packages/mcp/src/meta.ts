@@ -4,7 +4,6 @@ import { MCP_META_KEY } from "./constants.js";
 
 export { MCP_META_KEY };
 
-/** Structural match for `@modelcontextprotocol/server`'s `ToolAnnotations`. */
 export interface McpToolAnnotations {
   readonly title?: string | undefined;
   readonly readOnlyHint?: boolean | undefined;
@@ -13,7 +12,6 @@ export interface McpToolAnnotations {
   readonly openWorldHint?: boolean | undefined;
 }
 
-/** Structural match for `@modelcontextprotocol/server`'s `Icon`. */
 export interface McpToolIcon {
   readonly src: string;
   readonly mimeType?: string | undefined;
@@ -21,28 +19,16 @@ export interface McpToolIcon {
   readonly theme?: "light" | "dark" | undefined;
 }
 
-/**
- * MCP tool options attached via `.meta(mcp.tool({ ... }))` on middlewares, layouts, or routes.
- * Fields left undefined fall back to the route's OpenAPI metadata when present.
- */
 export interface McpToolMeta {
-  /** Unique tool name on the MCP server. Defaults to OpenAPI `operationId`, else method + path. */
   readonly name?: string | undefined;
-  /** Human-readable tool title shown in client UIs. Defaults to OpenAPI `summary`. */
   readonly title?: string | undefined;
-  /** Description read by models to decide when to call the tool. Defaults to OpenAPI description/summary. */
   readonly description?: string | undefined;
-  /** Behavior hints merged per-hint over HTTP method defaults. Pass `undefined` to reset. */
   readonly annotations?: McpToolAnnotations | undefined;
-  /** Icons representing the tool in client UIs. */
   readonly icons?: readonly McpToolIcon[] | undefined;
-  /** Arbitrary metadata attached to the tool definition. */
   readonly _meta?: Record<string, unknown> | undefined;
-  /** Omits this route (or every route in a layout) from the MCP server. */
   readonly hide?: boolean | undefined;
 }
 
-/** Subset of `@trelon/openapi` metadata consumed as defaults when MCP metadata is omitted. */
 export interface OpenApiFallbackMeta {
   readonly summary?: string | undefined;
   readonly description?: string | undefined;
@@ -54,9 +40,7 @@ export interface OpenApiFallbackMeta {
 export type McpMetaRecord = Record<typeof MCP_META_KEY, McpToolMeta[]>;
 
 export interface McpMetaHelper {
-  /** Opts a middleware, layout, or route into MCP exposure and attaches optional tool metadata. */
   tool(meta?: McpToolMeta): McpMetaRecord;
-  /** Omits this route (or every route in a layout) from the MCP server. */
   hide(): McpMetaRecord;
 }
 
@@ -69,7 +53,6 @@ export const mcp: McpMetaHelper = {
   hide: () => createMeta({ hide: true }),
 };
 
-/** Merges MCP tool metadata entries in order; `annotations` merges per-hint unless reset to `undefined`. */
 export function mergeMcpToolMeta(entries: readonly McpToolMeta[]): McpToolMeta {
   const merged: { -readonly [K in keyof McpToolMeta]: McpToolMeta[K] } = {};
 
@@ -81,6 +64,7 @@ export function mergeMcpToolMeta(entries: readonly McpToolMeta[]): McpToolMeta {
     if (entry._meta !== undefined) merged._meta = entry._meta;
     if (entry.hide !== undefined) merged.hide = entry.hide;
 
+    // A present `annotations` key merges hints; `undefined` resets them.
     if ("annotations" in entry) {
       merged.annotations =
         entry.annotations === undefined
@@ -92,19 +76,16 @@ export function mergeMcpToolMeta(entries: readonly McpToolMeta[]): McpToolMeta {
   return merged;
 }
 
-/** Reads and merges `mcp.tool(...)` metadata attached directly to a route, layout, or middleware. */
 export function getMcpToolMeta(holder: MetaHolder): McpToolMeta | undefined {
   const entries = readChainMetaEntries<McpToolMeta>([holder], MCP_META_KEY);
   return entries.length > 0 ? mergeMcpToolMeta(entries) : undefined;
 }
 
-/** Extracts and merges all `mcp.tool(...)` entries across an outer-to-inner chain, or `undefined` when none exist. */
 export function collectChainMcpMeta(holders: readonly MetaHolder[]): McpToolMeta | undefined {
   const entries = readChainMetaEntries<McpToolMeta>(holders, MCP_META_KEY);
   return entries.length > 0 ? mergeMcpToolMeta(entries) : undefined;
 }
 
-/** Extracts relevant `@trelon/openapi` fallback fields across an outer-to-inner chain. */
 export function collectChainOpenApiMeta(holders: readonly MetaHolder[]): OpenApiFallbackMeta {
   const merged: { -readonly [K in keyof OpenApiFallbackMeta]: OpenApiFallbackMeta[K] } = {};
 

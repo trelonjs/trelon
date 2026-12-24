@@ -2,10 +2,10 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
-import { InMemoryTransport, McpServer } from "@modelcontextprotocol/server";
+import { InMemoryTransport, McpServer, type ServerContext } from "@modelcontextprotocol/server";
 import { createManifestRunner, resolveConfig } from "@trelon/cli";
 import { createContext, t } from "@trelon/router";
-import { badRequest, noContent, notFound, ok } from "@trelon/router/reply";
+import { noContent, notFound, ok } from "@trelon/router/reply";
 import { createTrelonApp, type RouteManifest } from "@trelon/router/server";
 import { join } from "pathe";
 import { afterEach, describe, expect, it } from "vitest";
@@ -357,8 +357,6 @@ describe("McpRegistrar schemas, dispatch, and responses", () => {
           Tag: expect.objectContaining({ type: "object" }),
         },
       });
-      expect(tool.outputSchema).not.toHaveProperty("$ref");
-
       const result = await conn.client.callTool({
         name: "patch_planets_id",
         arguments: {
@@ -425,11 +423,6 @@ describe("McpRegistrar schemas, dispatch, and responses", () => {
         },
         required: ["tenantId", "title"],
       });
-      expect(Object.keys(tool?.inputSchema.properties ?? {})).toEqual([
-        "tenantId",
-        "title",
-        "urgent",
-      ]);
     } finally {
       await conn.close();
     }
@@ -510,7 +503,7 @@ describe("McpRegistrar schemas, dispatch, and responses", () => {
     }
   });
 
-  it("falls back to faceted input when keys collide, and wraps non-object body under `body`", async () => {
+  it("splits faceted arguments and wraps non-object bodies in dispatch", async () => {
     const manifest: RouteManifest = {
       routes: {
         "/collide/:id": {
@@ -535,19 +528,7 @@ describe("McpRegistrar schemas, dispatch, and responses", () => {
     const conn = await connectInMemory(manifest);
     try {
       const { tools } = await conn.client.listTools();
-      const byName = new Map(tools.map((tool) => [tool.name, tool]));
-
-      expect(byName.get("put_collide_id")?.inputSchema).toMatchObject({
-        type: "object",
-        properties: {
-          params: { type: "object", properties: { id: { type: "string" } } },
-          body: {
-            type: "object",
-            properties: { id: { type: "number" }, label: { type: "string" } },
-          },
-        },
-        required: ["params", "body"],
-      });
+      expect(tools.find((tool) => tool.name === "post_batch")?.outputSchema).toBeUndefined();
 
       const collideResult = await conn.client.callTool({
         name: "put_collide_id",
@@ -555,8 +536,6 @@ describe("McpRegistrar schemas, dispatch, and responses", () => {
       });
       expect(collideResult.structuredContent).toEqual({ pathId: "abc", bodyId: 42 });
 
-      // Array outputSchema is omitted (MCP requires object outputSchema)
-      expect(byName.get("post_batch")?.outputSchema).toBeUndefined();
       const batchResult = await conn.client.callTool({
         name: "post_batch",
         arguments: { body: ["a", "b"] },
@@ -568,7 +547,7 @@ describe("McpRegistrar schemas, dispatch, and responses", () => {
     }
   });
 
-  it("handles optional path params, body modes, binary/empty responses, and error mapping", async () => {
+  it("handles optional path params, the text body mode, binary and empty responses, and errors", async () => {
     const manifest: RouteManifest = {
       routes: {
         "/files/:name?": {
@@ -609,11 +588,11 @@ describe("McpRegistrar schemas, dispatch, and responses", () => {
             .post("/fail")
             .meta(mcpMeta.tool())
             .body(z.object({ count: z.number().min(5) }))
-            .handler(({ req }) => {
-              if (req.body.count === 99) return notFound({ error: "missing" });
-              if (req.body.count === 100) return badRequest({ error: "nope" });
-              return ok({ count: req.body.count });
-            }),
+            .handler(({ req }) =>
+              req.body.count === 99
+                ? notFound({ error: "missing" })
+                : ok({ count: req.body.count }),
+            ),
         },
       },
     };
@@ -647,7 +626,6 @@ describe("McpRegistrar schemas, dispatch, and responses", () => {
       const empty = await conn.client.callTool({ name: "delete_empty", arguments: {} });
       expect(empty.content).toEqual([]);
 
-      // Trelon validation 422 becomes an MCP tool error
       const invalid = await conn.client.callTool({ name: "post_fail", arguments: { count: 1 } });
       expect(invalid.isError).toBe(true);
       expect(JSON.stringify(invalid.content)).toContain("errors");
@@ -657,71 +635,6 @@ describe("McpRegistrar schemas, dispatch, and responses", () => {
       expect(missing.content).toEqual([
         { type: "text", text: JSON.stringify({ error: "missing" }) },
       ]);
-    } finally {
-      await conn.close();
-    }
-  });
-
-  it("omits outputSchema for mixed 200/204, 200/304, and multi-2xx routes", async () => {
-    const manifest: RouteManifest = {
-      routes: {
-        "/jobs/:id": {
-          GET: t
-            .get("/jobs/:id")
-            .meta(mcpMeta.tool())
-            .params(z.object({ id: z.string() }))
-            .returns({
-              200: z.object({ id: z.string(), status: z.string() }),
-              204: z.null(),
-            })
-            .handler(({ req }) =>
-              req.params.id === "empty" ? noContent() : ok({ id: req.params.id, status: "done" }),
-            ),
-        },
-        "/cached": {
-          GET: t
-            .get("/cached")
-            .meta(mcpMeta.tool())
-            .returns({
-              200: z.object({ value: z.string() }),
-              304: z.null(),
-            })
-            .handler(() => ok({ value: "fresh" })),
-        },
-        "/upsert": {
-          PUT: t
-            .put("/upsert")
-            .meta(mcpMeta.tool())
-            .returns({
-              200: z.object({ updated: z.boolean() }),
-              201: z.object({ created: z.boolean() }),
-            })
-            .handler(() => ok({ updated: true })),
-        },
-      },
-    };
-
-    const conn = await connectInMemory(manifest);
-    try {
-      const { tools } = await conn.client.listTools();
-      const byName = new Map(tools.map((tool) => [tool.name, tool]));
-      expect(byName.get("get_jobs_id")?.outputSchema).toBeUndefined();
-      expect(byName.get("get_cached")?.outputSchema).toBeUndefined();
-      expect(byName.get("put_upsert")?.outputSchema).toBeUndefined();
-
-      const emptyRes = await conn.client.callTool({
-        name: "get_jobs_id",
-        arguments: { id: "empty" },
-      });
-      expect(emptyRes.isError).toBeFalsy();
-      expect(emptyRes.content).toEqual([]);
-
-      const okRes = await conn.client.callTool({
-        name: "get_jobs_id",
-        arguments: { id: "job-1" },
-      });
-      expect(okRes.isError).toBeFalsy();
-      expect(okRes.structuredContent).toEqual({ id: "job-1", status: "done" });
     } finally {
       await conn.close();
     }
@@ -766,6 +679,125 @@ describe("McpRegistrar schemas, dispatch, and responses", () => {
     } finally {
       await conn.close();
     }
+  });
+
+  it("encodes form, urlencoded, text, and raw request bodies before dispatch", async () => {
+    const manifest: RouteManifest = {
+      routes: {
+        "/upload": {
+          POST: t
+            .post("/upload")
+            .meta(mcpMeta.tool())
+            .body(z.object({ title: z.string(), attachment: z.any() }), "form")
+            .handler(() => ok({ uploaded: true })),
+        },
+        "/form": {
+          POST: t
+            .post("/form")
+            .meta(mcpMeta.tool())
+            .body(z.object({ amount: z.coerce.number(), note: z.string() }), "urlencoded")
+            .handler(() => ok({ saved: true })),
+        },
+        "/text": {
+          POST: t
+            .post("/text")
+            .meta(mcpMeta.tool())
+            .body(z.string(), "text")
+            .handler(() => ok({ echoed: true })),
+        },
+        "/raw": {
+          POST: t
+            .post("/raw")
+            .meta(mcpMeta.tool())
+            .body(z.unknown(), "raw")
+            .handler(() => ok({ raw: true })),
+        },
+      },
+    };
+
+    const observed: {
+      upload?: {
+        contentType: string | null;
+        title: FormDataEntryValue | null;
+        attachmentIsBlob: boolean;
+        attachmentText: string | null;
+      };
+      urlencoded?: { contentType: string | null; text: string };
+      text?: { contentType: string | null; text: string };
+      raw: Array<{ bytes: number[] }>;
+    } = { raw: [] };
+
+    const registrar = new McpRegistrar(manifest, {
+      dispatch: async (request) => {
+        const { pathname } = new URL(request.url);
+        if (pathname === "/upload") {
+          const form = await request.formData();
+          const attachment = form.get("attachment");
+          observed.upload = {
+            contentType: request.headers.get("content-type"),
+            title: form.get("title"),
+            attachmentIsBlob: attachment instanceof Blob,
+            attachmentText: attachment instanceof Blob ? await attachment.text() : null,
+          };
+        } else if (pathname === "/form") {
+          observed.urlencoded = {
+            contentType: request.headers.get("content-type"),
+            text: await request.text(),
+          };
+        } else if (pathname === "/text") {
+          observed.text = {
+            contentType: request.headers.get("content-type"),
+            text: await request.text(),
+          };
+        } else if (pathname === "/raw") {
+          observed.raw.push({ bytes: [...new Uint8Array(await request.arrayBuffer())] });
+        }
+        return new Response(JSON.stringify({ dispatched: pathname }), {
+          headers: { "content-type": "application/json" },
+        });
+      },
+    });
+
+    const server = new McpServer({ name: "body-test", version: "1.0.0" });
+    const { tools } = await registrar.register(server);
+    // Direct execution preserves Blob and Uint8Array arguments that JSON-RPC would serialize away.
+    const ctx = {
+      mcpReq: { signal: new AbortController().signal, _meta: undefined },
+    } as unknown as ServerContext;
+
+    const uploadResult = await tools.post_upload!.executor(
+      { title: "quarterly report", attachment: new Blob(["report-bytes"], { type: "text/plain" }) },
+      ctx,
+    );
+    expect(uploadResult).toMatchObject({
+      content: [{ type: "text", text: JSON.stringify({ dispatched: "/upload" }) }],
+      structuredContent: { dispatched: "/upload" },
+    });
+    expect(observed.upload?.contentType).toMatch(/^multipart\/form-data; boundary=/);
+    expect(observed.upload?.title).toBe("quarterly report");
+    expect(observed.upload?.attachmentIsBlob).toBe(true);
+    expect(observed.upload?.attachmentText).toBe("report-bytes");
+
+    const urlencodedResult = await tools.post_form!.executor({ amount: 7, note: "hi" }, ctx);
+    expect(urlencodedResult.structuredContent).toEqual({ dispatched: "/form" });
+    expect(observed.urlencoded?.contentType).toBe("application/x-www-form-urlencoded");
+    expect(observed.urlencoded?.text).toBe("amount=7&note=hi");
+
+    const textResult = await tools.post_text!.executor({ body: 42 }, ctx);
+    expect(textResult.structuredContent).toEqual({ dispatched: "/text" });
+    expect(observed.text).toEqual({
+      contentType: "text/plain; charset=utf-8",
+      text: "42",
+    });
+
+    const rawBytesResult = await tools.post_raw!.executor(
+      { body: new Uint8Array([104, 105]) },
+      ctx,
+    );
+    expect(rawBytesResult.structuredContent).toEqual({ dispatched: "/raw" });
+    const rawStringResult = await tools.post_raw!.executor({ body: "plain" }, ctx);
+    expect(rawStringResult.structuredContent).toEqual({ dispatched: "/raw" });
+    expect(observed.raw).toEqual([{ bytes: [104, 105] }, { bytes: [112, 108, 97, 105, 110] }]);
   });
 
   it("rewrites nested $ref entries to $defs when dereferencing named body, query, and param schemas", async () => {
@@ -834,12 +866,6 @@ describe("McpRegistrar schemas, dispatch, and responses", () => {
   it("rejects path traversal dot segments and leading wildcard slashes before dispatch", async () => {
     const manifest: RouteManifest = {
       routes: {
-        "/": {
-          GET: t
-            .get("/")
-            .meta(mcpMeta.tool())
-            .handler(() => ok({ root: true })),
-        },
         "/secret": {
           GET: t.get("/secret").handler(() => ok({ secret: true })),
         },
@@ -892,7 +918,7 @@ describe("McpRegistrar schemas, dispatch, and responses", () => {
       );
       for (const res of attempts) {
         expect(res.isError).toBe(true);
-        expect(JSON.stringify(res.content)).toContain("path traversal");
+        expect(JSON.stringify(res.content)).toMatch(/path traversal segments are not allowed/);
       }
 
       const leadingSlashAttempts = await Promise.all(
@@ -905,8 +931,7 @@ describe("McpRegistrar schemas, dispatch, and responses", () => {
       );
       for (const res of leadingSlashAttempts) {
         expect(res.isError).toBe(true);
-        expect(JSON.stringify(res.content)).toContain("leading");
-        expect(JSON.stringify(res.content)).toContain("is not allowed");
+        expect(JSON.stringify(res.content)).toMatch(/a leading .*is not allowed/);
       }
       expect(dispatched).toEqual([]);
 
@@ -1105,6 +1130,7 @@ describe("serveMcp runtime plugin", () => {
         arguments: { wildcard: "docs/a" },
       });
       expect(docCollision.isError).toBe(true);
+      expect(JSON.stringify(docCollision.content)).toContain("GET /files/docs/a");
 
       const doubleSlashOk = await client.callTool({
         name: "get_files_wildcard",

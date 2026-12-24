@@ -28,32 +28,18 @@ export {
 };
 
 export interface ServeMcpOptions {
-  /** Endpoint path relative to the app's `basePath`. Default: `"/.mcp"`. */
   readonly path?: string | undefined;
-  /** Server name advertised during MCP initialization. Default: `"trelon-api"`. */
   readonly name?: string | undefined;
-  /** Server version advertised during MCP initialization. Default: `"1.0.0"`. */
   readonly version?: string | undefined;
-  /** Optional instructions advertised to MCP clients. */
   readonly instructions?: string | undefined;
-  /** Explicit route manifest when mounting outside `createTrelonApp`'s generated plugin context. */
   readonly manifest?: RouteManifest | undefined;
-  /** Return `false` to exclude a route from the MCP server. */
   readonly filter?: McpFilter | undefined;
-  /** Extra headers attached to every dispatched route request. */
   readonly headers?: McpHeadersOption | undefined;
-  /** Incoming MCP HTTP headers forwarded to dispatched routes. */
   readonly forwardHeaders?: readonly string[] | undefined;
-  /** How 2025-era non-envelope MCP HTTP requests are handled. Default: `"stateless"`. */
   readonly legacy?: CreateMcpHandlerOptions["legacy"];
-  /** Response mode for modern MCP HTTP exchanges. Default: `"auto"`. */
   readonly responseMode?: CreateMcpHandlerOptions["responseMode"];
 }
 
-/**
- * Creates a `TrelonRuntimePlugin` that mounts an MCP Streamable HTTP endpoint
- * under the application's configured `basePath`.
- */
 export function serveMcp(options: ServeMcpOptions = {}): TrelonRuntimePlugin {
   const endpointPath = options.path ?? DEFAULT_MCP_PATH;
   const serverInfo = {
