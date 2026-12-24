@@ -287,6 +287,35 @@ describe("McpRegistrar filtering and errors", () => {
       /Routes "GET \/a" and "GET \/b" share the tool name "dup"/,
     );
   });
+
+  it("retries compilation after a failed register call", async () => {
+    const manifest: RouteManifest = {
+      routes: {
+        "/ping": {
+          GET: t
+            .get("/ping")
+            .meta(mcpMeta.tool())
+            .handler(() => ok({ pong: true })),
+        },
+      },
+    };
+    let fail = true;
+    const registrar = new McpRegistrar(manifest, {
+      dispatch: () => new Response(),
+      filter: () => {
+        if (fail) {
+          fail = false;
+          throw new Error("temporary filter failure");
+        }
+        return true;
+      },
+    });
+    const server = new McpServer({ name: "retry-test", version: "1.0.0" });
+
+    await expect(registrar.register(server)).rejects.toThrow("temporary filter failure");
+    const registered = await registrar.register(server);
+    expect(Object.keys(registered.tools)).toEqual(["get_ping"]);
+  });
 });
 
 describe("McpRegistrar schemas, dispatch, and responses", () => {
@@ -756,12 +785,18 @@ describe("McpRegistrar schemas, dispatch, and responses", () => {
           headers: { "content-type": "application/json" },
         });
       },
+      forwardHeaders: ["content-type"],
     });
 
     const server = new McpServer({ name: "body-test", version: "1.0.0" });
     const { tools } = await registrar.register(server);
     // Direct execution preserves Blob and Uint8Array arguments that JSON-RPC would serialize away.
     const ctx = {
+      http: {
+        req: new Request("http://localhost/.mcp", {
+          headers: { "content-type": "application/json" },
+        }),
+      },
       mcpReq: { signal: new AbortController().signal, _meta: undefined },
     } as unknown as ServerContext;
 

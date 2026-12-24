@@ -360,6 +360,8 @@ export class ToolDispatcher {
 
     if (incoming) {
       for (const name of this.forwardHeaders) {
+        // The MCP request content-type describes the tool call, not the upstream body.
+        if (name.toLowerCase() === "content-type") continue;
         const value = incoming.get(name);
         if (value !== null) headers.set(name, value);
       }

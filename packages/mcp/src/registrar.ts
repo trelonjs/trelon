@@ -96,9 +96,15 @@ export class McpRegistrar {
   }
 
   private resolveTools(): Promise<CompiledManifest> {
-    return (this.compiled ??= compileManifest(this.manifest, {
+    if (this.compiled) return this.compiled;
+
+    this.compiled = compileManifest(this.manifest, {
       basePath: this.basePath,
       filter: this.filter,
-    }));
+    }).catch((error: unknown) => {
+      this.compiled = undefined;
+      throw error;
+    });
+    return this.compiled;
   }
 }
