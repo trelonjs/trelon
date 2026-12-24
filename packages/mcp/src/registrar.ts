@@ -10,13 +10,20 @@ import {
 import type { RouteDefinition } from "@trelon/router";
 import type { RouteManifest } from "@trelon/router/server";
 import {
-  DEFAULT_HTTP_METHODS,
+  collectRouteChain,
+  expandRouteMethods,
+  extractRouteParamSlots,
+  isNoContentStatus,
   isPlainObject,
   joinRoutePath,
   normalizeBasePath,
+  parseRouteSegments,
+  trailingOptionalCount,
+  type RouteParamSlot,
+  type RouteSegment,
 } from "@trelon/utils";
 
-import { DEFAULT_FORWARD_HEADERS, MCP_META_KEY, NO_CONTENT_STATUSES } from "./constants.js";
+import { DEFAULT_FORWARD_HEADERS, MCP_META_KEY } from "./constants.js";
 import {
   collectChainMcpMeta,
   collectChainOpenApiMeta,
@@ -25,13 +32,11 @@ import {
   type OpenApiFallbackMeta,
 } from "./meta.js";
 import {
-  collectRouteChain,
-  extractPathParams,
   resolveToolInputPlan,
   resolveToolOutputSchema,
   toPassthroughStandardSchema,
+  type ChainHolder,
   type JsonSchemaObject,
-  type PathParamSlot,
   type ToolInputPlan,
 } from "./schema.js";
 
@@ -82,7 +87,7 @@ interface RoutePattern {
   readonly canonicalPath: string;
   readonly methodKey: string;
   readonly methods: readonly string[];
-  readonly segments: readonly string[];
+  readonly segments: readonly RouteSegment[];
   readonly trailingOptional: number;
   readonly order: number;
 }
@@ -98,20 +103,7 @@ interface CompiledTool {
   readonly annotations?: McpToolAnnotations | undefined;
   readonly icons?: McpToolMeta["icons"] | undefined;
   readonly _meta?: Record<string, unknown> | undefined;
-  readonly pathParams: readonly PathParamSlot[];
-}
-
-function expandMethods(methodKey: string, routeDef: RouteDefinition): string[] {
-  const upper = methodKey.toUpperCase();
-  if (upper === "ANY") {
-    const methods =
-      routeDef.methods && routeDef.methods.length > 0 ? routeDef.methods : DEFAULT_HTTP_METHODS;
-    return methods.map((m) => m.toUpperCase());
-  }
-  if (upper === "ALL") {
-    return ["POST"];
-  }
-  return [upper];
+  readonly pathParams: readonly RouteParamSlot[];
 }
 
 function sanitizeToolName(raw: string): string {
@@ -130,19 +122,13 @@ function compileRoutePattern(
   routeDef: RouteDefinition,
   order: number,
 ): RoutePattern {
-  const segments = joinRoutePath(basePath, canonicalPath).split("/").filter(Boolean);
-  let trailingOptional = 0;
-  for (let i = segments.length - 1; i >= 0; i -= 1) {
-    const seg = segments[i];
-    if (!seg || !(seg.startsWith(":") && seg.endsWith("?"))) break;
-    trailingOptional += 1;
-  }
+  const segments = parseRouteSegments(joinRoutePath(basePath, canonicalPath));
   return {
     canonicalPath,
     methodKey,
-    methods: expandMethods(methodKey, routeDef),
+    methods: expandRouteMethods(methodKey, routeDef.methods, ["POST"]),
     segments,
-    trailingOptional,
+    trailingOptional: trailingOptionalCount(segments),
     order,
   };
 }
@@ -171,14 +157,14 @@ function matchesRoutePattern(parts: readonly string[], pattern: RoutePattern): b
   const { segments, trailingOptional } = pattern;
 
   for (let i = 0; i < segments.length; i += 1) {
-    const seg = segments[i];
-    if (!seg) return false;
-    if (seg === "*") return true;
+    const segment = segments[i];
+    if (!segment) return false;
+    if (segment.kind === "wildcard") return true;
     const part = parts[i];
     if (part === undefined) {
       return i >= segments.length - trailingOptional;
     }
-    if (!seg.startsWith(":") && seg !== part) return false;
+    if (segment.kind === "literal" && segment.value !== part) return false;
   }
 
   return parts.length === segments.length;
@@ -198,13 +184,11 @@ function deriveToolName(
   const explicit = mcpMeta.name ?? openApiMeta.operationId;
   if (explicit) return sanitizeToolName(`${explicit}${suffix}`);
 
-  const pathPart = canonicalPath
-    .split("/")
-    .filter(Boolean)
-    .map((seg) => {
-      if (seg === "*") return "wildcard";
-      if (seg.startsWith(":")) return seg.endsWith("?") ? seg.slice(1, -1) : seg.slice(1);
-      return seg;
+  const pathPart = parseRouteSegments(canonicalPath)
+    .map((segment) => {
+      if (segment.kind === "wildcard") return "wildcard";
+      if (segment.kind === "param") return segment.name;
+      return segment.value;
     })
     .join("_");
 
@@ -231,36 +215,37 @@ function encodePathSegment(segment: string, paramName: string): string {
 function buildUrlPath(
   basePath: string,
   canonicalPath: string,
-  pathParams: readonly PathParamSlot[],
+  pathParams: readonly RouteParamSlot[],
   paramValues: Record<string, unknown>,
 ): string {
   let slotIdx = 0;
   const segments: string[] = [];
 
-  for (const seg of canonicalPath.split("/").filter(Boolean)) {
-    if (seg === "*" || seg.startsWith(":")) {
-      const slot = pathParams[slotIdx++];
-      const raw = slot ? paramValues[slot.key] : undefined;
-      if (raw === undefined || raw === null) {
-        if (slot?.optional) continue;
-        throw new Error(`Missing required path parameter "${slot?.key ?? seg}".`);
-      }
-      const str = String(raw);
-      const paramName = slot?.key ?? seg;
-      if (slot?.isWildcard && str.startsWith("/")) {
-        throw new Error(`Invalid path parameter "${paramName}": a leading "/" is not allowed.`);
-      }
-      segments.push(
-        slot?.isWildcard
-          ? str
-              .split("/")
-              .map((part) => encodePathSegment(part, paramName))
-              .join("/")
-          : encodePathSegment(str, paramName),
-      );
-    } else {
-      segments.push(seg);
+  for (const segment of parseRouteSegments(canonicalPath)) {
+    if (segment.kind === "literal") {
+      segments.push(segment.value);
+      continue;
     }
+    const slot = pathParams[slotIdx++];
+    const raw = slot ? paramValues[slot.name] : undefined;
+    if (raw === undefined || raw === null) {
+      if (slot?.optional) continue;
+      const paramName = slot?.name ?? (segment.kind === "wildcard" ? "wildcard" : segment.name);
+      throw new Error(`Missing required path parameter "${paramName}".`);
+    }
+    const str = String(raw);
+    const paramName = slot?.name ?? (segment.kind === "wildcard" ? "wildcard" : segment.name);
+    if (slot?.wildcard && str.startsWith("/")) {
+      throw new Error(`Invalid path parameter "${paramName}": a leading "/" is not allowed.`);
+    }
+    segments.push(
+      slot?.wildcard
+        ? str
+            .split("/")
+            .map((part) => encodePathSegment(part, paramName))
+            .join("/")
+        : encodePathSegment(str, paramName),
+    );
   }
 
   return joinRoutePath(basePath, segments.length === 0 ? "/" : `/${segments.join("/")}`);
@@ -397,7 +382,7 @@ async function toCallToolResult(response: Response): Promise<CallToolResult> {
     return toErrorResult(text || `HTTP ${response.status}`);
   }
 
-  if (NO_CONTENT_STATUSES.has(response.status)) {
+  if (isNoContentStatus(response.status)) {
     return { content: [] };
   }
 
@@ -533,8 +518,8 @@ export class McpRegistrar {
       pattern: RoutePattern;
       mcpMeta: McpToolMeta;
       openApiMeta: OpenApiFallbackMeta;
-      pathParams: PathParamSlot[];
-      chain: ReturnType<typeof collectRouteChain>;
+      pathParams: RouteParamSlot[];
+      chain: ChainHolder[];
     }> = [];
 
     let order = 0;
@@ -550,7 +535,7 @@ export class McpRegistrar {
         allPatterns.push(pattern);
 
         const layoutIds = this.manifest.routeLayouts?.[canonicalPath]?.[methodKey] ?? [];
-        const chain = collectRouteChain(this.manifest, routeDef, layoutIds);
+        const chain = collectRouteChain<ChainHolder>(this.manifest.layouts, routeDef, layoutIds);
         const mcpMeta = collectChainMcpMeta(chain);
         const openApiMeta = collectChainOpenApiMeta(chain);
 
@@ -562,7 +547,7 @@ export class McpRegistrar {
           pattern,
           mcpMeta,
           openApiMeta,
-          pathParams: extractPathParams(canonicalPath),
+          pathParams: extractRouteParamSlots(parseRouteSegments(canonicalPath)),
           chain,
         });
       }

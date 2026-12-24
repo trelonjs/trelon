@@ -216,6 +216,7 @@ describe("McpRegistrar filtering and errors", () => {
           ALL: t
             .all("/opted-all")
             .meta(mcpMeta.tool({ name: "custom_all" }))
+            .meta({ "@trelon/openapi": [{ operationId: "ignored_all" }] })
             .handler(() => ok({ ok: true })),
         },
         "/items": {
@@ -223,6 +224,13 @@ describe("McpRegistrar filtering and errors", () => {
             .any("/items", ["GET", "POST"])
             .meta(mcpMeta.tool({ name: "items" }))
             .handler(({ req }) => ok({ method: req.method })),
+        },
+        "/tasks": {
+          ANY: t
+            .any("/tasks", ["GET", "POST"])
+            .meta(mcpMeta.tool())
+            .meta({ "@trelon/openapi": [{ operationId: "tasks" }] })
+            .handler(() => ok({ ok: true })),
         },
         "/deprecated": {
           GET: t
@@ -249,6 +257,8 @@ describe("McpRegistrar filtering and errors", () => {
         "get_group_public",
         "items_get",
         "items_post",
+        "tasks_get",
+        "tasks_post",
       ]);
     } finally {
       await conn.close();
@@ -377,6 +387,124 @@ describe("McpRegistrar schemas, dispatch, and responses", () => {
           }),
         },
       ]);
+    } finally {
+      await conn.close();
+    }
+  });
+
+  it("merges colliding body properties from layered schemas with allOf", async () => {
+    const tenantBodyMw = t
+      .middleware()
+      .body(z.object({ tenantId: z.string(), title: z.number() }))
+      .handler(async (_cx, next) => next());
+
+    const manifest: RouteManifest = {
+      routes: {
+        "/reports": {
+          POST: t
+            .post("/reports")
+            .meta(mcpMeta.tool())
+            .use(tenantBodyMw)
+            .body(z.object({ title: z.string(), urgent: z.boolean().optional() }))
+            .handler(() => ok({ created: true })),
+        },
+      },
+    };
+
+    const conn = await connectInMemory(manifest);
+    try {
+      const { tools } = await conn.client.listTools();
+      const tool = tools.find((candidate) => candidate.name === "post_reports");
+
+      expect(tool?.inputSchema).toMatchObject({
+        type: "object",
+        properties: {
+          tenantId: { type: "string" },
+          title: { allOf: [{ type: "number" }, { type: "string" }] },
+          urgent: { type: "boolean" },
+        },
+        required: ["tenantId", "title"],
+      });
+      expect(Object.keys(tool?.inputSchema.properties ?? {})).toEqual([
+        "tenantId",
+        "title",
+        "urgent",
+      ]);
+    } finally {
+      await conn.close();
+    }
+  });
+
+  it("merges layered layout and middleware metadata and schemas into tool specs", async () => {
+    const layoutMiddleware = t
+      .middleware()
+      .query(z.object({ tenant: z.string() }))
+      .handler(async (_cx, next) => next());
+    const routeMiddleware = t
+      .middleware()
+      .query(z.object({ trace: z.string().optional() }))
+      .handler(async (_cx, next) => next());
+    const layout = t
+      .layout("/*")
+      .use(layoutMiddleware)
+      .query(z.object({ locale: z.string().optional() }))
+      .meta({ "@trelon/openapi": [{ summary: "List reports" }] });
+
+    const manifest: RouteManifest = {
+      layouts: { "/*": layout },
+      routes: {
+        "/reports/:year?/:month?": {
+          GET: t
+            .get("/reports/:year?/:month?")
+            .meta(mcpMeta.tool())
+            .meta({
+              "@trelon/openapi": [{ operationId: "listReports", description: "Reports by month." }],
+            })
+            .use(routeMiddleware)
+            .params(z.object({ year: z.string().optional(), month: z.string().optional() }))
+            .handler(() => ok({ reports: [] })),
+        },
+        "/files/*": {
+          GET: t
+            .get("/files/*")
+            .meta(mcpMeta.tool())
+            .handler(() => ok({ files: [] })),
+        },
+      },
+      routeLayouts: {
+        "/reports/:year?/:month?": { GET: ["/*"] },
+      },
+    };
+
+    const conn = await connectInMemory(manifest);
+    try {
+      const { tools } = await conn.client.listTools();
+      const byName = new Map(tools.map((tool) => [tool.name, tool]));
+
+      expect([...byName.keys()].sort()).toEqual(["get_files_wildcard", "listReports"]);
+
+      const reports = byName.get("listReports");
+      expect(reports).toMatchObject({
+        title: "List reports",
+        description: "Reports by month.",
+      });
+      expect(reports?.inputSchema).toMatchObject({
+        type: "object",
+        properties: {
+          year: { type: "string" },
+          month: { type: "string" },
+          tenant: { type: "string" },
+          locale: { type: "string" },
+          trace: { type: "string" },
+        },
+        required: ["tenant"],
+      });
+
+      expect(byName.get("get_files_wildcard")?.inputSchema).toMatchObject({
+        type: "object",
+        properties: { wildcard: { type: "string" } },
+        required: ["wildcard"],
+      });
     } finally {
       await conn.close();
     }

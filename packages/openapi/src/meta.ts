@@ -1,7 +1,11 @@
 import type { StandardSchemaV1 } from "@standard-schema/spec";
+import {
+  canonicalStringify,
+  OPENAPI_META_KEY,
+  readChainMetaEntries,
+  type MetaHolder,
+} from "@trelon/utils";
 import type { OpenAPIV3_1 } from "openapi-types";
-
-import { OPENAPI_META_KEY } from "./constants.js";
 
 export { OPENAPI_META_KEY };
 
@@ -44,21 +48,6 @@ function createMeta(meta: OpenApiMeta): OpenApiMetaRecord {
 export const openapi: OpenApiMetaHelper = Object.assign(createMeta, {
   hide: (): OpenApiMetaRecord => createMeta({ hide: true }),
 });
-
-export function canonicalStringify(value: unknown): string {
-  if (Array.isArray(value)) {
-    return `[${value.map(canonicalStringify).join(",")}]`;
-  }
-  if (value && typeof value === "object") {
-    const keys = Object.keys(value as Record<string, unknown>).sort();
-    return `{${keys
-      .map(
-        (k) => `${JSON.stringify(k)}:${canonicalStringify((value as Record<string, unknown>)[k])}`,
-      )
-      .join(",")}}`;
-  }
-  return JSON.stringify(value);
-}
 
 export function dedupeObjects<T>(items: readonly T[]): T[] {
   const seen = new Set<string>();
@@ -139,18 +128,6 @@ export function mergeOpenApiMeta(entries: readonly OpenApiMeta[]): OpenApiMeta {
 }
 
 /** Extracts and merges all `openapi(...)` metadata entries across a chain of holders. */
-export function collectChainMeta(
-  holders: readonly { readonly metadata?: Record<string, unknown> | undefined }[],
-): OpenApiMeta {
-  const entries: OpenApiMeta[] = [];
-  for (const holder of holders) {
-    const raw = holder.metadata?.[OPENAPI_META_KEY];
-    if (!Array.isArray(raw)) continue;
-    for (const item of raw) {
-      if (item && typeof item === "object") {
-        entries.push(item as OpenApiMeta);
-      }
-    }
-  }
-  return mergeOpenApiMeta(entries);
+export function collectChainMeta(holders: readonly MetaHolder[]): OpenApiMeta {
+  return mergeOpenApiMeta(readChainMetaEntries<OpenApiMeta>(holders, OPENAPI_META_KEY));
 }

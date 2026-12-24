@@ -554,8 +554,19 @@ describe("@trelon/openapi end-to-end", () => {
 
     // .all.ts omitted by default, included when annotated
     expect(out1.document.paths?.["/catch-all-hidden"]).toBeUndefined();
-    expect(out1.document.paths?.["/catch-all-shown"]?.get?.operationId).toBe("catchAll_get");
-    expect(out1.document.paths?.["/catch-all-shown"]?.delete?.operationId).toBe("catchAll_delete");
+    const catchAllPath = out1.document.paths?.["/catch-all-shown"] as
+      | Record<string, { operationId?: string }>
+      | undefined;
+    expect(Object.keys(catchAllPath ?? {}).sort()).toEqual([
+      "delete",
+      "get",
+      "patch",
+      "post",
+      "put",
+    ]);
+    for (const [method, operation] of Object.entries(catchAllPath ?? {})) {
+      expect(operation.operationId).toBe(`catchAll_${method}`);
+    }
 
     // Fallback default 200 response when no TS analyzer / returns / meta responses
     expect(out1.document.paths?.["/files/{wildcard}"]?.get?.responses).toEqual({
@@ -1179,6 +1190,70 @@ export default t
     for (const doc of [optionalFirst.document, exactFirst.document]) {
       expect(doc.paths?.["/posts"]?.get?.summary).toBe("All posts");
       expect(doc.paths?.["/posts/{category}"]?.get?.summary).toBe("Posts by optional category");
+    }
+  });
+
+  it("merges query schemas across layers and suffixes operationIds for expanded optional paths", async () => {
+    const layoutMiddleware = t
+      .middleware()
+      .query(z.object({ tenant: z.string() }))
+      .handler(async (_cx, next) => next());
+    const routeMiddleware = t
+      .middleware()
+      .query(z.object({ trace: z.string().optional() }))
+      .handler(async (_cx, next) => next());
+    const layout = t
+      .layout("/*")
+      .use(layoutMiddleware)
+      .query(z.object({ locale: z.string().optional() }))
+      .meta(openapiMeta({ summary: "List reports" }));
+
+    const out = await generateOpenApi({
+      manifest: {
+        layouts: { "/*": layout },
+        routes: {
+          "/reports/:year?/:month?": {
+            GET: t
+              .get("/reports/:year?/:month?")
+              .meta(openapiMeta({ operationId: "listReports", description: "Reports by month." }))
+              .use(routeMiddleware)
+              .params(z.object({ year: z.string().optional(), month: z.string().optional() }))
+              .handler(() => ok({ reports: [] })),
+          },
+        },
+        routeLayouts: {
+          "/reports/:year?/:month?": { GET: ["/*"] },
+        },
+      },
+    });
+
+    expect(Object.keys(out.document.paths ?? {}).sort()).toEqual([
+      "/reports",
+      "/reports/{year}",
+      "/reports/{year}/{month}",
+    ]);
+
+    const variants: Array<[string, string, string[]]> = [
+      ["/reports", "listReports_0", []],
+      ["/reports/{year}", "listReports_1", ["year"]],
+      ["/reports/{year}/{month}", "listReports_2", ["year", "month"]],
+    ];
+    for (const [path, operationId, pathNames] of variants) {
+      const operation = out.document.paths?.[path]?.get as any;
+      expect(operation.summary).toBe("List reports");
+      expect(operation.description).toBe("Reports by month.");
+      expect(operation.operationId).toBe(operationId);
+      expect(operation.parameters).toEqual([
+        ...pathNames.map((name) => ({
+          name,
+          in: "path",
+          required: true,
+          schema: { type: "string" },
+        })),
+        { name: "tenant", in: "query", required: true, schema: { type: "string" } },
+        { name: "locale", in: "query", required: false, schema: { type: "string" } },
+        { name: "trace", in: "query", required: false, schema: { type: "string" } },
+      ]);
     }
   });
 

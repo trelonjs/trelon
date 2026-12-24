@@ -1,33 +1,19 @@
 import { toOpenAPISchema } from "@standard-community/standard-openapi";
 import type { StandardSchemaV1 } from "@standard-schema/spec";
 import type { RouteDefinition } from "@trelon/router";
-import type { RouteManifest } from "@trelon/router/server";
-import { collectRouteChain as collectChain, isPlainObject } from "@trelon/utils";
-
-import { NO_CONTENT_STATUSES } from "./constants.js";
-import type { MetaHolder } from "./meta.js";
+import {
+  isNoContentStatus,
+  isPlainObject,
+  mergeBodySchemas,
+  resolveLayerSchemas,
+  type BodySchemaEntry,
+  type RouteParamSlot,
+  type SchemaHolder,
+} from "@trelon/utils";
 
 export type JsonSchemaObject = Record<string, unknown>;
 
-export interface ChainHolder extends MetaHolder {
-  readonly schemas?:
-    | {
-        readonly params?: StandardSchemaV1 | undefined;
-        readonly query?: StandardSchemaV1 | undefined;
-        readonly body?:
-          | StandardSchemaV1
-          | { readonly schema?: StandardSchemaV1 | undefined; readonly mode?: string | undefined }
-          | undefined;
-      }
-    | undefined;
-}
-
-export interface PathParamSlot {
-  readonly key: string;
-  readonly sourceName: string;
-  readonly optional: boolean;
-  readonly isWildcard: boolean;
-}
+export type ChainHolder = SchemaHolder<StandardSchemaV1>;
 
 export type ToolInputPlan =
   | {
@@ -51,39 +37,6 @@ const STANDARD_SCHEMA_OPTS = { unrepresentable: "any" } as const;
 const COMPONENT_REF_PREFIX = "#/components/schemas/";
 const DEFS_REF_PREFIX = "#/$defs/";
 const WRAPPED_BODY_KEY = "body";
-
-export function collectRouteChain(
-  manifest: RouteManifest,
-  route: RouteDefinition,
-  layoutIds: readonly string[],
-): ChainHolder[] {
-  return collectChain<ChainHolder>(
-    manifest.layouts as
-      | Readonly<
-          Record<
-            string,
-            ChainHolder & { readonly middlewares?: readonly ChainHolder[] | undefined }
-          >
-        >
-      | undefined,
-    route as ChainHolder & { readonly middlewares?: readonly ChainHolder[] | undefined },
-    layoutIds,
-  );
-}
-
-export function extractPathParams(canonicalPath: string): PathParamSlot[] {
-  const slots: PathParamSlot[] = [];
-  for (const seg of canonicalPath.split("/").filter(Boolean)) {
-    if (seg === "*") {
-      slots.push({ key: "wildcard", sourceName: "*", optional: false, isWildcard: true });
-    } else if (seg.startsWith(":")) {
-      const optional = seg.endsWith("?");
-      const name = optional ? seg.slice(1, -1) : seg.slice(1);
-      slots.push({ key: name, sourceName: name, optional, isWildcard: false });
-    }
-  }
-  return slots;
-}
 
 function rewriteComponentRefs(value: unknown, usedDefs: Set<string>): unknown {
   if (Array.isArray(value)) {
@@ -186,27 +139,6 @@ function isObjectSchema(
   );
 }
 
-function mergeObjectSchemas(prev: JsonSchemaObject, next: JsonSchemaObject): JsonSchemaObject {
-  if (!isObjectSchema(prev) || !isObjectSchema(next)) return next;
-
-  const required = new Set<string>(
-    Array.isArray(prev.required)
-      ? prev.required.filter((item): item is string => typeof item === "string")
-      : [],
-  );
-  if (Array.isArray(next.required)) {
-    for (const key of next.required) {
-      if (typeof key === "string" && key in next.properties) required.add(key);
-    }
-  }
-
-  return {
-    type: "object",
-    properties: { ...prev.properties, ...next.properties },
-    ...(required.size > 0 ? { required: [...required] } : {}),
-  };
-}
-
 function hasKeyOverlap(sets: readonly ReadonlySet<string>[]): boolean {
   const seen = new Set<string>();
   for (const set of sets) {
@@ -257,7 +189,7 @@ function buildFacetedInputSchema(
 /** Resolves a route chain's `params`, `query`, and `body` schemas into a single MCP tool input plan. */
 export async function resolveToolInputPlan(
   chain: readonly ChainHolder[],
-  pathParams: readonly PathParamSlot[],
+  pathParams: readonly RouteParamSlot[],
 ): Promise<ToolInputPlan> {
   const allDefs: Record<string, JsonSchemaObject> = {};
   const usedDefs = new Set<string>();
@@ -265,32 +197,13 @@ export async function resolveToolInputPlan(
   const paramProps: Record<string, JsonSchemaObject> = {};
   const queryProps: Record<string, JsonSchemaObject> = {};
   const queryRequired = new Set<string>();
-  let bodySchema: JsonSchemaObject | undefined;
-  let bodyMode: string | undefined;
+  let bodyEntry: BodySchemaEntry<JsonSchemaObject> | undefined;
 
-  const resolvedLayers = await Promise.all(
-    chain.map(async (holder) => {
-      const schemas = holder.schemas;
-      if (!schemas) return undefined;
-
-      const bodyCfg = schemas.body as
-        | { readonly schema?: StandardSchemaV1 | undefined; readonly mode?: string | undefined }
-        | undefined;
-      const rawBodySchema = bodyCfg?.schema ?? (schemas.body as StandardSchemaV1 | undefined);
-
-      const [params, query, body] = await Promise.all([
-        schemas.params ? convertSchema(schemas.params, "input", allDefs, usedDefs) : undefined,
-        schemas.query ? convertSchema(schemas.query, "input", allDefs, usedDefs) : undefined,
-        rawBodySchema ? convertSchema(rawBodySchema, "input", allDefs, usedDefs) : undefined,
-      ]);
-
-      return { params, query, body, bodyMode: bodyCfg?.mode };
-    }),
+  const resolvedLayers = await resolveLayerSchemas(chain, (schema) =>
+    convertSchema(schema, "input", allDefs, usedDefs),
   );
 
   for (const layer of resolvedLayers) {
-    if (!layer) continue;
-
     const paramsSchema = derefDef(layer.params, allDefs, usedDefs);
     if (paramsSchema && isPlainObject(paramsSchema.properties)) {
       Object.assign(paramProps, paramsSchema.properties);
@@ -308,18 +221,19 @@ export async function resolveToolInputPlan(
     }
 
     if (layer.body) {
-      // Earliest parser owns the wire format, matching @trelon/openapi.
-      if (bodyMode === undefined && layer.bodyMode !== undefined) bodyMode = layer.bodyMode;
-      bodySchema = bodySchema ? mergeObjectSchemas(bodySchema, layer.body) : layer.body;
+      bodyEntry = bodyEntry ? mergeBodySchemas(bodyEntry, layer.body) : layer.body;
     }
   }
+
+  const bodySchema = bodyEntry?.schema;
+  const bodyMode = bodyEntry?.mode;
 
   const finalParamProps: Record<string, JsonSchemaObject> = {};
   const paramRequired: string[] = [];
   for (const slot of pathParams) {
-    finalParamProps[slot.key] = paramProps[slot.sourceName] ??
-      paramProps[slot.key] ?? { type: "string" };
-    if (!slot.optional) paramRequired.push(slot.key);
+    finalParamProps[slot.name] = paramProps[slot.sourceName] ??
+      paramProps[slot.name] ?? { type: "string" };
+    if (!slot.optional) paramRequired.push(slot.name);
   }
 
   const paramKeys = new Set(Object.keys(finalParamProps));
@@ -407,7 +321,7 @@ export async function resolveToolOutputSchema(
   if (!returns) return undefined;
 
   const allStatuses = Object.keys(returns).map(Number);
-  if (allStatuses.some((code) => NO_CONTENT_STATUSES.has(code))) return undefined;
+  if (allStatuses.some((code) => isNoContentStatus(code))) return undefined;
 
   const statuses = allStatuses.filter((code) => code >= 200 && code < 300);
   if (statuses.length !== 1) return undefined;
