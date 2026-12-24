@@ -1,4 +1,6 @@
-import { MCP_META_KEY, OPENAPI_META_KEY } from "./constants.js";
+import { OPENAPI_META_KEY, readChainMetaEntries, type MetaHolder } from "@trelon/utils";
+
+import { MCP_META_KEY } from "./constants.js";
 
 export { MCP_META_KEY };
 
@@ -67,10 +69,6 @@ export const mcp: McpMetaHelper = {
   hide: () => createMeta({ hide: true }),
 };
 
-export interface MetaHolder {
-  readonly metadata?: Record<string, unknown> | undefined;
-}
-
 /** Merges MCP tool metadata entries in order; `annotations` merges per-hint unless reset to `undefined`. */
 export function mergeMcpToolMeta(entries: readonly McpToolMeta[]): McpToolMeta {
   const merged: { -readonly [K in keyof McpToolMeta]: McpToolMeta[K] } = {};
@@ -94,24 +92,15 @@ export function mergeMcpToolMeta(entries: readonly McpToolMeta[]): McpToolMeta {
   return merged;
 }
 
-function readMetaEntries<T>(holder: MetaHolder, key: string): T[] {
-  const raw = holder.metadata?.[key];
-  if (!Array.isArray(raw)) return [];
-  return raw.filter((item): item is T => Boolean(item) && typeof item === "object");
-}
-
 /** Reads and merges `mcp.tool(...)` metadata attached directly to a route, layout, or middleware. */
 export function getMcpToolMeta(holder: MetaHolder): McpToolMeta | undefined {
-  const entries = readMetaEntries<McpToolMeta>(holder, MCP_META_KEY);
+  const entries = readChainMetaEntries<McpToolMeta>([holder], MCP_META_KEY);
   return entries.length > 0 ? mergeMcpToolMeta(entries) : undefined;
 }
 
 /** Extracts and merges all `mcp.tool(...)` entries across an outer-to-inner chain, or `undefined` when none exist. */
 export function collectChainMcpMeta(holders: readonly MetaHolder[]): McpToolMeta | undefined {
-  const entries: McpToolMeta[] = [];
-  for (const holder of holders) {
-    entries.push(...readMetaEntries<McpToolMeta>(holder, MCP_META_KEY));
-  }
+  const entries = readChainMetaEntries<McpToolMeta>(holders, MCP_META_KEY);
   return entries.length > 0 ? mergeMcpToolMeta(entries) : undefined;
 }
 
@@ -119,14 +108,12 @@ export function collectChainMcpMeta(holders: readonly MetaHolder[]): McpToolMeta
 export function collectChainOpenApiMeta(holders: readonly MetaHolder[]): OpenApiFallbackMeta {
   const merged: { -readonly [K in keyof OpenApiFallbackMeta]: OpenApiFallbackMeta[K] } = {};
 
-  for (const holder of holders) {
-    for (const entry of readMetaEntries<OpenApiFallbackMeta>(holder, OPENAPI_META_KEY)) {
-      if (entry.summary !== undefined) merged.summary = entry.summary;
-      if (entry.description !== undefined) merged.description = entry.description;
-      if (entry.operationId !== undefined) merged.operationId = entry.operationId;
-      if (entry.deprecated !== undefined) merged.deprecated = entry.deprecated;
-      if (entry.hide !== undefined) merged.hide = entry.hide;
-    }
+  for (const entry of readChainMetaEntries<OpenApiFallbackMeta>(holders, OPENAPI_META_KEY)) {
+    if (entry.summary !== undefined) merged.summary = entry.summary;
+    if (entry.description !== undefined) merged.description = entry.description;
+    if (entry.operationId !== undefined) merged.operationId = entry.operationId;
+    if (entry.deprecated !== undefined) merged.deprecated = entry.deprecated;
+    if (entry.hide !== undefined) merged.hide = entry.hide;
   }
 
   return merged;

@@ -1,9 +1,10 @@
 import type { RouteDefinition, TrelonDefinition } from "@trelon/router";
 import type { RouteManifest } from "@trelon/router/server";
+import { collectRouteChain, OPENAPI_META_KEY } from "@trelon/utils";
 import type { OpenAPIV3_1 } from "openapi-types";
 import type ts from "typescript";
 
-import { DEFAULT_API_TITLE, DEFAULT_API_VERSION, OPENAPI_META_KEY } from "./constants.js";
+import { DEFAULT_API_TITLE, DEFAULT_API_VERSION } from "./constants.js";
 import { collectChainMeta } from "./meta.js";
 import {
   buildParameters,
@@ -16,10 +17,10 @@ import {
 import { buildResponses } from "./responses.js";
 import {
   bodyModeContent,
-  collectRouteChain,
   createValidationErrorRefs,
   hasInputSchemas,
   resolveInputSchemas,
+  type ChainHolder,
 } from "./schemas.js";
 import { createTsAnalyzer } from "./ts-analyzer.js";
 
@@ -84,12 +85,12 @@ export async function generateOpenApi(
 
   const builtOperations = await Promise.all(
     routeEntries.map(async ({ canonicalPath, methodKey, routeDef, layoutIds }) => {
-      const chain = collectRouteChain(manifest, routeDef, layoutIds);
+      const chain = collectRouteChain<ChainHolder>(manifest.layouts, routeDef, layoutIds);
       const meta = collectChainMeta(chain);
       if (meta.hide) return [];
 
       // .all.ts routes are omitted unless explicitly annotated with .meta(openapi(...))
-      if (methodKey === "ALL" && !routeDef.metadata?.[OPENAPI_META_KEY]) return [];
+      if (methodKey.toUpperCase() === "ALL" && !routeDef.metadata?.[OPENAPI_META_KEY]) return [];
 
       const httpMethods = expandHttpMethods(methodKey, routeDef).filter((method) => {
         if (method === "query") {

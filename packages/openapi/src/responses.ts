@@ -1,10 +1,9 @@
 import { STATUS_CODES } from "node:http";
 
 import type { RouteDefinition } from "@trelon/router";
-import { isResponseFormat, mediaTypeFor } from "@trelon/utils";
+import { isNoContentStatus, isResponseFormat, mediaTypeFor } from "@trelon/utils";
 import type { OpenAPIV3_1 } from "openapi-types";
 
-import { NO_CONTENT_STATUSES } from "./constants.js";
 import { dedupeObjects, type OpenApiMeta, type OpenApiResponseMeta } from "./meta.js";
 import { convertSchema } from "./schemas.js";
 import {
@@ -68,7 +67,7 @@ function applyTsInferredResponses(
       bucket.redirect = true;
       continue;
     }
-    if (NO_CONTENT_STATUSES.has(member.status)) continue;
+    if (isNoContentStatus(member.status)) continue;
 
     const mediaType = formatToMediaType(member.format);
     if (!mediaType || !member.payloadType) continue;
@@ -120,7 +119,7 @@ function applyMetaResponses(
         ...(metaRes.description !== undefined ? { description: metaRes.description } : {}),
         ...(rawObj.headers ? { headers: { ...existing.headers, ...rawObj.headers } } : {}),
         ...(rawObj.links ? { links: { ...existing.links, ...rawObj.links } } : {}),
-        ...(!existing.content && convertedSchema && !NO_CONTENT_STATUSES.has(status)
+        ...(!existing.content && convertedSchema && !isNoContentStatus(status)
           ? { content: { "application/json": { schema: convertedSchema } } }
           : !existing.content && rawObj.content
             ? { content: rawObj.content }
@@ -129,7 +128,7 @@ function applyMetaResponses(
       continue;
     }
 
-    if (convertedSchema && !NO_CONTENT_STATUSES.has(status)) {
+    if (convertedSchema && !isNoContentStatus(status)) {
       responses[status] = {
         description: metaRes.description ?? defaultStatusDescription(status),
         ...(metaRes.headers ? { headers: metaRes.headers } : {}),
@@ -198,7 +197,7 @@ export async function buildResponses(args: {
 
   // 1. Unit-level .returns() wins per status code
   for (const [status, schema] of resolvedReturns) {
-    responses[status] = NO_CONTENT_STATUSES.has(status)
+    responses[status] = isNoContentStatus(status)
       ? { description: defaultStatusDescription(status) }
       : {
           description: defaultStatusDescription(status),

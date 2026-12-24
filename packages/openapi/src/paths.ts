@@ -1,15 +1,19 @@
 import type { RouteDefinition } from "@trelon/router";
-import { DEFAULT_HTTP_METHODS, joinRoutePath, normalizeBasePath } from "@trelon/utils";
+import {
+  DEFAULT_HTTP_METHODS,
+  expandRouteMethods,
+  extractRouteParamSlots,
+  joinRoutePath,
+  normalizeBasePath,
+  parseRouteSegments,
+  trailingOptionalCount,
+  type RouteParamSlot,
+} from "@trelon/utils";
 import type { OpenAPIV3_1 } from "openapi-types";
-
-export interface PathParamRef {
-  readonly name: string;
-  readonly sourceName: string;
-}
 
 export interface ExpandedPath {
   readonly openApiPath: string;
-  readonly params: readonly PathParamRef[];
+  readonly params: readonly RouteParamSlot[];
 }
 
 const METHOD_ORDER = ["get", "post", "put", "patch", "delete", "options", "head", "trace"];
@@ -34,50 +38,31 @@ export function resolveEffectiveBasePath(
 }
 
 export function expandOpenApiPaths(basePath: string, canonicalPath: string): ExpandedPath[] {
-  const segments = canonicalPath.split("/").filter(Boolean);
-
-  let trailingOptional = 0;
-  for (let index = segments.length - 1; index >= 0; index -= 1) {
-    const segment = segments[index]!;
-    if (!(segment.startsWith(":") && segment.endsWith("?"))) break;
-    trailingOptional += 1;
-  }
-
+  const segments = parseRouteSegments(canonicalPath);
+  const trailingOptional = trailingOptionalCount(segments);
   const mandatory = segments.slice(0, segments.length - trailingOptional);
   const trailing = segments.slice(segments.length - trailingOptional);
-  const variants: Array<{ parts: string[]; params: PathParamRef[] }> = [];
+  const variants: ExpandedPath[] = [];
 
-  for (let included = 0; included <= trailing.length; included += 1) {
-    const parts: string[] = [];
-    const params: PathParamRef[] = [];
-
-    for (const seg of [...mandatory, ...trailing.slice(0, included)]) {
-      if (seg === "*") {
-        parts.push("{wildcard}");
-        params.push({ name: "wildcard", sourceName: "*" });
-      } else if (seg.startsWith(":")) {
-        const name = seg.endsWith("?") ? seg.slice(1, -1) : seg.slice(1);
-        parts.push(`{${name}}`);
-        params.push({ name, sourceName: name });
-      } else {
-        parts.push(seg);
-      }
-    }
-
-    variants.push({ parts, params });
+  for (let count = 0; count <= trailing.length; count += 1) {
+    const included = [...mandatory, ...trailing.slice(0, count)];
+    const parts = included.map((segment) => {
+      if (segment.kind === "literal") return segment.value;
+      if (segment.kind === "wildcard") return "{wildcard}";
+      return `{${segment.name}}`;
+    });
+    const routePath = parts.length === 0 ? "/" : `/${parts.join("/")}`;
+    variants.push({
+      openApiPath: joinRoutePath(basePath, routePath),
+      params: extractRouteParamSlots(included),
+    });
   }
 
-  return variants.map((v) => {
-    const routePath = v.parts.length === 0 ? "/" : `/${v.parts.join("/")}`;
-    return {
-      openApiPath: joinRoutePath(basePath, routePath),
-      params: v.params,
-    };
-  });
+  return variants;
 }
 
 export function buildParameters(
-  pathParams: readonly PathParamRef[],
+  pathParams: readonly RouteParamSlot[],
   paramProps: Record<string, OpenAPIV3_1.SchemaObject>,
   queryProps: Record<string, OpenAPIV3_1.SchemaObject>,
   queryRequired: ReadonlySet<string>,
@@ -107,15 +92,9 @@ export function buildParameters(
 }
 
 export function expandHttpMethods(methodKey: string, routeDef: RouteDefinition): string[] {
-  if (methodKey === "ANY") {
-    const methods =
-      routeDef.methods && routeDef.methods.length > 0 ? routeDef.methods : DEFAULT_HTTP_METHODS;
-    return methods.map((m) => m.toLowerCase());
-  }
-  if (methodKey === "ALL") {
-    return DEFAULT_HTTP_METHODS.map((m) => m.toLowerCase());
-  }
-  return [methodKey.toLowerCase()];
+  return expandRouteMethods(methodKey, routeDef.methods, DEFAULT_HTTP_METHODS).map((method) =>
+    method.toLowerCase(),
+  );
 }
 
 export function sortRecord<T>(record: Record<string, T>): Record<string, T> {
