@@ -61,6 +61,18 @@ describe("@trelon/plugin core", () => {
       expect(readFileSync(join(outputDir, "routes.gen.ts"), "utf-8")).toContain('"/posts"');
     });
 
+    it("auto-fixes mismatched route paths during watchChange", async () => {
+      const plugin = createPlugin();
+      await buildStart(plugin);
+
+      const renamed = join(routesDir, "articles.get.ts");
+      writeFileSync(renamed, ROUTE_SOURCE("/old-articles"));
+      await watchChange(plugin, renamed);
+
+      expect(readFileSync(renamed, "utf-8")).toContain('t.get("/articles")');
+      expect(readFileSync(join(outputDir, "routes.gen.ts"), "utf-8")).toContain('"/articles"');
+    });
+
     it("ignores files inside the output directory", async () => {
       const plugin = createPlugin();
       await buildStart(plugin);

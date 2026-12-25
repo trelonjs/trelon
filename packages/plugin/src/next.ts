@@ -34,10 +34,10 @@ async function startSession(cwd: string, configPath: string | undefined): Promis
   }
 
   // A broken route must not prevent the watcher from starting, or fixing it would never regenerate.
-  await active.generate({ watch: isDev });
+  await active.generate({ watch: isDev, fix: isDev });
 
   // Turbopack never runs webpack plugins and native file events are unreliable under it, so poll.
-  if (isDev) await active.watch({ poll: true, scaffold: true });
+  if (isDev) await active.watch({ poll: true, scaffold: true, fix: true });
 }
 
 export async function closeTrelonWatcher(): Promise<void> {

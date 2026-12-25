@@ -66,11 +66,13 @@ export interface ManifestSessionOptions {
 
 export interface GenerateOptions {
   readonly scaffold?: boolean | undefined;
+  readonly fix?: boolean | undefined;
   readonly watch?: boolean | undefined;
 }
 
 export interface WatchSessionOptions {
   readonly scaffold?: boolean | undefined;
+  readonly fix?: boolean | undefined;
   readonly poll?: boolean | undefined;
   readonly onChange?: ((changedPath: string) => void) | undefined;
   readonly onAfterRun?:
@@ -152,6 +154,7 @@ export function createManifestSession(
       cwd,
       config: project.config,
       scaffold: callOptions.scaffold,
+      fix: callOptions.fix,
       watch: isWatch,
     };
     const startResults =
@@ -224,7 +227,11 @@ export function createManifestSession(
             if (disposed) return;
             watchOptions.onChange?.(changedPath);
             const startTime = Date.now();
-            void runGenerate({ scaffold: watchOptions.scaffold, watch: true })
+            void runGenerate({
+              scaffold: watchOptions.scaffold,
+              fix: watchOptions.fix,
+              watch: true,
+            })
               .then((result) => {
                 if (!disposed) watchOptions.onAfterRun?.(result, Date.now() - startTime);
               })
