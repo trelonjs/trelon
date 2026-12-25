@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { scanRoutes, validateAst } from "../src/scanner.js";
 
@@ -283,5 +283,105 @@ describe("route scanner and AST validation", () => {
     // Ensure the file was not scaffolded
     const content = readFileSync(layoutFile, "utf-8");
     expect(content).toBe("");
+  });
+
+  it("auto-fixes mismatched route and layout paths using double quotes and preserves unicode offsets", () => {
+    const routesDir = join(tempDir, "routes-fix-paths");
+    mkdirSync(routesDir, { recursive: true });
+
+    const doubleQuoted = join(routesDir, "posts.get.ts");
+    const singleQuoted = join(routesDir, "users.$id.get.ts");
+    const templateQuoted = join(routesDir, "items.get.ts");
+    const layoutFile = join(routesDir, "admin.ts");
+
+    writeFileSync(
+      doubleQuoted,
+      '// 🚀 café\nimport { t } from "@trelon/router";\nexport default t.get("/old-posts").handler(() => new Response("ok"));\n',
+    );
+    writeFileSync(
+      singleQuoted,
+      `import { t } from "@trelon/router";\nexport default t.get('/users/$id').handler(() => new Response("ok"));\n`,
+    );
+    writeFileSync(
+      templateQuoted,
+      'import { t } from "@trelon/router";\nexport default t.get(`/old-items`).handler(() => new Response("ok"));\n',
+    );
+    writeFileSync(
+      layoutFile,
+      'import { t } from "@trelon/router";\nexport default t.layout("/old/*");\n',
+    );
+
+    const result = scanRoutes({ routesDir, cwd: tempDir, fix: true });
+    expect(result.diagnostics).toHaveLength(0);
+    expect(readFileSync(doubleQuoted, "utf-8")).toContain('t.get("/posts")');
+    expect(readFileSync(doubleQuoted, "utf-8")).toContain("// 🚀 café");
+    expect(readFileSync(singleQuoted, "utf-8")).toContain('t.get("/users/:id")');
+    expect(readFileSync(templateQuoted, "utf-8")).toContain('t.get("/items")');
+    expect(readFileSync(layoutFile, "utf-8")).toContain('t.layout("/admin/*")');
+  });
+
+  it("auto-fixes HTTP verb mismatches and t.any methods arguments", () => {
+    const routesDir = join(tempDir, "routes-fix-verbs");
+    mkdirSync(routesDir, { recursive: true });
+
+    const verbSwap = join(routesDir, "users.post.ts");
+    const toAny = join(routesDir, "webhook.any.ts");
+    const fromAny = join(routesDir, "items.delete.ts");
+    const missingAnyArgs = join(routesDir, "events.any.ts");
+
+    writeFileSync(
+      verbSwap,
+      'import { t } from "@trelon/router";\nexport default t.get("/old").handler(() => new Response("ok"));\n',
+    );
+    writeFileSync(
+      toAny,
+      'import { t } from "@trelon/router";\nexport default t.put("/old-hook").handler(() => new Response("ok"));\n',
+    );
+    writeFileSync(
+      fromAny,
+      'import { t } from "@trelon/router";\nexport default t.any("/old-items", ["GET", "POST"],).handler(() => new Response("ok"));\n',
+    );
+    writeFileSync(
+      missingAnyArgs,
+      'import { t } from "@trelon/router";\nexport default t.any("/old-events").handler(() => new Response("ok"));\n',
+    );
+
+    const result = scanRoutes({ routesDir, cwd: tempDir, fix: true });
+    expect(result.diagnostics).toHaveLength(0);
+    expect(readFileSync(verbSwap, "utf-8")).toContain('t.post("/users")');
+    expect(readFileSync(toAny, "utf-8")).toContain('t.any("/webhook", ["PUT"])');
+    expect(readFileSync(fromAny, "utf-8")).toContain('t.delete("/items")');
+    expect(readFileSync(missingAnyArgs, "utf-8")).toContain('t.any("/events", ["GET", "POST"])');
+  });
+
+  it("replaces dynamic paths with a warning and leaves non-route builders unfixed", () => {
+    const routesDir = join(tempDir, "routes-unfixable");
+    mkdirSync(routesDir, { recursive: true });
+
+    const dynamicPath = join(routesDir, "dyn.get.ts");
+    const layoutMismatch = join(routesDir, "helpers.ts");
+    const middlewareRoute = join(routesDir, "users.get.ts");
+    const dynamicSource =
+      'import { t } from "@trelon/router";\nconst p = "/dyn";\nexport default t.post(p).handler(() => new Response("ok"));\n';
+    const layoutSource =
+      'import { t } from "@trelon/router";\nexport default t.get("/helpers").handler(() => new Response("ok"));\n';
+    const middlewareSource =
+      'import { t } from "@trelon/router";\nexport default t.middleware(async (_ctx, next) => next());\n';
+
+    writeFileSync(dynamicPath, dynamicSource);
+    writeFileSync(layoutMismatch, layoutSource);
+    writeFileSync(middlewareRoute, middlewareSource);
+
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const result = scanRoutes({ routesDir, cwd: tempDir, fix: true });
+      expect(result.diagnostics).toHaveLength(2);
+      expect(readFileSync(dynamicPath, "utf-8")).toContain('t.get("/dyn")');
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("Replaced dynamic route path"));
+      expect(readFileSync(layoutMismatch, "utf-8")).toBe(layoutSource);
+      expect(readFileSync(middlewareRoute, "utf-8")).toBe(middlewareSource);
+    } finally {
+      warn.mockRestore();
+    }
   });
 });

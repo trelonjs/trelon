@@ -98,7 +98,7 @@ export const trelonPlugin = createUnplugin(
       try {
         const active = getSession();
         const { paths } = await active.load();
-        const result = await active.generate({ scaffold: isDev, watch: isDev });
+        const result = await active.generate({ scaffold: isDev, fix: isDev, watch: isDev });
         if (!result) return;
 
         devHandler = undefined;

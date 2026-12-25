@@ -1,7 +1,7 @@
 import { HTTP_METHODS } from "@trelon/utils";
 import { basename, dirname, isAbsolute, normalize, relative } from "pathe";
 
-const HTTP_VERBS = new Set([...HTTP_METHODS.map((m) => m.toLowerCase()), "all", "any"]);
+export const HTTP_VERBS = new Set([...HTTP_METHODS.map((m) => m.toLowerCase()), "all", "any"]);
 
 const ROUTE_FILE_PATTERN = /\.(ts|tsx)$/;
 const SOURCE_EXTENSION_PATTERN = /\.(ts|tsx|mts|cts|js|mjs|cjs)$/;

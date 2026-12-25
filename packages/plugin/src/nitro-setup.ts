@@ -37,7 +37,7 @@ async function applyTrelonNitro(nitro: any, options: TrelonPluginOptions): Promi
   const hostImport = () =>
     absoluteHostImport(detectHostServer(paths.serverDir, cwd, options.serverEntry));
 
-  await session.generate({ scaffold: isDev });
+  await session.generate({ scaffold: isDev, fix: isDev });
 
   nitro.options.virtual ??= {};
   nitro.options.virtual[NITRO_HANDLER_ID] = () =>
@@ -56,5 +56,5 @@ async function applyTrelonNitro(nitro: any, options: TrelonPluginOptions): Promi
   }
 
   syncRouting();
-  if (isDev) await session.watch({ scaffold: true, onAfterRun: syncRouting });
+  if (isDev) await session.watch({ scaffold: true, fix: true, onAfterRun: syncRouting });
 }

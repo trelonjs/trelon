@@ -13,6 +13,7 @@ Scan routes and generate the static route manifest.
 Options:
   -c, --config <path>  Path to trelon.config.ts
   -w, --watch          Watch routes and regenerate on change
+  -f, --fix            Auto-fix mismatched route paths and HTTP verbs
   -h, --help           Show help
   -v, --version        Show version`;
 
@@ -31,9 +32,11 @@ export async function runGenerate(options: {
   cwd?: string | undefined;
   config?: string | undefined;
   watch?: boolean | undefined;
+  fix?: boolean | undefined;
 }): Promise<FSWatcher | undefined> {
   const cwd = options.cwd ?? process.cwd();
   const watch = Boolean(options.watch);
+  const fix = watch || Boolean(options.fix);
   const session = createManifestSession({
     cwd,
     configPath: options.config,
@@ -48,7 +51,7 @@ export async function runGenerate(options: {
   const { paths } = await session.load();
   try {
     const startTime = Date.now();
-    printResult(await session.generate({ scaffold: watch }), Date.now() - startTime);
+    printResult(await session.generate({ scaffold: watch, fix }), Date.now() - startTime);
   } finally {
     if (!watch) await session.dispose();
   }
@@ -59,6 +62,7 @@ export async function runGenerate(options: {
   try {
     watcher = await session.watch({
       scaffold: true,
+      fix: true,
       onChange(changedPath) {
         console.log(styleText("dim", `Change detected in ${changedPath}, regenerating...`));
       },
@@ -84,6 +88,7 @@ export async function run(argv: string[] = process.argv.slice(2)): Promise<void>
     options: {
       config: { type: "string", short: "c" },
       watch: { type: "boolean", short: "w" },
+      fix: { type: "boolean", short: "f" },
       help: { type: "boolean", short: "h" },
       version: { type: "boolean", short: "v" },
     },
@@ -95,5 +100,5 @@ export async function run(argv: string[] = process.argv.slice(2)): Promise<void>
     throw new Error(`You must provide a valid command.\n\n${HELP}`);
   }
 
-  await runGenerate({ watch: values.watch, config: values.config });
+  await runGenerate({ watch: values.watch, fix: values.fix, config: values.config });
 }

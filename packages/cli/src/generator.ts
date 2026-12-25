@@ -48,6 +48,8 @@ export interface ExecuteGenerateOptions {
   config: ResolvedTrelonConfig;
   /** Fill empty route and layout files with starter stubs (dev and watch mode). */
   scaffold?: boolean | undefined;
+  /** Auto-fix mismatched route/layout paths and HTTP verbs. */
+  fix?: boolean | undefined;
   /** Static manifest contributions collected from `TrelonPlugin.buildStart()`. */
   pluginResults?: readonly PluginStartResult[] | undefined;
   /** Whether generation is running in dev/watch mode. */
@@ -64,7 +66,7 @@ export interface ExecuteGenerateResult {
  * is missing so callers never overwrite an existing manifest with an empty one.
  */
 export function executeGenerate(options: ExecuteGenerateOptions): ExecuteGenerateResult | null {
-  const { config, scaffold, pluginResults } = options;
+  const { config, scaffold, fix, pluginResults } = options;
   const cwd = options.cwd ?? process.cwd();
   const { routesDir, appFile } = resolvePaths(config, cwd);
 
@@ -80,7 +82,7 @@ export function executeGenerate(options: ExecuteGenerateOptions): ExecuteGenerat
     writeFileSync(appFile, APP_STUB, "utf-8");
   }
 
-  const scanResult = scanRoutes({ routesDir, cwd, scaffold });
+  const scanResult = scanRoutes({ routesDir, cwd, scaffold, fix });
   return {
     scanResult,
     generateResult: generateManifest(scanResult, config, cwd, pluginResults),

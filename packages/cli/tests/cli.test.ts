@@ -74,4 +74,47 @@ describe("cli commands", () => {
       await watcher.close();
     }
   });
+
+  it("only auto-fixes mismatched routes when --fix or --watch is enabled", async () => {
+    const renamed = join(routesDir, "posts.post.ts");
+    writeFileSync(renamed, routeSource("/old-posts"));
+
+    const errLog = vi.spyOn(console, "error").mockImplementation(() => {});
+    const prevExitCode = process.exitCode;
+    process.exitCode = undefined;
+    try {
+      await runGenerate({ cwd: tempDir });
+      expect(process.exitCode).toBe(1);
+      expect(readFileSync(renamed, "utf-8")).toContain('t.get("/old-posts")');
+      expect(errLog).toHaveBeenCalled();
+
+      process.exitCode = undefined;
+      await runGenerate({ cwd: tempDir, fix: true });
+      expect(process.exitCode).toBeUndefined();
+      expect(readFileSync(renamed, "utf-8")).toContain('t.post("/posts")');
+      expect(readFileSync(manifestFile, "utf-8")).toContain('"/posts"');
+    } finally {
+      process.exitCode = prevExitCode;
+    }
+  });
+
+  it("watch mode auto-fixes a renamed route file", async () => {
+    const watcher = await runGenerate({ cwd: tempDir, watch: true });
+    if (!watcher) throw new Error("expected a watcher");
+
+    try {
+      await new Promise<void>((resolve) => watcher.once("ready", () => resolve()));
+      const renamed = join(routesDir, "renamed.get.ts");
+      writeFileSync(renamed, routeSource("/before-rename"));
+      await vi.waitFor(
+        () => {
+          expect(readFileSync(renamed, "utf-8")).toContain('t.get("/renamed")');
+          expect(readFileSync(manifestFile, "utf-8")).toContain('"/renamed"');
+        },
+        { timeout: 5000, interval: 50 },
+      );
+    } finally {
+      await watcher.close();
+    }
+  });
 });
