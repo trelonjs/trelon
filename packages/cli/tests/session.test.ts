@@ -29,6 +29,7 @@ describe("shouldRegenerateFile", () => {
     ["/work/app/src/routes/users.get.ts", true],
     ["/work/app/src/routes/deep/er/$.ts", true],
     ["/work/app/src/routes/users-list.get.ts", true],
+    ["/work/app/src/routes/..helpers.get.ts", true],
     ["/work/app/src/routes/-notes.ts", false],
     ["/work/app/src/routes/-shared/helper.ts", false],
     ["/work/app/src/routes", true],

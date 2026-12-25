@@ -8,8 +8,11 @@ export interface NextTrelonOptions {
   config?: string | undefined;
 }
 
-// Next evaluates `next.config` repeatedly within one process; one session is enough.
-let session: ManifestSession | undefined;
+// Next evaluates `next.config` repeatedly within one process; reuse one session per project/config.
+const sessions = new Map<string, ManifestSession>();
+
+const sessionKey = (cwd: string, configPath: string | undefined): string =>
+  `${cwd}\0${configPath ? resolve(cwd, configPath) : ""}`;
 
 const logNextError = (error: unknown): void => {
   const message = error instanceof Error ? error.message : String(error);
@@ -18,12 +21,17 @@ const logNextError = (error: unknown): void => {
 
 async function startSession(cwd: string, configPath: string | undefined): Promise<void> {
   const isDev = process.env.NODE_ENV !== "production";
-  const active = (session ??= createManifestSession({
-    cwd,
-    configPath,
-    watch: isDev,
-    onError: logNextError,
-  }));
+  const key = sessionKey(cwd, configPath);
+  let active = sessions.get(key);
+  if (!active) {
+    active = createManifestSession({
+      cwd,
+      configPath,
+      watch: isDev,
+      onError: logNextError,
+    });
+    sessions.set(key, active);
+  }
 
   // A broken route must not prevent the watcher from starting, or fixing it would never regenerate.
   await active.generate({ watch: isDev });
@@ -33,9 +41,9 @@ async function startSession(cwd: string, configPath: string | undefined): Promis
 }
 
 export async function closeTrelonWatcher(): Promise<void> {
-  const active = session;
-  session = undefined;
-  await active?.dispose();
+  const active = [...sessions.values()];
+  sessions.clear();
+  await Promise.all(active.map((session) => session.dispose()));
 }
 
 /**

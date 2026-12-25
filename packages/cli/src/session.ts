@@ -35,7 +35,7 @@ function toRealPath(path: string): string {
 function relativeInside(file: string, parent: string): string | null {
   const check = (child: string, base: string) => {
     const rel = relative(base, child);
-    return !rel.startsWith("..") && !isAbsolute(rel) ? rel : null;
+    return rel !== ".." && !rel.startsWith("../") && !isAbsolute(rel) ? rel : null;
   };
   return check(resolve(file), resolve(parent)) ?? check(toRealPath(file), toRealPath(parent));
 }
