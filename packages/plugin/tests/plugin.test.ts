@@ -1,15 +1,6 @@
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 
-import { resolveConfig, resolvePaths } from "@trelon/cli";
 import { join } from "pathe";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -20,7 +11,7 @@ import {
   serveShimSource,
 } from "../src/entries.js";
 import { detectHostServer } from "../src/host.js";
-import { detectFullStack, shouldRegenerate, trelonPlugin } from "../src/plugin.js";
+import { detectFullStack, trelonPlugin } from "../src/plugin.js";
 
 const ROUTE_SOURCE = (path: string) =>
   `import { t } from "@trelon/router";\nexport default t.get("${path}").handler(() => Response.json({ ok: true }));`;
@@ -78,6 +69,21 @@ describe("@trelon/plugin core", () => {
 
       writeFileSync(join(routesDir, "late.get.ts"), ROUTE_SOURCE("/late"));
       await watchChange(plugin, manifest);
+
+      expect(readFileSync(manifest, "utf-8")).toBe(before);
+    });
+
+    it("ignores -prefixed files inside routesDir", async () => {
+      const plugin = createPlugin();
+      await buildStart(plugin);
+      const manifest = join(outputDir, "routes.gen.ts");
+      const before = readFileSync(manifest, "utf-8");
+
+      writeFileSync(join(routesDir, "late.get.ts"), ROUTE_SOURCE("/late"));
+      const ignored = join(routesDir, "-shared", "helper.ts");
+      mkdirSync(join(routesDir, "-shared"), { recursive: true });
+      writeFileSync(ignored, "export const helper = true;\n");
+      await watchChange(plugin, ignored);
 
       expect(readFileSync(manifest, "utf-8")).toBe(before);
     });
@@ -155,43 +161,6 @@ describe("@trelon/plugin core", () => {
 
       expect(result.build.ssr).toBe(join(outputDir, "serve.ts"));
       expect(existsSync(join(outputDir, "serve.ts"))).toBe(true);
-    });
-  });
-
-  describe("shouldRegenerate", () => {
-    const paths = resolvePaths(resolveConfig(), "/work/app");
-
-    it.each([
-      ["/work/app/src/routes/users.get.ts", true],
-      ["/work/app/src/routes/deep/er/$.ts", true],
-      ["/work/app/src/trelon.ts", true],
-      ["/work/app/src/.trelon/routes.gen.ts", false],
-      ["/work/app/src/db.ts", false],
-      ["/work/app/src/routes-other/x.ts", false],
-    ])("%s -> %s", (file, expected) => {
-      expect(shouldRegenerate(file, paths)).toBe(expected);
-    });
-
-    it("compares Windows-style paths", () => {
-      const windowsPaths = resolvePaths(resolveConfig(), "C:/Users/alice/project");
-
-      expect(
-        shouldRegenerate("C:\\Users\\alice\\project\\src\\routes\\users\\$id.get.ts", windowsPaths),
-      ).toBe(true);
-      expect(
-        shouldRegenerate("C:\\Users\\alice\\project\\src\\.trelon\\routes.gen.ts", windowsPaths),
-      ).toBe(false);
-      expect(
-        shouldRegenerate("D:\\Users\\alice\\project\\src\\routes\\users.get.ts", windowsPaths),
-      ).toBe(false);
-    });
-
-    it("matches symlinked project roots against their real paths", () => {
-      const linked = join(tempDir, "linked");
-      symlinkSync(tempDir, linked);
-      const linkedPaths = resolvePaths(resolveConfig(), linked);
-
-      expect(shouldRegenerate(join(routesDir, "real.get.ts"), linkedPaths)).toBe(true);
     });
   });
 

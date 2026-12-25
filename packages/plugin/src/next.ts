@@ -1,10 +1,4 @@
-import {
-  createManifestRunner,
-  loadConfig,
-  watchRoutes,
-  type ManifestRunner,
-  type ResolvedTrelonConfig,
-} from "@trelon/cli";
+import { createManifestSession, type ManifestSession } from "@trelon/cli";
 import { resolve } from "pathe";
 
 import { trelonPlugin } from "./plugin.js";
@@ -14,50 +8,42 @@ export interface NextTrelonOptions {
   config?: string | undefined;
 }
 
-// Next evaluates `next.config` repeatedly within one process; one watcher is enough.
-let routesWatcher: ReturnType<typeof watchRoutes> | undefined;
-let manifestRunner: ManifestRunner | undefined;
+// Next evaluates `next.config` repeatedly within one process; reuse one session per project/config.
+const sessions = new Map<string, ManifestSession>();
 
-async function generateLoggingErrors(
-  runner: ManifestRunner,
-  options: { cwd: string; config: ResolvedTrelonConfig; scaffold?: boolean; watch?: boolean },
-): Promise<void> {
-  try {
-    await runner.run(options);
-  } catch (error) {
-    console.error(`[trelon/next] Route generation error: ${(error as Error).message}`);
-  }
-}
+const sessionKey = (cwd: string, configPath: string | undefined): string =>
+  `${cwd}\0${configPath ? resolve(cwd, configPath) : ""}`;
 
-async function generateAndWatch(cwd: string, configFile: string | undefined): Promise<void> {
-  const config = await loadConfig(cwd, configFile);
+const logNextError = (error: unknown): void => {
+  const message = error instanceof Error ? error.message : String(error);
+  console.error(`[trelon/next] Route generation error: ${message}`);
+};
+
+async function startSession(cwd: string, configPath: string | undefined): Promise<void> {
   const isDev = process.env.NODE_ENV !== "production";
-  manifestRunner ??= createManifestRunner();
+  const key = sessionKey(cwd, configPath);
+  let active = sessions.get(key);
+  if (!active) {
+    active = createManifestSession({
+      cwd,
+      configPath,
+      watch: isDev,
+      onError: logNextError,
+    });
+    sessions.set(key, active);
+  }
 
   // A broken route must not prevent the watcher from starting, or fixing it would never regenerate.
-  await generateLoggingErrors(manifestRunner, { cwd, config, watch: isDev });
-
-  if (!isDev || routesWatcher) return;
+  await active.generate({ watch: isDev });
 
   // Turbopack never runs webpack plugins and native file events are unreliable under it, so poll.
-  const runner = manifestRunner;
-  routesWatcher = watchRoutes(
-    config,
-    cwd,
-    () => {
-      void generateLoggingErrors(runner, { cwd, config, scaffold: true, watch: true });
-    },
-    { poll: true },
-  );
+  if (isDev) await active.watch({ poll: true, scaffold: true });
 }
 
 export async function closeTrelonWatcher(): Promise<void> {
-  const watcher = routesWatcher;
-  routesWatcher = undefined;
-  const runner = manifestRunner;
-  manifestRunner = undefined;
-  await runner?.dispose();
-  await watcher?.close();
+  const active = [...sessions.values()];
+  sessions.clear();
+  await Promise.all(active.map((session) => session.dispose()));
 }
 
 /**
@@ -87,9 +73,7 @@ export function createTrelon(options: NextTrelonOptions = {}) {
     const cwd = options.cwd ? resolve(options.cwd) : process.cwd();
     const pluginOptions = { cwd, ...(options.config ? { config: options.config } : {}) };
 
-    generateAndWatch(cwd, options.config).catch((error: Error) => {
-      console.error(`[trelon/next] Route generation error: ${error.message}`);
-    });
+    void startSession(cwd, options.config).catch(logNextError);
 
     const enhance = (userConfig: TNextConfig): TNextConfig => ({
       ...userConfig,

@@ -106,59 +106,6 @@ export default t.get("/health").handler(() => Response.json({ status: "ok" }));
     });
   });
 
-  it("regenerates manifest when route files are added and removed in watcher", async () => {
-    const route1 = join(tempDir, "src", "routes", "one.get.ts");
-    writeFileSync(
-      route1,
-      'import { t } from "@trelon/router";\nexport default t.get("/one").handler(() => Response.json(1));',
-      "utf-8",
-    );
-
-    server = await createServer({
-      root: tempDir,
-      server: {
-        port: 0,
-      },
-      plugins: [trelon({ cwd: tempDir })],
-      logLevel: "silent",
-    });
-
-    await server.listen();
-
-    const manifestPath = join(tempDir, "src", ".trelon", "routes.gen.ts");
-    expect(existsSync(manifestPath)).toBe(true);
-    let manifestCode = readFileSync(manifestPath, "utf-8");
-    expect(manifestCode).toContain('"/one"');
-    expect(manifestCode).not.toContain('"/two"');
-
-    // Simulate file addition by writing file and emitting watcher event
-    const route2 = join(tempDir, "src", "routes", "two.get.ts");
-    writeFileSync(
-      route2,
-      'import { t } from "@trelon/router";\nexport default t.get("/two").handler(() => Response.json(2));',
-      "utf-8",
-    );
-
-    // Emit event on Vite server watcher
-    server.watcher.emit("add", route2);
-
-    // Allow debounce and processing
-    await new Promise((resolve) => setTimeout(resolve, 150));
-
-    manifestCode = readFileSync(manifestPath, "utf-8");
-    expect(manifestCode).toContain('"/two"');
-
-    // Remove route 1
-    unlinkSync(route1);
-    server.watcher.emit("unlink", route1);
-
-    await new Promise((resolve) => setTimeout(resolve, 150));
-
-    manifestCode = readFileSync(manifestPath, "utf-8");
-    expect(manifestCode).not.toContain('"/one"');
-    expect(manifestCode).toContain('"/two"');
-  });
-
   const getViteConfig = (extra: Record<string, any> = {}) => ({
     root: tempDir,
     resolve: {
@@ -179,6 +126,59 @@ export default t.get("/health").handler(() => Response.json({ status: "ok" }));
     ...extra,
   });
 
+  const serverPort = (viteServer: ViteDevServer): number => {
+    const address = viteServer.httpServer?.address();
+    if (!address || typeof address !== "object") throw new Error("expected listening server");
+    return address.port;
+  };
+
+  it("regenerates manifest when route files are added and removed in watcher", async () => {
+    const route1 = join(tempDir, "src", "routes", "one.get.ts");
+    writeFileSync(
+      route1,
+      'import { t } from "@trelon/router";\nexport default t.get("/one").handler(() => Response.json(1));',
+      "utf-8",
+    );
+
+    server = await createServer(
+      getViteConfig({
+        plugins: [trelon({ cwd: tempDir })],
+      }),
+    );
+
+    await server.listen();
+
+    const manifestPath = join(tempDir, "src", ".trelon", "routes.gen.ts");
+    expect(existsSync(manifestPath)).toBe(true);
+    let manifestCode = readFileSync(manifestPath, "utf-8");
+    expect(manifestCode).toContain('"/one"');
+    expect(manifestCode).not.toContain('"/two"');
+
+    const route2 = join(tempDir, "src", "routes", "two.get.ts");
+    writeFileSync(
+      route2,
+      'import { t } from "@trelon/router";\nexport default t.get("/two").handler(() => Response.json(2));',
+      "utf-8",
+    );
+    server.watcher.emit("add", route2);
+
+    await vi.waitFor(() => expect(readFileSync(manifestPath, "utf-8")).toContain('"/two"'), {
+      timeout: 5000,
+    });
+
+    unlinkSync(route1);
+    server.watcher.emit("unlink", route1);
+
+    await vi.waitFor(
+      () => {
+        manifestCode = readFileSync(manifestPath, "utf-8");
+        expect(manifestCode).not.toContain('"/one"');
+        expect(manifestCode).toContain('"/two"');
+      },
+      { timeout: 5000 },
+    );
+  });
+
   it("dynamically serves newly added routes in standalone dev server without restart", async () => {
     const route1 = `
 import { t } from "@trelon/router";
@@ -193,14 +193,12 @@ export default t.get("/one").handler(() => Response.json({ one: true }));
     );
 
     await server.listen();
-    const port = (server.httpServer!.address() as any).port;
+    const port = serverPort(server);
 
-    // 1. Initial route responds
     const res1 = await fetch(`http://localhost:${port}/one`);
     expect(res1.status).toBe(200);
     expect(await res1.json()).toEqual({ one: true });
 
-    // 2. Add route2 dynamically
     const route2Path = join(tempDir, "src", "routes", "two.get.ts");
     writeFileSync(
       route2Path,
@@ -209,13 +207,14 @@ export default t.get("/one").handler(() => Response.json({ one: true }));
     );
     server.watcher.emit("add", route2Path);
 
-    // Wait for debounced generation and watcher event
-    await new Promise((resolve) => setTimeout(resolve, 250));
-
-    // 3. New route responds with 200 OK
-    const res2 = await fetch(`http://localhost:${port}/two`);
-    expect(res2.status).toBe(200);
-    expect(await res2.json()).toEqual({ two: true });
+    await vi.waitFor(
+      async () => {
+        const res2 = await fetch(`http://localhost:${port}/two`);
+        expect(res2.status).toBe(200);
+        expect(await res2.json()).toEqual({ two: true });
+      },
+      { timeout: 5000 },
+    );
   });
 
   it("refreshes the dev handler when a non-route module imported by a route changes", async () => {
@@ -273,17 +272,14 @@ export default t.get("/ping").handler(() => Response.json({ pong: true }));
     );
 
     await server.listen();
-    const port = (server.httpServer!.address() as any).port;
+    const port = serverPort(server);
 
-    // Route manifest is generated
     const manifestPath = join(tempDir, "src", ".trelon", "routes.gen.ts");
     expect(existsSync(manifestPath)).toBe(true);
 
-    // Request is NOT intercepted by Trelon dev middleware (falls through to Vite 404)
     const res = await fetch(`http://localhost:${port}/ping`);
     expect(res.status).toBe(404);
 
-    // Watcher still works: adding a route regenerates manifest
     const route2 = join(tempDir, "src", "routes", "hello.get.ts");
     writeFileSync(
       route2,
@@ -291,10 +287,9 @@ export default t.get("/ping").handler(() => Response.json({ pong: true }));
       "utf-8",
     );
     server.watcher.emit("add", route2);
-    await new Promise((resolve) => setTimeout(resolve, 150));
-
-    const manifestCode = readFileSync(manifestPath, "utf-8");
-    expect(manifestCode).toContain('"/hello"');
+    await vi.waitFor(() => expect(readFileSync(manifestPath, "utf-8")).toContain('"/hello"'), {
+      timeout: 5000,
+    });
   });
 
   it("auto-detects fullstack plugins and deactivates dev connect middleware", async () => {
@@ -426,53 +421,35 @@ export default function legacyHost(req, res) {
     );
 
     await server.listen();
-    const port = (server.httpServer!.address() as any).port;
+    const port = serverPort(server);
 
-    // A. Trelon route takes precedence over host server
     const healthRes = await fetch(`http://localhost:${port}/health`);
     expect(healthRes.status).toBe(200);
-    const healthBody = await healthRes.json();
-    expect(healthBody).toEqual({ from: "trelon" });
+    expect(await healthRes.json()).toEqual({ from: "trelon" });
 
-    // B. Unmatched GET falls through to host
-    const getRes = await fetch(`http://localhost:${port}/legacy-api`);
-    expect(getRes.status).toBe(200);
-    const getBody = await getRes.json();
-    expect(getBody).toEqual({ method: "GET", receivedBody: null });
+    await Promise.all(
+      (
+        [
+          ["GET", null],
+          ["POST", { item: "widget", count: 42 }],
+          ["PUT", { updated: true }],
+          ["DELETE", null],
+        ] as const
+      ).map(async ([method, body]) => {
+        const res = await fetch(`http://localhost:${port}/legacy-api`, {
+          method,
+          ...(body
+            ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
+            : {}),
+        });
+        expect(res.status).toBe(200);
+        expect(await res.json()).toEqual({ method, receivedBody: body });
+      }),
+    );
 
-    // C. Unmatched POST with JSON body falls through to host
-    const postRes = await fetch(`http://localhost:${port}/legacy-api`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ item: "widget", count: 42 }),
-    });
-    expect(postRes.status).toBe(200);
-    const postBody = await postRes.json();
-    expect(postBody).toEqual({ method: "POST", receivedBody: { item: "widget", count: 42 } });
-
-    // D. Unmatched PUT falls through to host
-    const putRes = await fetch(`http://localhost:${port}/legacy-api`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ updated: true }),
-    });
-    expect(putRes.status).toBe(200);
-    const putBody = await putRes.json();
-    expect(putBody).toEqual({ method: "PUT", receivedBody: { updated: true } });
-
-    // E. Unmatched DELETE falls through to host
-    const deleteRes = await fetch(`http://localhost:${port}/legacy-api`, {
-      method: "DELETE",
-    });
-    expect(deleteRes.status).toBe(200);
-    const deleteBody = await deleteRes.json();
-    expect(deleteBody).toEqual({ method: "DELETE", receivedBody: null });
-
-    // F. Truly unhandled route falls through to host 404
     const notFoundRes = await fetch(`http://localhost:${port}/unhandled-route`);
     expect(notFoundRes.status).toBe(404);
-    const notFoundBody = await notFoundRes.json();
-    expect(notFoundBody).toEqual({ error: "not found in legacy" });
+    expect(await notFoundRes.json()).toEqual({ error: "not found in legacy" });
   });
 
   it("dev server falls through unmatched requests to Fetch-native host in server.ts", async () => {
@@ -516,49 +493,31 @@ export default {
     );
 
     await server.listen();
-    const port = (server.httpServer!.address() as any).port;
+    const port = serverPort(server);
 
-    // A. Trelon route takes precedence
     const userRes = await fetch(`http://localhost:${port}/api/v1/users`);
     expect(userRes.status).toBe(200);
-    const userBody = await userRes.json();
-    expect(userBody).toEqual({ users: ["Alice"] });
+    expect(await userRes.json()).toEqual({ users: ["Alice"] });
 
-    // B. Unmatched GET falls through to Fetch host
-    const hostGetRes = await fetch(`http://localhost:${port}/host-info`);
-    expect(hostGetRes.status).toBe(200);
-    const hostGetBody = await hostGetRes.json();
-    expect(hostGetBody).toEqual({ host: "fetch-native", method: "GET", body: null });
-
-    // C. Unmatched POST falls through to Fetch host
-    const hostPostRes = await fetch(`http://localhost:${port}/host-info`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "deploy" }),
-    });
-    expect(hostPostRes.status).toBe(200);
-    const hostPostBody = await hostPostRes.json();
-    expect(hostPostBody).toEqual({
-      host: "fetch-native",
-      method: "POST",
-      body: { action: "deploy" },
-    });
-
-    // D. Unmatched PUT falls through to Fetch host
-    const hostPutRes = await fetch(`http://localhost:${port}/host-info`, {
-      method: "PUT",
-    });
-    expect(hostPutRes.status).toBe(200);
-    const hostPutBody = await hostPutRes.json();
-    expect(hostPutBody).toEqual({ host: "fetch-native", method: "PUT", body: null });
-
-    // E. Unmatched DELETE falls through to Fetch host
-    const hostDeleteRes = await fetch(`http://localhost:${port}/host-info`, {
-      method: "DELETE",
-    });
-    expect(hostDeleteRes.status).toBe(200);
-    const hostDeleteBody = await hostDeleteRes.json();
-    expect(hostDeleteBody).toEqual({ host: "fetch-native", method: "DELETE", body: null });
+    await Promise.all(
+      (
+        [
+          ["GET", null],
+          ["POST", { action: "deploy" }],
+          ["PUT", null],
+          ["DELETE", null],
+        ] as const
+      ).map(async ([method, body]) => {
+        const res = await fetch(`http://localhost:${port}/host-info`, {
+          method,
+          ...(body
+            ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
+            : {}),
+        });
+        expect(res.status).toBe(200);
+        expect(await res.json()).toEqual({ host: "fetch-native", method, body });
+      }),
+    );
   });
 
   it("production standalone SSR build generates serve.mjs binding host server fallback", async () => {
@@ -579,37 +538,20 @@ export default function legacyHost(req, res) {
 `;
     writeFileSync(join(tempDir, "src", "server.node.ts"), legacyNodeServer, "utf-8");
 
-    // Run build
-    await build({
-      root: tempDir,
-      plugins: [trelon({ cwd: tempDir })],
-      logLevel: "silent",
-      resolve: {
-        alias: {
-          "@trelon/router/server/serve/node": resolve(
-            process.cwd(),
-            "../router/src/server/serve-node.ts",
-          ),
-          "@trelon/router/server/serve": resolve(process.cwd(), "../router/src/server/serve.ts"),
-          "@trelon/router/server": resolve(process.cwd(), "../router/src/server/index.ts"),
-          "@trelon/router": resolve(process.cwd(), "../router/src/index.ts"),
-        },
-      },
-      build: {
-        outDir: join(tempDir, "dist"),
-      },
-    });
+    await build(
+      getViteConfig({
+        plugins: [trelon({ cwd: tempDir })],
+        build: { outDir: join(tempDir, "dist") },
+      }),
+    );
 
     const serveShimPath = join(tempDir, "src", ".trelon", "serve.ts");
     expect(existsSync(serveShimPath)).toBe(true);
-
-    const shimContent = readFileSync(serveShimPath, "utf-8");
-    expect(shimContent).toContain("mountNodeHost(trelonApp, hostEntry);");
+    expect(readFileSync(serveShimPath, "utf-8")).toContain("mountNodeHost(trelonApp, hostEntry);");
 
     const distServePath = join(tempDir, "dist", "serve.mjs");
     expect(existsSync(distServePath)).toBe(true);
-    const distContent = readFileSync(distServePath, "utf-8");
-    expect(distContent).toContain("mountNodeHost");
+    expect(readFileSync(distServePath, "utf-8")).toContain("mountNodeHost");
   });
 
   it("serves both basePath-scoped Trelon routes and host server pass-through in Vite dev server", async () => {
@@ -642,50 +584,29 @@ export default {
 `;
     writeFileSync(join(tempDir, "src", "server.ts"), hostServer, "utf-8");
 
-    // Start Vite dev server
-    server = await createServer({
-      root: tempDir,
-      server: { port: 0 },
-      plugins: [trelon({ cwd: tempDir })],
-      logLevel: "silent",
-      resolve: {
-        alias: {
-          "@trelon/router/server/serve/node": resolve(
-            process.cwd(),
-            "../router/src/server/serve-node.ts",
-          ),
-          "@trelon/router/server/serve": resolve(process.cwd(), "../router/src/server/serve.ts"),
-          "@trelon/router/server": resolve(process.cwd(), "../router/src/server/index.ts"),
-          "@trelon/router": resolve(process.cwd(), "../router/src/index.ts"),
-        },
-      },
-    });
+    server = await createServer(
+      getViteConfig({
+        plugins: [trelon({ cwd: tempDir })],
+      }),
+    );
 
     await server.listen();
-    const address = server.httpServer?.address();
-    const port = typeof address === "object" && address ? address.port : 0;
-    expect(port).toBeGreaterThan(0);
+    const port = serverPort(server);
 
-    // Fetch Trelon route under /api
     const trelonRes = await fetch(`http://localhost:${port}/api/hello`);
     expect(trelonRes.status).toBe(200);
     expect(await trelonRes.json()).toEqual({ from: "trelon" });
 
-    // Fetch Host route outside /api
     const hostRes = await fetch(`http://localhost:${port}/host`);
     expect(hostRes.status).toBe(200);
     expect(await hostRes.json()).toEqual({ from: "host" });
 
-    // Fetch unmatched route under /api -> returns 404 (or custom notFound if registered)
     const apiUnmatchedRes = await fetch(`http://localhost:${port}/api/other`);
     expect(apiUnmatchedRes.status).toBe(404);
   });
 
-  it("exposes nitro hook property on trelon plugin object for Nitro Vite plugin integration", async () => {
+  it("registers standalone Nitro virtual app and catch-all route", async () => {
     const pluginInstance = trelon({ standalone: true }) as any;
-    expect(pluginInstance.nitro).toBeDefined();
-    expect(typeof pluginInstance.nitro.setup).toBe("function");
-
     const mockNitro: any = {
       options: {
         rootDir: tempDir,

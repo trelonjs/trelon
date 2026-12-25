@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "pathe";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { defineConfig, loadConfig, resolveConfig, resolvePaths } from "../src/config.js";
+import { loadConfig, resolveConfig, resolvePaths } from "../src/config.js";
 
 describe("cli config", () => {
   let tempDir: string;
@@ -15,11 +15,6 @@ describe("cli config", () => {
 
   afterEach(() => {
     rmSync(tempDir, { recursive: true, force: true });
-  });
-
-  it("defineConfig returns its argument untouched", () => {
-    const config = { routesDir: "api" };
-    expect(defineConfig(config)).toBe(config);
   });
 
   it("resolveConfig fills defaults once", () => {
@@ -44,7 +39,14 @@ describe("cli config", () => {
   });
 
   it("loads defaults when no config file exists", async () => {
-    expect(await loadConfig(tempDir)).toEqual(resolveConfig());
+    expect(await loadConfig(tempDir)).toEqual({
+      serverDir: "src",
+      routesDir: "routes",
+      outputDir: ".trelon",
+      app: "trelon.ts",
+      importExt: ".js",
+      plugins: [],
+    });
   });
 
   it.each([

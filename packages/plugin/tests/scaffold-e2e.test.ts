@@ -82,10 +82,27 @@ describe(
       );
     }
 
+    async function expectGeneratedApp(projectDir: string): Promise<void> {
+      const manifestPath = join(projectDir, "src", ".trelon", "routes.gen.ts");
+      expect(existsSync(manifestPath)).toBe(true);
+      expect(existsSync(join(projectDir, "src", ".trelon", "serve.ts"))).toBe(true);
+      expect(existsSync(join(projectDir, "dist", "serve.mjs"))).toBe(true);
+      expect(readFileSync(join(projectDir, "dist", "serve.mjs"), "utf-8")).not.toMatch(
+        /from\s+["']hono["']/,
+      );
+
+      const routesModule = await import(manifestPath);
+      const app = routesModule.app ?? routesModule.default;
+      expect(app).toBeDefined();
+
+      const response = await app.request("http://localhost/");
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ message: "Welcome to Trelon! /" });
+    }
+
     it("scaffolds a complete project structure, runs Vite build, and serves requests cleanly", async () => {
       const projectDir = join(tempDir, "sample-app");
 
-      // 1. Scaffold project via runCreateCommand
       await runCreateCommand({
         targetDir: projectDir,
         projectName: "sample-app",
@@ -95,7 +112,6 @@ describe(
 
       setupLocalWorkspaceLinks(projectDir);
 
-      // 2. Verify all expected files were generated
       expect(existsSync(join(projectDir, "trelon.config.ts"))).toBe(true);
       expect(existsSync(join(projectDir, "vite.config.ts"))).toBe(true);
       expect(existsSync(join(projectDir, "src", "server.ts"))).toBe(false);
@@ -104,11 +120,10 @@ describe(
       expect(existsSync(join(projectDir, "src", "trelon.ts"))).toBe(true);
       expect(existsSync(join(projectDir, "src", "context.ts"))).toBe(true);
       expect(existsSync(join(projectDir, ".gitignore"))).toBe(true);
+      expect(readFileSync(join(projectDir, "vite.config.ts"), "utf-8")).toContain(
+        "@trelon/plugin/vite",
+      );
 
-      const viteConfig = readFileSync(join(projectDir, "vite.config.ts"), "utf-8");
-      expect(viteConfig).toContain("@trelon/plugin/vite");
-
-      // 3. Run Vite build on the scaffolded project (pure plugin-driven SSR build)
       await build({
         root: projectDir,
         configFile: false,
@@ -116,25 +131,7 @@ describe(
         logLevel: "silent",
       });
 
-      // 4. Verify generated manifest, serve shim in .trelon/, and compiled output in dist/
-      const manifestPath = join(projectDir, "src", ".trelon", "routes.gen.ts");
-      expect(existsSync(manifestPath)).toBe(true);
-      expect(existsSync(join(projectDir, "src", ".trelon", "serve.ts"))).toBe(true);
-      expect(existsSync(join(projectDir, "dist", "serve.mjs"))).toBe(true);
-
-      const serveContent = readFileSync(join(projectDir, "dist", "serve.mjs"), "utf-8");
-      expect(serveContent).not.toMatch(/from\s+["']hono["']/);
-
-      // 5. Import compiled serve bundle or routes manifest and verify request dispatch
-      const routesModule = await import(join(projectDir, "src", ".trelon", "routes.gen.ts"));
-      const app = routesModule.app ?? routesModule.default;
-      expect(app).toBeDefined();
-
-      const response = await app.request("http://localhost/");
-      expect(response.status).toBe(200);
-
-      const body = await response.json();
-      expect(body).toEqual({ message: "Welcome to Trelon! /" });
+      await expectGeneratedApp(projectDir);
     });
 
     it("scaffolded project can run pnpm install and pnpm build cleanly", async () => {
@@ -167,32 +164,10 @@ describe(
       };
       writeFileSync(pkgJsonPath, JSON.stringify(pkg, null, 2));
 
-      // Verify pnpm install runs cleanly
-      execSync("pnpm install --offline", {
-        cwd: projectDir,
-        stdio: "pipe",
-      });
+      execSync("pnpm install --offline", { cwd: projectDir, stdio: "pipe" });
+      execSync("pnpm run build", { cwd: projectDir, stdio: "pipe" });
 
-      // Run build via pnpm run build
-      execSync("pnpm run build", {
-        cwd: projectDir,
-        stdio: "pipe",
-      });
-
-      expect(existsSync(join(projectDir, "src", ".trelon", "serve.ts"))).toBe(true);
-      expect(existsSync(join(projectDir, "dist", "serve.mjs"))).toBe(true);
-
-      const serveContent = readFileSync(join(projectDir, "dist", "serve.mjs"), "utf-8");
-      expect(serveContent).not.toMatch(/from\s+["']hono["']/);
-
-      const routesModule = await import(join(projectDir, "src", ".trelon", "routes.gen.ts"));
-      const app = routesModule.app ?? routesModule.default;
-      expect(app).toBeDefined();
-
-      const response = await app.request("http://localhost/");
-      expect(response.status).toBe(200);
-      const body = await response.json();
-      expect(body).toEqual({ message: "Welcome to Trelon! /" });
+      await expectGeneratedApp(projectDir);
     });
   },
 );

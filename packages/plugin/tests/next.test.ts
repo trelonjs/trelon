@@ -145,4 +145,31 @@ export default {
       expect(readFileSync(manifestFile, "utf-8")).toContain("{ plugins: [testRuntime] }"),
     );
   });
+
+  it("isolates sessions when invoked with a different cwd or config path in the same process", async () => {
+    const otherDir = mkdtempSync(join(tmpdir(), "trelon-next-other-"));
+    try {
+      const otherRoutes = join(otherDir, "src", "routes");
+      const otherManifest = join(otherDir, "src", ".trelon", "routes.gen.ts");
+      mkdirSync(otherRoutes, { recursive: true });
+      writeFileSync(
+        join(otherRoutes, "health.get.ts"),
+        'import { t } from "@trelon/router";\nexport default t.get("/health").handler(() => Response.json({ ok: true }));\n',
+      );
+
+      createTrelon({ cwd: tempDir })();
+      createTrelon({ cwd: otherDir })();
+
+      await vi.waitFor(
+        () => {
+          expect(readFileSync(manifestFile, "utf-8")).toContain('"/ping"');
+          expect(readFileSync(otherManifest, "utf-8")).toContain('"/health"');
+        },
+        { timeout: 5000 },
+      );
+    } finally {
+      await closeTrelonWatcher();
+      rmSync(otherDir, { recursive: true, force: true });
+    }
+  });
 });

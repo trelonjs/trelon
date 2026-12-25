@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
 import { dirname } from "pathe";
 
-import type { PluginStartResult, ResolvedTrelonConfig, TrelonPlugin } from "./config-shared.js";
+import type { PluginStartResult, ResolvedTrelonConfig } from "./config-shared.js";
 import { resolvePaths } from "./config-shared.js";
 import { renderManifest } from "./render.js";
 import { APP_STUB } from "./scaffold.js";
@@ -142,104 +142,4 @@ export async function executeGeneratePlugins(
   );
   const rejected = settled.find((r): r is PromiseRejectedResult => r.status === "rejected");
   if (rejected) throw rejected.reason;
-}
-
-export interface ManifestRunnerOptions {
-  readonly debounceMs?: number | undefined;
-  readonly onPluginError?: ((error: unknown) => void) | undefined;
-}
-
-export interface ManifestRunner {
-  /**
-   * Runs `TrelonPlugin.buildStart()` once before the first manifest write, emits `routes.gen.ts`
-   * immediately with those static contributions, then runs `TrelonPlugin.generate()` hooks
-   * synchronously in build mode or debounced in the background in watch mode.
-   */
-  run(
-    options: ExecuteGenerateOptions & { watch?: boolean | undefined },
-  ): Promise<ExecuteGenerateResult | null>;
-  dispose(): Promise<void>;
-}
-
-export function createManifestRunner(runnerOptions: ManifestRunnerOptions = {}): ManifestRunner {
-  const delayMs = runnerOptions.debounceMs ?? 250;
-  let timer: NodeJS.Timeout | undefined;
-  let running: Promise<void> = Promise.resolve();
-  let startPromise: Promise<PluginStartResult[]> | undefined;
-  let sessionPlugins: readonly TrelonPlugin[] = [];
-  let generation = 0;
-  let disposed = false;
-
-  const handlePluginError =
-    runnerOptions.onPluginError ??
-    ((error: unknown) => {
-      const message = error instanceof Error ? error.message : String(error);
-      console.error(`[trelon] Plugin generation warning: ${message}`);
-    });
-
-  const ensureStarted = (options: ExecuteGenerateOptions): Promise<PluginStartResult[]> => {
-    if (!startPromise) {
-      sessionPlugins = options.config.plugins;
-      startPromise = executeStartPlugins(options).catch((error: unknown) => {
-        startPromise = undefined;
-        sessionPlugins = [];
-        throw error;
-      });
-    }
-    return startPromise;
-  };
-
-  return {
-    async run(options) {
-      if (disposed) return null;
-
-      const hasPlugins = options.config.plugins.length > 0;
-      const startResults =
-        hasPlugins || sessionPlugins.length > 0 ? await ensureStarted(options) : [];
-      if (disposed) return null;
-
-      const runConfig =
-        sessionPlugins.length > 0 ? { ...options.config, plugins: sessionPlugins } : options.config;
-      const runOptions = { ...options, config: runConfig };
-
-      const baseResult = executeGenerate({
-        ...runOptions,
-        pluginResults: startResults.length > 0 ? startResults : undefined,
-      });
-      if (!baseResult || sessionPlugins.length === 0) return baseResult;
-
-      if (!options.watch) {
-        await executeGeneratePlugins(runOptions, baseResult);
-        return baseResult;
-      }
-
-      const runGeneration = ++generation;
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        running = running.then(async () => {
-          if (disposed || runGeneration !== generation) return;
-          try {
-            await executeGeneratePlugins(runOptions, baseResult);
-          } catch (error) {
-            handlePluginError(error);
-          }
-        });
-      }, delayMs);
-
-      return baseResult;
-    },
-
-    async dispose() {
-      disposed = true;
-      clearTimeout(timer);
-      const plugins = sessionPlugins;
-      sessionPlugins = [];
-      const settled = await Promise.allSettled(
-        plugins.map((plugin) => Promise.resolve().then(() => plugin.buildEnd?.())),
-      );
-      for (const result of settled) {
-        if (result.status === "rejected") handlePluginError(result.reason);
-      }
-    },
-  };
 }
