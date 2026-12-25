@@ -1,6 +1,7 @@
-import { safe, type HttpMethodName, type UntypedClientArgs } from "@trelon/client";
+import type { HttpMethodName, UntypedClientArgs } from "@trelon/client";
 import {
   buildQueryEntries,
+  decodeResponse,
   isDynamicSegment,
   segmentParamName,
   splitPath,
@@ -147,7 +148,7 @@ function toClientArgs(
 }
 
 async function unwrap(response: Response): Promise<unknown> {
-  const result = await safe(Promise.resolve(response));
+  const result = await decodeResponse(response);
   if (!result.isSuccess) throw new TrelonQueryError(response, result.error);
   return result.data;
 }

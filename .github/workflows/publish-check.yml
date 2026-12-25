@@ -41,6 +41,16 @@ jobs:
       - name: Run build
         run: pnpm build
 
+      - name: Verify @trelon/utils is bundled
+        shell: bash
+        run: |
+          matches=$(find packages -path 'packages/utils/*' -prune -o -path '*/dist/*' -type f \( -name '*.js' -o -name '*.cjs' -o -name '*.d.ts' -o -name '*.d.cts' \) -exec grep -nH '@trelon/utils' {} + || true)
+          if [ -n "$matches" ]; then
+            echo "$matches"
+            echo "::error::Leaked @trelon/utils import found in published package dist/"
+            exit 1
+          fi
+
       - name: Run tests
         run: pnpm test
 

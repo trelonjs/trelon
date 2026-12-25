@@ -61,7 +61,7 @@ type UnwrapPromise<T> =
       ? Awaited<T>
       : T;
 
-type HasRequiredKeys<T> = [T] extends [never] ? false : {} extends T ? false : true;
+export type HasRequiredKeys<T> = [T] extends [never] ? false : {} extends T ? false : true;
 
 type ExtractReturnsSuccess<TReturns> =
   TReturns extends Record<number, any>

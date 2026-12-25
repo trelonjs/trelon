@@ -3,6 +3,7 @@ import type {
   ClientResponse,
   ClientResponseFor,
   CreateClientOptions,
+  HttpMethodName,
   InferRoutes,
   PathsForMethod,
   RouteInput,
@@ -11,7 +12,7 @@ import type {
   SubRoutes,
   UntypedClientArgs,
 } from "@trelon/client";
-import { CLIENT_PREFIX_KEY } from "@trelon/client/internal";
+import { CLIENT_PREFIX_KEY, type HasRequiredKeys } from "@trelon/client/internal";
 import { joinRoutePath } from "@trelon/utils";
 
 import {
@@ -31,12 +32,18 @@ const MUTATION_METHODS = ["POST", "PUT", "PATCH", "DELETE"] as const;
 export type QueryHttpMethod = (typeof QUERY_METHODS)[number];
 export type MutationHttpMethod = (typeof MUTATION_METHODS)[number];
 
+type ExpectedHookMethod = Exclude<HttpMethodName, "OPTIONS">;
+type AssertTrue<T extends true> = T;
+type _MethodPartitionIsExhaustive = AssertTrue<
+  [ExpectedHookMethod] extends [QueryHttpMethod | MutationHttpMethod]
+    ? [QueryHttpMethod | MutationHttpMethod] extends [ExpectedHookMethod]
+      ? true
+      : false
+    : false
+>;
+
 export type QueryMethodKey = Lowercase<QueryHttpMethod>;
 export type MutationMethodKey = Lowercase<MutationHttpMethod>;
-
-type HasRequiredKeys<T> = [T] extends [never] ? false : {} extends T ? false : true;
-
-export type AdapterInput<Entry, Method> = RouteInput<Entry, Method>;
 
 export type AdapterOutput<TResponse> = SafeData<Promise<TResponse>>;
 

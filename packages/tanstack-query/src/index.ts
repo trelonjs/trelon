@@ -1,7 +1,6 @@
 export { createQueryUtils } from "./utils.js";
 
 export type {
-  AdapterInput,
   AdapterOutput,
   AdapterQueryOutput,
   ClientFactoryOptions,
