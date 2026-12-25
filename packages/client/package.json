@@ -35,8 +35,8 @@
       "default": "./dist/index.js"
     },
     "./internal": {
-      "types": "./dist/url.d.ts",
-      "default": "./dist/url.js"
+      "types": "./dist/internal.d.ts",
+      "default": "./dist/internal.js"
     },
     "./package.json": "./package.json"
   },

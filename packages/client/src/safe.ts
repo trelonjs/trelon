@@ -83,16 +83,13 @@ async function decodeError(response: Response): Promise<unknown> {
   return parseJson(response);
 }
 
-/** Splits a client call into success/failure; transport errors still reject. */
-export async function safe<TRequest extends Promise<any>>(
-  request: TRequest,
-): Promise<SafeResult<SafeData<TRequest>, unknown>> {
-  const response = (await request) as Response;
-
+export async function decodeResponse<TData = unknown>(
+  response: Response,
+): Promise<SafeResult<TData, unknown>> {
   if (response.ok) {
     return {
       isSuccess: true,
-      data: (await decode(response, detectFormat(response))) as SafeData<TRequest>,
+      data: (await decode(response, detectFormat(response))) as TData,
       error: undefined,
       status: response.status as SuccessStatusCode,
       response,
@@ -106,4 +103,11 @@ export async function safe<TRequest extends Promise<any>>(
     status: response.status,
     response,
   };
+}
+
+/** Splits a client call into success/failure; transport errors still reject. */
+export async function safe<TRequest extends Promise<any>>(
+  request: TRequest,
+): Promise<SafeResult<SafeData<TRequest>, unknown>> {
+  return decodeResponse<SafeData<TRequest>>((await request) as Response);
 }
