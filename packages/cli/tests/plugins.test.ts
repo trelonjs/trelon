@@ -5,7 +5,7 @@ import { join } from "pathe";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
-  createManifestRunner,
+  createManifestSession,
   executeGenerate,
   executeGeneratePlugins,
   executeStartPlugins,
@@ -104,9 +104,9 @@ describe("TrelonPlugin execution", () => {
       ],
     });
 
-    const runner = createManifestRunner({ debounceMs: 20 });
+    const session = createManifestSession({ cwd, config, watch: true, pluginDebounceMs: 20 });
 
-    const first = await runner.run({ cwd, config, watch: true });
+    const first = await session.generate();
     expect(first!.generateResult.content).toContain(
       "createTrelonApp(routeManifest, trelon, { plugins: [openApiRuntimePlugin] });",
     );
@@ -118,7 +118,7 @@ describe("TrelonPlugin execution", () => {
       'import { t } from "@trelon/router"; export default t.get("/health").handler(() => new Response("ok"));\n',
     );
 
-    const second = await runner.run({ cwd, config, watch: true });
+    const second = await session.generate();
     expect(second!.generateResult.content).toContain(
       "createTrelonApp(routeManifest, trelon, { plugins: [openApiRuntimePlugin] });",
     );
@@ -126,7 +126,7 @@ describe("TrelonPlugin execution", () => {
     expect(startCalls).toBe(1);
 
     await vi.waitFor(() => expect(generateCalls).toBe(2));
-    await runner.dispose();
+    await session.dispose();
     expect(endCalls).toBe(1);
   });
 
@@ -142,10 +142,10 @@ describe("TrelonPlugin execution", () => {
       ],
     });
 
-    const runner = createManifestRunner();
-    const result = await runner.run({ cwd, config, watch: false });
+    const session = createManifestSession({ cwd, config, watch: false });
+    const result = await session.generate();
     expect(result!.generateResult.content).toContain("createTrelonApp(routeManifest, trelon);");
-    await runner.dispose();
+    await session.dispose();
   });
 
   it("recovers cleanly when a plugin throws during watch mode instead of poisoning the queue", async () => {
@@ -172,50 +172,50 @@ describe("TrelonPlugin execution", () => {
       ],
     });
 
-    const runner = createManifestRunner({ debounceMs: 20, onPluginError });
+    const session = createManifestSession({
+      cwd,
+      config,
+      watch: true,
+      pluginDebounceMs: 20,
+      onPluginError,
+    });
 
-    await runner.run({ cwd, config, watch: true });
+    await session.generate();
     await vi.waitFor(() => expect(onPluginError).toHaveBeenCalledTimes(1));
     expect(succeeded).toBe(0);
 
     shouldFail = false;
-    await runner.run({ cwd, config, watch: true });
+    await session.generate();
     await vi.waitFor(() => expect(succeeded).toBe(1));
 
     const manifestPath = join(cwd, "src/.trelon/routes.gen.ts");
     expect(readFileSync(manifestPath, "utf-8")).toContain("{ plugins: [okPlugin] }");
-    await runner.dispose();
+    await session.dispose();
   });
 
-  it("keeps buildEnd bound to the started plugin instances and reports buildEnd rejections", async () => {
+  it("reports buildEnd rejections through onPluginError", async () => {
     const cwd = makeTempProject();
     const ended: string[] = [];
     const onPluginError = vi.fn();
 
-    const firstPlugin = {
-      name: "first",
+    const plugin = {
+      name: "failing-end",
       buildEnd() {
-        ended.push("first");
+        ended.push("failing-end");
         throw new Error("cleanup boom");
       },
     };
-    const replacementPlugin = {
-      name: "replacement",
-      buildEnd() {
-        ended.push("replacement");
-      },
-    };
 
-    const runner = createManifestRunner({ onPluginError });
-    await runner.run({ cwd, config: resolveConfig({ plugins: [firstPlugin] }), watch: false });
-    await runner.run({
+    const session = createManifestSession({
       cwd,
-      config: resolveConfig({ plugins: [replacementPlugin] }),
+      config: resolveConfig({ plugins: [plugin] }),
       watch: false,
+      onPluginError,
     });
-    await runner.dispose();
+    await session.generate();
+    await session.dispose();
 
-    expect(ended).toEqual(["first"]);
+    expect(ended).toEqual(["failing-end"]);
     expect(onPluginError).toHaveBeenCalledTimes(1);
   });
 });

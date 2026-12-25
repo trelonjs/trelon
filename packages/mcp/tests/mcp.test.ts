@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { InMemoryTransport, McpServer, type ServerContext } from "@modelcontextprotocol/server";
-import { createManifestRunner, resolveConfig } from "@trelon/cli";
+import { createManifestSession, resolveConfig } from "@trelon/cli";
 import { createContext, t } from "@trelon/router";
 import { noContent, notFound, ok } from "@trelon/router/reply";
 import { createTrelonApp, type RouteManifest } from "@trelon/router/server";
@@ -1214,13 +1214,13 @@ describe("serveMcp runtime plugin", () => {
 describe("@trelon/mcp/plugin CLI plugin", () => {
   it("generates mcp.gen.ts and registers the runtime plugin in routes.gen.ts", async () => {
     const cwd = makeTempProject("/api");
-    const runner = createManifestRunner();
     const config = resolveConfig({
       plugins: [mcpPlugin({ name: "my-api", version: "1.2.3", path: "/mcp" })],
     });
+    const session = createManifestSession({ cwd, config });
 
-    await runner.run({ cwd, config });
-    await runner.dispose();
+    await session.generate();
+    await session.dispose();
 
     const genFile = join(cwd, "src/.trelon/mcp.gen.ts");
     const manifestFile = join(cwd, "src/.trelon/routes.gen.ts");
@@ -1241,17 +1241,20 @@ describe("@trelon/mcp/plugin CLI plugin", () => {
     const cwd = makeTempProject("/api");
     const genFile = join(cwd, "src/.trelon/mcp.gen.ts");
 
-    const runner1 = createManifestRunner();
-    await runner1.run({ cwd, config: resolveConfig({ plugins: [mcpPlugin()] }) });
-    await runner1.dispose();
+    const session1 = createManifestSession({
+      cwd,
+      config: resolveConfig({ plugins: [mcpPlugin()] }),
+    });
+    await session1.generate();
+    await session1.dispose();
     expect(existsSync(genFile)).toBe(true);
 
-    const runner2 = createManifestRunner();
-    await runner2.run({
+    const session2 = createManifestSession({
       cwd,
       config: resolveConfig({ plugins: [mcpPlugin({ enabled: () => false })] }),
     });
-    await runner2.dispose();
+    await session2.generate();
+    await session2.dispose();
     expect(existsSync(genFile)).toBe(false);
     expect(readFileSync(join(cwd, "src/.trelon/routes.gen.ts"), "utf-8")).not.toContain(
       "mcpRuntimePlugin",
@@ -1260,15 +1263,18 @@ describe("@trelon/mcp/plugin CLI plugin", () => {
 
   it("rejects non-serializable function options clearly", async () => {
     const cwd = makeTempProject("/api");
-    const runner = createManifestRunner();
     const badOptions = {
       name: "bad",
       filter: () => true,
     } as unknown as Parameters<typeof mcpPlugin>[0];
+    const session = createManifestSession({
+      cwd,
+      config: resolveConfig({ plugins: [mcpPlugin(badOptions)] }),
+    });
 
-    await expect(
-      runner.run({ cwd, config: resolveConfig({ plugins: [mcpPlugin(badOptions)] }) }),
-    ).rejects.toThrow(/cannot contain function-valued options.*filter/);
-    await runner.dispose();
+    await expect(session.generate()).rejects.toThrow(
+      /cannot contain function-valued options.*filter/,
+    );
+    await session.dispose();
   });
 });

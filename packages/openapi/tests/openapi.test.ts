@@ -1,7 +1,7 @@
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 
-import { createManifestRunner, resolveConfig } from "@trelon/cli";
+import { createManifestSession, resolveConfig } from "@trelon/cli";
 import { t } from "@trelon/router";
 import { ok } from "@trelon/router/reply";
 import { createTrelonApp } from "@trelon/router/server";
@@ -194,10 +194,10 @@ describe("@trelon/openapi end-to-end", () => {
       ],
     });
 
-    const runner = createManifestRunner();
-    const result = await runner.run({ cwd, config, watch: false });
+    const session = createManifestSession({ cwd, config, watch: false });
+    const result = await session.generate();
     expect(result).not.toBeNull();
-    runner.dispose();
+    await session.dispose();
     warnSpy.mockRestore();
 
     const jsonPath = join(cwd, "src/.trelon/openapi.json");
@@ -308,25 +308,25 @@ describe("@trelon/openapi end-to-end", () => {
     const jsonPath = join(cwd, "src/.trelon/openapi.json");
     const genPath = join(cwd, "src/.trelon/openapi.gen.ts");
 
-    const enabledRunner = createManifestRunner();
-    await enabledRunner.run({
+    const enabledSession = createManifestSession({
       cwd,
       config: resolveConfig({ plugins: [openapi({ title: "Toggle API", version: "1.0.0" })] }),
       watch: false,
     });
-    await enabledRunner.dispose();
+    await enabledSession.generate();
+    await enabledSession.dispose();
     expect(existsSync(jsonPath)).toBe(true);
     expect(existsSync(genPath)).toBe(true);
 
-    const disabledRunner = createManifestRunner();
-    const afterDisable = await disabledRunner.run({
+    const disabledSession = createManifestSession({
       cwd,
       config: resolveConfig({
         plugins: [openapi({ enabled: () => false, title: "Toggle API", version: "1.0.0" })],
       }),
       watch: false,
     });
-    await disabledRunner.dispose();
+    const afterDisable = await disabledSession.generate();
+    await disabledSession.dispose();
     expect(existsSync(jsonPath)).toBe(false);
     expect(existsSync(genPath)).toBe(false);
     expect(afterDisable!.generateResult.content).not.toContain("openApiRuntimePlugin");
@@ -371,9 +371,9 @@ describe("@trelon/openapi end-to-end", () => {
     const config = resolveConfig({
       plugins: [openapi({ title: "Worker API", version: "1.0.0" })],
     });
-    const runner = createManifestRunner({ debounceMs: 20 });
+    const session = createManifestSession({ cwd, config, watch: true, pluginDebounceMs: 20 });
     try {
-      const result = await runner.run({ cwd, config, watch: true });
+      const result = await session.generate();
       expect(result!.generateResult.content).toContain("openApiRuntimePlugin");
 
       const genContent = readFileSync(join(cwd, "src/.trelon/openapi.gen.ts"), "utf-8");
@@ -385,7 +385,7 @@ describe("@trelon/openapi end-to-end", () => {
       const doc = JSON.parse(readFileSync(jsonPath, "utf-8"));
       expect(doc.info.title).toBe("Worker API");
     } finally {
-      await runner.dispose();
+      await session.dispose();
     }
   }, 30_000);
 
@@ -396,12 +396,12 @@ describe("@trelon/openapi end-to-end", () => {
       const config = resolveConfig({
         plugins: [openapi({ title: "Default Enabled API", version: "1.0.0" })],
       });
-      const runner = createManifestRunner();
-      const result = await runner.run({ cwd, config, watch: false });
+      const session = createManifestSession({ cwd, config, watch: false });
+      const result = await session.generate();
       expect(existsSync(join(cwd, "src/.trelon/openapi.json"))).toBe(true);
       expect(existsSync(join(cwd, "src/.trelon/openapi.gen.ts"))).toBe(true);
       expect(result!.generateResult.content).toContain("openApiRuntimePlugin");
-      runner.dispose();
+      await session.dispose();
     } finally {
       vi.unstubAllEnvs();
     }
@@ -847,9 +847,9 @@ export default t
     const config = resolveConfig({
       plugins: [openapi({ enabled: true, title: "MW Infer API", version: "1.0.0" })],
     });
-    const runner = createManifestRunner();
-    await runner.run({ cwd: dir, config, watch: false });
-    runner.dispose();
+    const session = createManifestSession({ cwd: dir, config, watch: false });
+    await session.generate();
+    await session.dispose();
 
     const spec = JSON.parse(readFileSync(join(dir, "src/.trelon/openapi.json"), "utf-8"));
 
@@ -1275,11 +1275,11 @@ export default t.get("/ambient").handler(() => ok(ambientPayload()));
     const config = resolveConfig({
       plugins: [openapi({ title: "Ambient API", version: "1.0.0" })],
     });
-    const runner = createManifestRunner();
+    const session = createManifestSession({ cwd, config, watch: false });
     try {
-      await runner.run({ cwd, config, watch: false });
+      await session.generate();
     } finally {
-      runner.dispose();
+      await session.dispose();
     }
 
     const doc = JSON.parse(readFileSync(join(cwd, "src/.trelon/openapi.json"), "utf-8"));

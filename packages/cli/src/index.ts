@@ -13,7 +13,6 @@ export {
   type TrelonPlugin,
 } from "./config.js";
 export {
-  createManifestRunner,
   executeGenerate,
   executeGeneratePlugins,
   executeStartPlugins,
@@ -21,8 +20,14 @@ export {
   type ExecuteGenerateOptions,
   type ExecuteGenerateResult,
   type GenerateResult,
-  type ManifestRunner,
-  type ManifestRunnerOptions,
 } from "./generator.js";
 export { formatRelativeImport } from "./paths.js";
-export { watchRoutes, type WatchRoutesOptions } from "./watch.js";
+export {
+  createManifestSession,
+  shouldRegenerateFile,
+  type GenerateOptions,
+  type LoadedProject,
+  type ManifestSession,
+  type ManifestSessionOptions,
+  type WatchSessionOptions,
+} from "./session.js";

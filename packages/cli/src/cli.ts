@@ -3,9 +3,8 @@ import { parseArgs, styleText } from "node:util";
 import type { FSWatcher } from "chokidar";
 
 import { version } from "../package.json" with { type: "json" };
-import { loadConfig, resolvePaths } from "./config.js";
-import { createManifestRunner } from "./generator.js";
-import { watchRoutes } from "./watch.js";
+import type { ExecuteGenerateResult } from "./generator.js";
+import { createManifestSession } from "./session.js";
 
 const HELP = `Usage: trelon generate [options]
 
@@ -17,58 +16,59 @@ Options:
   -h, --help           Show help
   -v, --version        Show version`;
 
+function printResult(result: ExecuteGenerateResult | null, elapsedMs: number): void {
+  if (!result) return;
+  const { routes, layouts } = result.scanResult;
+  console.log(
+    result.generateResult.manifestWritten
+      ? `${styleText("green", "✔")} Manifest generated in ${styleText("cyan", `${elapsedMs}ms`)} ` +
+          styleText("dim", `(${routes.length} routes, ${layouts.length} layouts)`)
+      : styleText("dim", `Manifest up to date (${elapsedMs}ms)`),
+  );
+}
+
 export async function runGenerate(options: {
   cwd?: string | undefined;
   config?: string | undefined;
   watch?: boolean | undefined;
 }): Promise<FSWatcher | undefined> {
   const cwd = options.cwd ?? process.cwd();
-  const config = await loadConfig(cwd, options.config);
-
-  const runner = createManifestRunner();
-
-  const generate = async () => {
-    const startTime = Date.now();
-    try {
-      const result = await runner.run({
-        cwd,
-        config,
-        scaffold: options.watch,
-        watch: options.watch,
-      });
-      if (!result) return;
-
-      const elapsed = Date.now() - startTime;
-      const { routes, layouts } = result.scanResult;
-      console.log(
-        result.generateResult.manifestWritten
-          ? `${styleText("green", "✔")} Manifest generated in ${styleText("cyan", `${elapsed}ms`)} ` +
-              styleText("dim", `(${routes.length} routes, ${layouts.length} layouts)`)
-          : styleText("dim", `Manifest up to date (${elapsed}ms)`),
-      );
-    } catch (err) {
+  const watch = Boolean(options.watch);
+  const session = createManifestSession({
+    cwd,
+    configPath: options.config,
+    watch,
+    onError(err) {
       console.error(styleText("red", "✖ Generation failed:"));
-      console.error((err as Error).message);
-      if (!options.watch) process.exitCode = 1;
-    }
-  };
-
-  try {
-    await generate();
-  } finally {
-    if (!options.watch) await runner.dispose();
-  }
-  if (!options.watch) return undefined;
-
-  console.log(
-    styleText("cyan", `\nWatching for route changes in ${resolvePaths(config, cwd).routesDir}...`),
-  );
-  const watcher = watchRoutes(config, cwd, (changedPath) => {
-    console.log(styleText("dim", `Change detected in ${changedPath}, regenerating...`));
-    void generate();
+      console.error(err instanceof Error ? err.message : String(err));
+      if (!watch) process.exitCode = 1;
+    },
   });
-  watcher.on("close", () => runner.dispose());
-  watcher.on("error", (err) => {
+
+  const { paths } = await session.load();
+  try {
+    const startTime = Date.now();
+    printResult(await session.generate({ scaffold: watch }), Date.now() - startTime);
+  } finally {
+    if (!watch) await session.dispose();
+  }
+  if (!watch) return undefined;
+
+  console.log(styleText("cyan", `\nWatching for route changes in ${paths.routesDir}...`));
+  let watcher: FSWatcher | undefined;
+  try {
+    watcher = await session.watch({
+      scaffold: true,
+      onChange(changedPath) {
+        console.log(styleText("dim", `Change detected in ${changedPath}, regenerating...`));
+      },
+      onAfterRun: printResult,
+    });
+  } catch (err) {
+    await session.dispose();
+    throw err;
+  }
+  watcher?.on("error", (err) => {
     console.error(
       styleText("red", "Watcher error:"),
       err instanceof Error ? err.message : String(err),
