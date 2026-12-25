@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   compareBySegments,
   deriveCanonicalUrl,
+  deriveLayoutInfo,
+  deriveLayoutParentKeys,
   formatRelativeImport,
   isIgnoredPath,
   parseFilePath,
@@ -55,6 +57,20 @@ describe("paths", () => {
     ["C:\\app\\src\\.trelon", "C:\\app\\src\\routes\\$.tsx", ".js", "../routes/$.js"],
   ])("formatRelativeImport(%j, %j, %j)", (fromDir, target, ext, expected) => {
     expect(formatRelativeImport(fromDir, target, ext)).toBe(expected);
+  });
+
+  it.each([
+    ["", "$", "", []],
+    ["", "admin", "admin", [""]],
+    ["admin", "$", "admin", [""]],
+    ["", "_auth", "_auth", [""]],
+    ["admin", "users", "admin/users", ["", "admin"]],
+    ["_auth", "admin", "_auth/admin", ["", "_auth"]],
+    ["_auth/admin", "users", "_auth/admin/users", ["", "_auth", "_auth/admin"]],
+  ])("deriveLayoutParentKeys via deriveLayoutInfo(%j, %j)", (dir, stem, targetSegment, parents) => {
+    const info = deriveLayoutInfo(dir, stem);
+    expect(info.targetSegment).toBe(targetSegment);
+    expect(deriveLayoutParentKeys(info.targetSegment)).toEqual(parents);
   });
 
   it("compares paths by segments correctly", () => {
