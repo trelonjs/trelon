@@ -168,6 +168,13 @@ export function deriveLayoutInfo(dir: string, stem: string): LayoutInfo {
   return { layoutId: `/${urlPath}/*`.replace(/\/+/g, "/"), targetSegment };
 }
 
+/** Returns ancestor layout lookup keys from root down to the layout's immediate parent. */
+export function deriveLayoutParentKeys(targetSegment: string): string[] {
+  if (!targetSegment) return [];
+  const ancestors = targetSegment.split("/").slice(0, -1);
+  return ["", ...ancestors.map((_, i) => ancestors.slice(0, i + 1).join("/"))];
+}
+
 /** Relative module specifier from `fromDir` to `targetPath` with the source extension swapped for `ext`. */
 export function formatRelativeImport(
   fromDir: string,

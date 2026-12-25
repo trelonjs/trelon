@@ -1,6 +1,6 @@
 import type { PluginStartResult, ResolvedTrelonConfig } from "./config-shared.js";
 import { resolvePaths } from "./config-shared.js";
-import { formatRelativeImport } from "./paths.js";
+import { deriveLayoutParentKeys, formatRelativeImport } from "./paths.js";
 import type { DiscoveredLayout, ScanResult } from "./scan-types.js";
 
 const quote = JSON.stringify;
@@ -18,12 +18,6 @@ function resolveLayoutIds(
 ): string[] {
   const ids = hierarchyKeys.flatMap((key) => layoutsBySegment.get(key)?.layoutId ?? []);
   return [...new Set(ids)].filter((id) => id !== selfId);
-}
-
-function parentKeys(targetSegment: string): string[] {
-  if (!targetSegment) return [];
-  const ancestors = targetSegment.split("/").slice(0, -1);
-  return ["", ...ancestors.map((_, i) => ancestors.slice(0, i + 1).join("/"))];
 }
 
 /**
@@ -59,7 +53,7 @@ export function renderManifest(
   );
   const layoutParentEntries = layouts.map((layout) => {
     const parents = resolveLayoutIds(
-      parentKeys(layout.targetSegment),
+      deriveLayoutParentKeys(layout.targetSegment),
       layoutsBySegment,
       layout.layoutId,
     );
