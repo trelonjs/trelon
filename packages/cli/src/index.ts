@@ -10,7 +10,7 @@ export {
   type TrelonConfig,
   type TrelonConfigExport,
   type TrelonPaths,
-  type TrelonPlugin,
+  type TrelonBuildPlugin,
 } from "./config.js";
 export {
   executeGenerate,

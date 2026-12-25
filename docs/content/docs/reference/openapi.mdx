@@ -13,11 +13,11 @@ import { Callout } from "fumadocs-ui/components/callout";
 
 ## 1. Subpath Exports
 
-| Subpath Export            | Export                                        | Purpose                                                           |
-| :------------------------ | :-------------------------------------------- | :---------------------------------------------------------------- |
-| `@trelon/openapi`         | `openapi`, `OPENAPI_META_KEY`, types          | Annotate middlewares, layouts, and routes with OpenAPI metadata.  |
-| `@trelon/openapi/plugin`  | `openapi(options?)`, `generateOpenApi`, types | `TrelonPlugin` for `trelon.config.ts` and programmatic generator. |
-| `@trelon/openapi/runtime` | `serveOpenApi(document, opts?)`, types        | Runtime plugin that serves the spec and the Scalar UI.            |
+| Subpath Export            | Export                                        | Purpose                                                                |
+| :------------------------ | :-------------------------------------------- | :--------------------------------------------------------------------- |
+| `@trelon/openapi`         | `openapi`, `OPENAPI_META_KEY`, types          | Annotate middlewares, layouts, and routes with OpenAPI metadata.       |
+| `@trelon/openapi/plugin`  | `openapi(options?)`, `generateOpenApi`, types | `TrelonBuildPlugin` for `trelon.config.ts` and programmatic generator. |
+| `@trelon/openapi/runtime` | `serveOpenApi(document, opts?)`, types        | Runtime plugin that serves the spec and the Scalar UI.                 |
 
 <Callout type="info">
   The build plugin auto-registers the runtime plugin for you. Import `@trelon/openapi/runtime`

@@ -80,7 +80,7 @@ export default defineConfig({
   outputDir: ".trelon", // relative to serverDir
   app: "trelon.ts", // relative to serverDir
   // extension: true, // true (".js"), false (Next.js/extensionless), or a custom string
-  // server: true, // emit dist/serve.mjs when running standalone
+  // serve: true, // emit dist/serve.mjs when running standalone
 });
 ```
 

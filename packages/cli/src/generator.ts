@@ -50,7 +50,7 @@ export interface ExecuteGenerateOptions {
   scaffold?: boolean | undefined;
   /** Auto-fix mismatched route/layout paths and HTTP verbs. */
   fix?: boolean | undefined;
-  /** Static manifest contributions collected from `TrelonPlugin.buildStart()`. */
+  /** Static manifest contributions collected from `TrelonBuildPlugin.buildStart()`. */
   pluginResults?: readonly PluginStartResult[] | undefined;
   /** Whether generation is running in dev/watch mode. */
   watch?: boolean | undefined;
@@ -90,7 +90,7 @@ export function executeGenerate(options: ExecuteGenerateOptions): ExecuteGenerat
 }
 
 /**
- * Runs configured `TrelonPlugin.buildStart()` hooks once per session before the first
+ * Runs configured `TrelonBuildPlugin.buildStart()` hooks once per session before the first
  * `routes.gen.ts` is emitted, returning static manifest contributions.
  */
 export async function executeStartPlugins(
@@ -116,7 +116,7 @@ export async function executeStartPlugins(
 }
 
 /**
- * Runs configured `TrelonPlugin.generate()` hooks after `routes.gen.ts` has been written.
+ * Runs configured `TrelonBuildPlugin.generate()` hooks after `routes.gen.ts` has been written.
  * Plugins own their own derived artifacts and never mutate `routes.gen.ts`.
  */
 export async function executeGeneratePlugins(

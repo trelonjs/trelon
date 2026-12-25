@@ -3,7 +3,7 @@ import { existsSync, realpathSync } from "node:fs";
 import { watch, type FSWatcher } from "chokidar";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "pathe";
 
-import type { ResolvedTrelonConfig, TrelonPaths, TrelonPlugin } from "./config-shared.js";
+import type { ResolvedTrelonConfig, TrelonPaths, TrelonBuildPlugin } from "./config-shared.js";
 import { loadConfig, resolvePaths } from "./config.js";
 import {
   executeGenerate,
@@ -99,7 +99,7 @@ export function createManifestSession(
 
   let projectPromise: Promise<LoadedProject> | undefined;
   let startPromise: Promise<Awaited<ReturnType<typeof executeStartPlugins>>> | undefined;
-  let startedPlugins: readonly TrelonPlugin[] = [];
+  let startedPlugins: readonly TrelonBuildPlugin[] = [];
   let running: Promise<void> = Promise.resolve();
   let generation = 0;
   let pluginTimer: NodeJS.Timeout | undefined;
