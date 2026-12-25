@@ -354,27 +354,32 @@ describe("route scanner and AST validation", () => {
     expect(readFileSync(missingAnyArgs, "utf-8")).toContain('t.any("/events", ["GET", "POST"])');
   });
 
-  it("replaces dynamic paths with a warning and leaves non-verb files exporting routes unfixed", () => {
+  it("replaces dynamic paths with a warning and leaves non-route builders unfixed", () => {
     const routesDir = join(tempDir, "routes-unfixable");
     mkdirSync(routesDir, { recursive: true });
 
     const dynamicPath = join(routesDir, "dyn.get.ts");
     const layoutMismatch = join(routesDir, "helpers.ts");
+    const middlewareRoute = join(routesDir, "users.get.ts");
     const dynamicSource =
       'import { t } from "@trelon/router";\nconst p = "/dyn";\nexport default t.post(p).handler(() => new Response("ok"));\n';
     const layoutSource =
       'import { t } from "@trelon/router";\nexport default t.get("/helpers").handler(() => new Response("ok"));\n';
+    const middlewareSource =
+      'import { t } from "@trelon/router";\nexport default t.middleware(async (_ctx, next) => next());\n';
 
     writeFileSync(dynamicPath, dynamicSource);
     writeFileSync(layoutMismatch, layoutSource);
+    writeFileSync(middlewareRoute, middlewareSource);
 
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
       const result = scanRoutes({ routesDir, cwd: tempDir, fix: true });
-      expect(result.diagnostics).toHaveLength(1);
+      expect(result.diagnostics).toHaveLength(2);
       expect(readFileSync(dynamicPath, "utf-8")).toContain('t.get("/dyn")');
       expect(warn).toHaveBeenCalledWith(expect.stringContaining("Replaced dynamic route path"));
       expect(readFileSync(layoutMismatch, "utf-8")).toBe(layoutSource);
+      expect(readFileSync(middlewareRoute, "utf-8")).toBe(middlewareSource);
     } finally {
       warn.mockRestore();
     }

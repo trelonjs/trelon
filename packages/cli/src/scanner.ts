@@ -7,6 +7,7 @@ import {
   compareBySegments,
   deriveCanonicalUrl,
   deriveLayoutInfo,
+  HTTP_VERBS,
   isIgnoredPath,
   parseFilePath,
   type ParsedFilePath,
@@ -136,7 +137,7 @@ function inspectAst(
 
   const actual = root.method.toLowerCase();
   const verbMatches = isRoute ? actual === verb : actual === "layout";
-  if (!verbMatches && (!isRoute || actual === "layout")) {
+  if (!verbMatches && (!isRoute || !HTTP_VERBS.has(actual))) {
     return fail(
       isRoute
         ? `Mismatched HTTP method in "${filePath}": File name specifies verb ".${verb}", but default export defines "t.${actual}(...)". Expected "export default ${example}...".`
