@@ -1,5 +1,23 @@
 # @trelon/openapi
 
+## 0.5.2
+
+### Patch Changes
+
+- 4bc0049: Share route-spec derivation primitives with `@trelon/mcp` through `@trelon/utils` while preserving OpenAPI path expansion, method expansion, layered input schema merging, and no-content response handling.
+- fb751ab: Disambiguate colliding public names (no backward-compatibility aliases) and type internal request-context handoff:
+
+  - **Breaking (`@trelon/cli`, `@trelon/openapi`, `@trelon/mcp`):** Rename `TrelonPlugin` to `TrelonBuildPlugin` to distinguish build-time plugins from `TrelonRuntimePlugin`.
+  - **Breaking (`@trelon/cli`, `@trelon/plugin`):** Rename the boolean `server` option in `trelon.config.ts` and `TrelonPluginOptions` to `serve` to distinguish it from `serverDir` and Nitro's `standalone`.
+  - **Internal (`@trelon/router`):** Rename `src/server/context.ts` to `src/server/boot.ts` and type internal request-context handoff across `app.ts`, `pipeline.ts`, and `layout.ts` with `InternalRequestContext` while keeping all fast paths allocation-neutral.
+
+- Updated dependencies [fea0090]
+- Updated dependencies [07516b1]
+- Updated dependencies [fb751ab]
+- Updated dependencies [0c5a4d0]
+  - @trelon/cli@0.5.2
+  - @trelon/router@0.5.2
+
 ## 0.5.1
 
 ### Patch Changes
