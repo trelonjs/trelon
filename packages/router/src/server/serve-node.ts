@@ -2,7 +2,8 @@ import { toFetchHandler } from "srvx/node";
 
 import { mountFetchHost, type HostMountTarget } from "./serve.js";
 
-export { toFetchHandler, toNodeHandler } from "srvx/node";
+export { sendNodeResponse, toFetchHandler, toNodeHandler } from "srvx/node";
+export { staticMiddleware, type StaticMiddlewareOptions } from "srvx/static";
 
 type NodeRequestListener = Parameters<typeof toFetchHandler>[0];
 

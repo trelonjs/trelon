@@ -73,14 +73,14 @@ on top.
       "scripts": {
         "dev": "vite",
         "build": "vite build",
-        "start": "node dist/serve.mjs",
+        "start": "node dist/server/serve.mjs",
         "pretypecheck": "trelon generate",
         "typecheck": "tsc --noEmit -p tsconfig.json"
       }
     }
     ```
 
-    The `start` script points at `dist/serve.mjs`, emitted by the plugin during `vite build`. If you
+    The `start` script points at `dist/server/serve.mjs`, emitted by the plugin during `vite build`. If you
     deploy through Nitro or a fullstack framework instead, that platform owns the entry point and
     `start` is unnecessary.
 
@@ -129,7 +129,7 @@ on top.
     ```
 
     In dev the plugin installs middleware on the Vite server and watches `src/routes/`. In build it
-    emits the app and `dist/serve.mjs`.
+    emits the app and `dist/server/serve.mjs`.
 
   </Step>
 
@@ -220,7 +220,7 @@ on top.
 
 ## 2. Adding Nitro for Multi-Cloud Deployment
 
-Nitro is optional. Without it, `vite build` produces a Node server you run with `node dist/serve.mjs`.
+Nitro is optional. Without it, `vite build` produces a Node server you run with `node dist/server/serve.mjs`.
 With it, the same code compiles to Cloudflare Workers, Vercel, Netlify, AWS Lambda, Bun, Deno, or a
 containerized Node server with no application changes.
 

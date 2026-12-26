@@ -177,7 +177,7 @@ export const FRAMEWORKS: Record<FrameworkId, FrameworkDefinition> = {
     layer: (scaffold) => ({
       files: { "app/routes/api.ts": REACT_ROUTER_API_ROUTE },
       config: [
-        viteConfigPatch(scaffold),
+        viteConfigPatch(scaffold, { standalone: false }),
         {
           candidates: ["app/routes.ts"],
           patch: patchReactRouterRoutes,
@@ -208,7 +208,7 @@ export const FRAMEWORKS: Record<FrameworkId, FrameworkDefinition> = {
     }),
     layer: (scaffold) => ({
       files: { "src/routes/api/$.tsx": TANSTACK_START_API_ROUTE },
-      config: viteConfigPatch(scaffold),
+      config: viteConfigPatch(scaffold, { standalone: false }),
     }),
   }),
   nextjs: defineFramework({
@@ -275,7 +275,7 @@ export const FRAMEWORKS: Record<FrameworkId, FrameworkDefinition> = {
         candidates: configCandidates("nuxt.config"),
         patch: patchNuxtConfig,
         manualStep:
-          'Add Trelon to your Nuxt config: import { trelon } from "@trelon/plugin/vite"; export default defineNuxtConfig({ vite: { plugins: [trelon({ cwd: process.cwd() })] } });',
+          'Add Trelon to your Nuxt config: import { trelon } from "@trelon/plugin/vite"; export default defineNuxtConfig({ vite: { plugins: [trelon({ cwd: process.cwd(), standalone: false })] } });',
       },
     }),
   }),
@@ -299,7 +299,7 @@ export const FRAMEWORKS: Record<FrameworkId, FrameworkDefinition> = {
     }),
     layer: (scaffold) => ({
       files: { "src/routes/api/[...path]/+server.ts": SVELTEKIT_API_ROUTE },
-      config: viteConfigPatch(scaffold),
+      config: viteConfigPatch(scaffold, { standalone: false }),
     }),
   }),
   vite: defineFramework({

@@ -111,6 +111,7 @@ export function patchNuxtConfig(source: string): string {
   config.vite ??= {};
   addTrelonPlugin(mod, requirePluginsArray(config.vite), {
     cwd: builders.raw("process.cwd()"),
+    standalone: false,
   });
 
   return printModule(mod, source);

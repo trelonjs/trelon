@@ -6,7 +6,7 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
   plugins: [
-    trelon(),
+    trelon({ standalone: false }),
     tanstackStart({ router: { quoteStyle: "double", semicolons: true } }),
     viteReact(),
     nitro(),

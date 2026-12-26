@@ -2,7 +2,6 @@ import { formatRelativeImport, writeIfChanged } from "@trelon/cli";
 
 import type { HostServerInfo, HostType } from "./host.js";
 
-/** A host server as the generated entry imports it. */
 export interface HostImport {
   type: HostType;
   specifier: string;
@@ -14,80 +13,88 @@ const toPosix = (path: string) => path.replaceAll("\\", "/");
 const SERVE_MODULE = "@trelon/router/server/serve";
 const NODE_SERVE_MODULE = "@trelon/router/server/serve/node";
 
-interface EntryParts {
-  routesImport: string;
-  host?: HostImport | undefined;
-  serveImports?: string[];
-  body: string;
-}
-
-/** Shared skeleton: import serve helpers (merged per module), app, optional host, then run `body`. */
-function renderEntry({ routesImport, host, serveImports = [], body }: EntryParts): string {
-  const mergedServe =
-    host?.type === "fetch" ? [...serveImports, "mountFetchHost"] : [...serveImports];
-  const importLines: string[] = [];
-
-  if (mergedServe.length > 0) {
-    importLines.push(`import { ${mergedServe.join(", ")} } from "${SERVE_MODULE}";`);
-  }
-  importLines.push(`import { app as trelonApp } from "${toPosix(routesImport)}";`);
-
-  if (host) {
-    if (host.type === "node") {
-      importLines.push(`import { mountNodeHost } from "${NODE_SERVE_MODULE}";`);
-    }
-    importLines.push(`import hostEntry from "${toPosix(host.specifier)}";`);
-  }
-
-  const mountCall = host
+function renderEntry(
+  routesImport: string,
+  host: HostImport | undefined,
+  body: string,
+  serve: string[] = [],
+  nodeServe: string[] = [],
+  extra: string[] = [],
+): string {
+  const s = host?.type === "fetch" ? [...serve, "mountFetchHost"] : serve;
+  const n = host?.type === "node" ? [...nodeServe, "mountNodeHost"] : nodeServe;
+  const imports = [
+    ...extra,
+    ...(s.length ? [`import { ${s.join(", ")} } from "${SERVE_MODULE}";`] : []),
+    ...(n.length ? [`import { ${n.join(", ")} } from "${NODE_SERVE_MODULE}";`] : []),
+    `import { app as trelonApp } from "${toPosix(routesImport)}";`,
+    ...(host ? [`import hostEntry from "${toPosix(host.specifier)}";`] : []),
+  ];
+  const mount = host
     ? `${host.type === "node" ? "mountNodeHost" : "mountFetchHost"}(trelonApp, hostEntry);\n\n`
     : "";
-
-  return `// @ts-nocheck\n${importLines.join("\n")}\n\n${mountCall}${body}\n`;
+  return `// @ts-nocheck\n${imports.join("\n")}\n\n${mount}${body}\n`;
 }
 
-export function serveShimSource(routesImport: string, host?: HostImport): string {
-  return renderEntry({
+interface ServeShimOptions {
+  host?: HostImport | undefined;
+  staticClient?: boolean | undefined;
+  ssrEntry?: string | undefined;
+  basePath?: string | undefined;
+}
+
+export function serveShimSource(routesImport: string, options: ServeShimOptions = {}): string {
+  const { host, staticClient, ssrEntry, basePath } = options;
+  const hasFallback = Boolean(staticClient || ssrEntry);
+  const setup = [
+    "globalThis.Response = FastResponse;",
+    ...(staticClient
+      ? [
+          'const serveStatic = staticMiddleware({ dir: fileURLToPath(new URL("../client", import.meta.url)) });',
+        ]
+      : []),
+    ...(ssrEntry
+      ? [
+          'const ssrFetch = (req) => (typeof ssrEntry === "function" ? ssrEntry(req) : ssrEntry.fetch(req));',
+        ]
+      : []),
+  ];
+  const fallbackBody =
+    staticClient && ssrEntry
+      ? "const fallback = (req) => serveStatic(req, () => ssrFetch(req));"
+      : staticClient
+        ? 'const fallback = (req, res = new FastResponse("Not Found", { status: 404 })) => serveStatic(req, () => res);'
+        : "const fallback = ssrFetch;";
+  const serveBlock = !hasFallback
+    ? "serve(trelonApp);"
+    : basePath
+      ? `const base = ${JSON.stringify(basePath)};\nconst matchBase = (req) => {\n  const p = new URL(req.url).pathname;\n  return p === base || p.startsWith(\`\${base}/\`);\n};\n${fallbackBody}\n\nserve({\n  fetch: (req) => (matchBase(req) ? trelonApp.fetch(req) : fallback(req)),\n});`
+      : `${fallbackBody}\n\nserve({\n  fetch: async (req) => {\n    const res = await trelonApp.fetch(req);\n    return res.status === 404 ? fallback(req, res) : res;\n  },\n});`;
+  const body = `${setup.join("\n")}\n\nexport { trelonApp as app };\n${serveBlock}`;
+
+  return renderEntry(
     routesImport,
     host,
-    serveImports: ["FastResponse", "serve"],
-    body: "globalThis.Response = FastResponse;\n\nexport { trelonApp as app };\nserve(trelonApp);",
-  });
+    body,
+    ["FastResponse", "serve"],
+    staticClient ? ["staticMiddleware"] : [],
+    [
+      ...(staticClient ? ['import { fileURLToPath } from "node:url";'] : []),
+      ...(ssrEntry ? [`import ssrEntry from "${toPosix(ssrEntry)}";`] : []),
+    ],
+  );
 }
 
-export function nitroStandaloneAppSource(routesImport: string, host?: HostImport): string {
-  return renderEntry({
+export const nitroStandaloneAppSource = (routesImport: string, host?: HostImport): string =>
+  renderEntry(
     routesImport,
     host,
-    serveImports: ["FastResponse"],
-    body: `globalThis.Response = FastResponse;
+    `globalThis.Response = FastResponse;\nexport const handler = (req, ...args) => trelonApp.fetch(req, ...args);\nexport function createNitroApp() {\n  return { fetch: handler, captureError: (error) => console.error(error), hooks: undefined };\n}\nexport function initNitroPlugins(app) {\n  return app;\n}\nexport const app = trelonApp;\nexport default app;`,
+    ["FastResponse"],
+  );
 
-export const handler = (req, ...args) => trelonApp.fetch(req, ...args);
-
-export function createNitroApp() {
-  return {
-    fetch: handler,
-    captureError: (error) => console.error(error),
-    hooks: undefined,
-  };
-}
-
-export function initNitroPlugins(app) {
-  return app;
-}
-
-export const app = trelonApp;
-export default app;`,
-  });
-}
-
-export function nitroHandlerSource(routesImport: string, host?: HostImport): string {
-  return renderEntry({
-    routesImport,
-    host,
-    body: "export default (event) => trelonApp.fetch(event.req);",
-  });
-}
+export const nitroHandlerSource = (routesImport: string, host?: HostImport): string =>
+  renderEntry(routesImport, host, "export default (event) => trelonApp.fetch(event.req);");
 
 export const NITRO_ROUTING_STUB_SOURCE = [
   "export const findRouteRules = () => ({});",
@@ -97,20 +104,22 @@ export const NITRO_ROUTING_STUB_SOURCE = [
 ].join("\n");
 
 /** Host imports inside the output directory are relative so the shim stays relocatable. */
-export function relativeHostImport(
+export const relativeHostImport = (
   host: HostServerInfo | null,
   fromDir: string,
   importExt: string,
-): HostImport | undefined {
-  return host
+): HostImport | undefined =>
+  host
     ? { type: host.type, specifier: formatRelativeImport(fromDir, host.path, importExt) }
     : undefined;
-}
 
-export function absoluteHostImport(host: HostServerInfo | null): HostImport | undefined {
-  return host ? { type: host.type, specifier: host.path } : undefined;
-}
+export const absoluteHostImport = (host: HostServerInfo | null): HostImport | undefined =>
+  host ? { type: host.type, specifier: host.path } : undefined;
 
-export function emitServeShim(shimPath: string, routesImport: string, host?: HostImport): void {
-  writeIfChanged(shimPath, serveShimSource(routesImport, host));
+export function emitServeShim(
+  shimPath: string,
+  routesImport: string,
+  options: ServeShimOptions = {},
+): void {
+  writeIfChanged(shimPath, serveShimSource(routesImport, options));
 }
