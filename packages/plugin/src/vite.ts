@@ -8,7 +8,7 @@ import {
   type ManifestSession,
 } from "@trelon/cli";
 import { sendNodeResponse, toNodeHandler } from "@trelon/router/server/serve/node";
-import { join, resolve } from "pathe";
+import { join, relative, resolve } from "pathe";
 import { isRunnableDevEnvironment, type Plugin, type ViteBuilder, type ViteDevServer } from "vite";
 
 import { readBasePath, type TrelonPluginOptions } from "./core.js";
@@ -41,14 +41,45 @@ const matchesBasePath = (url: string, basePath: string): boolean => {
   return pathname === basePath || pathname.startsWith(`${basePath}/`);
 };
 
-function hasClientEntry(root: string, config: any): boolean {
+function getEnvInput(config: any): string | undefined {
+  const input =
+    config?.build?.rolldownOptions?.input ??
+    config?.build?.rollupOptions?.input ??
+    config?.build?.ssr;
+  if (typeof input === "string") return input;
+  if (Array.isArray(input) && typeof input[0] === "string") return input[0];
+  return undefined;
+}
+
+function hasEnvInput(config: any): boolean {
   return Boolean(
-    config?.environments?.client?.build?.rolldownOptions?.input ||
-    config?.environments?.client?.build?.rollupOptions?.input ||
     config?.build?.rolldownOptions?.input ||
     config?.build?.rollupOptions?.input ||
+    config?.build?.ssr,
+  );
+}
+
+function hasClientEntry(root: string, config: any): boolean {
+  return Boolean(
+    hasEnvInput(config?.environments?.client) ||
+    hasEnvInput(config) ||
     existsSync(join(root, "index.html")),
   );
+}
+
+const isServerEnv = (name: string, config: any): boolean =>
+  name !== "trelon" &&
+  (config?.consumer === "server" || (config?.consumer === undefined && name !== "client"));
+
+function hasServerEnvEntry(config: any): boolean {
+  const envs = config?.environments;
+  if (!envs || typeof envs !== "object") return false;
+  return Object.entries(envs).some(([name, env]) => isServerEnv(name, env) && hasEnvInput(env));
+}
+
+function toPosixRelative(fromDir: string, toFile: string): string {
+  const rel = relative(fromDir, toFile).replaceAll("\\", "/");
+  return rel.startsWith(".") ? rel : `./${rel}`;
 }
 
 function invalidateManifest(server: ViteDevServer, manifestFile: string): void {
@@ -66,7 +97,11 @@ export function trelon(options: TrelonPluginOptions = {}): TrelonVitePlugin {
   let viteServer: ViteDevServer | undefined;
   let nitroMode = false;
   let clientEnabled = false;
+  let apiOnly = false;
+  let buildOutDir = "dist";
   let buildGenerated = false;
+  let ssrImport: string | undefined;
+  const builtServerEntries = new Map<string, string>();
   let devHandler: Promise<DevMiddleware | undefined> | undefined;
 
   const getSession = () =>
@@ -91,20 +126,23 @@ export function trelon(options: TrelonPluginOptions = {}): TrelonVitePlugin {
     }
   }
 
-  async function emitShim(): Promise<string> {
+  async function emitShim(
+    overrides: { staticClient?: boolean; ssrEntry?: string | undefined } = {},
+  ): Promise<string> {
     const { config, paths } = await getSession().load();
     const shimPath = join(paths.outputDir, "serve.ts");
-    const host = relativeHostImport(
-      detectHostServer(paths.serverDir, root, options.serverEntry),
-      paths.outputDir,
-      config.importExt,
-    );
+    const hostInfo = detectHostServer(paths.serverDir, root, options.serverEntry);
+    const host = relativeHostImport(hostInfo, paths.outputDir, config.importExt);
+    const staticClient = overrides.staticClient ?? clientEnabled;
+    const basePath = hostInfo ? "" : readBasePath(paths.appFile);
     emitServeShim(
       shimPath,
       formatRelativeImport(paths.outputDir, paths.manifestFile, config.importExt),
       {
         host,
-        staticClient: clientEnabled,
+        staticClient,
+        ssrEntry: overrides.ssrEntry,
+        basePath: basePath || undefined,
       },
     );
     return shimPath;
@@ -150,58 +188,125 @@ export function trelon(options: TrelonPluginOptions = {}): TrelonVitePlugin {
       setup: (nitro: any) => setupTrelonNitro(nitro, { ...options, session: getSession() }),
     },
 
-    async config(userConfig, env) {
-      viteCommand = env.command;
-      if (!options.cwd && userConfig.root && resolve(userConfig.root) !== root) {
-        root = resolve(userConfig.root);
-        session = undefined;
-      }
-      nitroMode = hasNitroPlugin(userConfig);
-      clientEnabled = hasClientEntry(root, userConfig);
-      if (env.command !== "build" || nitroMode) return;
+    config: {
+      order: "post",
+      async handler(userConfig, env) {
+        viteCommand = env.command;
+        if (!options.cwd && userConfig.root && resolve(userConfig.root) !== root) {
+          root = resolve(userConfig.root);
+          session = undefined;
+        }
+        nitroMode = hasNitroPlugin(userConfig);
+        clientEnabled = hasClientEntry(root, userConfig);
+        apiOnly = !clientEnabled && !hasServerEnvEntry(userConfig);
+        buildOutDir = userConfig.build?.outDir ?? "dist";
+        ssrImport = undefined;
+        builtServerEntries.clear();
+        if (env.command !== "build" || nitroMode) return;
 
-      const outDir = userConfig.build?.outDir ?? "dist";
-      const trelonBuild = {
-        outDir: resolve(root, outDir, "server"),
-        emptyOutDir: true,
-        ssr: await emitShim(),
-        rolldownOptions: {
-          external: [/^@trelon\/router\/server(?:\/.*)?$/],
-          output: { entryFileNames: "serve.mjs" },
-        },
-      };
+        const trelonBuild = {
+          outDir: resolve(root, buildOutDir, "server"),
+          emptyOutDir: true,
+          ssr: await emitShim(),
+          rolldownOptions: {
+            external: [/^@trelon\/router\/server(?:\/.*)?$/],
+            output: { entryFileNames: "serve.mjs" },
+          },
+        };
 
-      return {
-        builder: {},
-        // Programmatic `vite.build()` runs legacy single-env mode, so API-only apps mirror the server build at top level.
-        ...(clientEnabled ? {} : { build: trelonBuild }),
-        environments: {
-          ...(clientEnabled
-            ? {
-                client: {
-                  build: {
-                    outDir: resolve(root, outDir, "client"),
-                    emptyOutDir: true,
-                    manifest: true,
+        return {
+          builder: {},
+          // Programmatic `vite.build()` runs legacy single-env mode, so API-only apps mirror the server build at top level.
+          ...(apiOnly ? { build: trelonBuild } : {}),
+          environments: {
+            ...(clientEnabled
+              ? {
+                  client: {
+                    build: {
+                      outDir: resolve(root, buildOutDir, "client"),
+                      emptyOutDir: true,
+                      manifest: true,
+                    },
                   },
-                },
-              }
-            : {}),
-          trelon: { consumer: "server", build: trelonBuild },
-        },
-      };
+                }
+              : {}),
+            trelon: { consumer: "server", build: trelonBuild },
+          },
+        };
+      },
+    },
+
+    configEnvironment: {
+      order: "post",
+      handler(name, envConfig) {
+        if (viteCommand !== "build" || nitroMode || apiOnly || !isServerEnv(name, envConfig)) {
+          return;
+        }
+        return {
+          build: {
+            outDir: resolve(root, buildOutDir, name),
+            emptyOutDir: true,
+          },
+        };
+      },
+    },
+
+    resolveId: {
+      order: "pre",
+      handler(id) {
+        if (this.environment.name === "trelon" && ssrImport && id === ssrImport) {
+          return { id, external: true };
+        }
+      },
+    },
+
+    generateBundle(_options, bundle) {
+      if (viteCommand !== "build" || nitroMode || apiOnly) return;
+      const env = this.environment;
+      if (!isServerEnv(env.name, env.config)) return;
+
+      const chunks = Object.values(bundle).filter(
+        (item): item is Extract<typeof item, { type: "chunk" }> =>
+          item.type === "chunk" && item.isEntry,
+      );
+      if (chunks.length === 0) return;
+
+      const configured = getEnvInput(env.config);
+      const configuredAbs = configured ? resolve(env.config.root, configured) : undefined;
+      const entry =
+        (configuredAbs
+          ? chunks.find(
+              (chunk) => chunk.facadeModuleId && resolve(chunk.facadeModuleId) === configuredAbs,
+            )
+          : undefined) ?? chunks[0]!;
+      builtServerEntries.set(
+        env.name,
+        resolve(env.config.root, env.config.build.outDir, entry.fileName),
+      );
     },
 
     async buildApp(builder: ViteBuilder) {
       if (nitroMode || hasNitroPlugin(builder.config)) return;
       try {
-        const targets = Object.entries(builder.environments)
-          .filter(([name, env]) => name !== "trelon" && !env.isBuilt)
-          .filter(([, env]) => clientEnabled || env.config.build.rolldownOptions?.input)
-          .map(([, env]) => env);
+        const targets = apiOnly
+          ? []
+          : Object.entries(builder.environments)
+              .filter(([name, env]) => name !== "trelon" && !env.isBuilt)
+              .filter(
+                ([name, env]) => (name === "client" && clientEnabled) || hasEnvInput(env.config),
+              )
+              .map(([, env]) => env);
         await Promise.all(targets.map((env) => builder.build(env)));
-        if (builder.environments.trelon && !builder.environments.trelon.isBuilt) {
-          await builder.build(builder.environments.trelon);
+
+        const trelonEnv = builder.environments.trelon;
+        if (trelonEnv && !trelonEnv.isBuilt) {
+          const ssrEntryAbs =
+            builtServerEntries.get("ssr") ?? builtServerEntries.values().next().value;
+          const trelonOutDir = resolve(trelonEnv.config.root, trelonEnv.config.build.outDir);
+          ssrImport = ssrEntryAbs ? toPosixRelative(trelonOutDir, ssrEntryAbs) : undefined;
+          const hasBuiltClient = Boolean(builder.environments.client?.isBuilt);
+          await emitShim({ staticClient: hasBuiltClient, ssrEntry: ssrImport });
+          await builder.build(trelonEnv);
         }
       } finally {
         await disposeSession();

@@ -170,6 +170,16 @@ describe("@trelon/plugin core & adapters", () => {
       const fetchCode = serveShimSource(manifest, { host: fetchHost });
       expect(fetchCode).toContain("mountFetchHost(trelonApp, hostEntry);");
       expect(fetchCode).not.toContain("serve/node");
+
+      const ssrCode = serveShimSource(manifest, {
+        staticClient: true,
+        ssrEntry: "../ssr/server.js",
+        basePath: "/api",
+      });
+      expect(ssrCode).toContain('import ssrEntry from "../ssr/server.js";');
+      expect(ssrCode).toContain('const base = "/api";');
+      expect(ssrCode).toContain("serveStatic(req, () => ssrFetch(req))");
+      expect(ssrCode).toContain("matchBase(req) ? trelonApp.fetch(req) : fallback(req)");
     });
 
     it.each([

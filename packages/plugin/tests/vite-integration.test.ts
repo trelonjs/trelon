@@ -376,6 +376,62 @@ export default t.get("/one").handler(() => Response.json({ version: greeting() }
     expect(serveShim).toContain('new URL("../client", import.meta.url)');
   });
 
+  it("isolates a built SSR environment into dist/ssr and wires fallback into serve.mjs", async () => {
+    mkdirSync(join(tempDir, "src", "routes"), { recursive: true });
+    writeFileSync(
+      join(tempDir, "src", "trelon.ts"),
+      'import { defineTrelon } from "@trelon/router";\nexport default defineTrelon().basePath("/api");\n',
+      "utf-8",
+    );
+    writeFileSync(
+      join(tempDir, "src", "routes", "hello.get.ts"),
+      'import { t } from "@trelon/router";\nexport default t.get("/hello").handler(() => Response.json({ ok: true }));',
+      "utf-8",
+    );
+    writeFileSync(
+      join(tempDir, "src", "ssr-entry.ts"),
+      'export default { fetch: () => new Response("ssr-ok") };\n',
+      "utf-8",
+    );
+
+    const mockFramework = {
+      name: "mock-meta-framework",
+      config() {
+        return {
+          environments: {
+            ssr: {
+              consumer: "server" as const,
+              build: {
+                outDir: join(tempDir, "dist", "server"),
+                rolldownOptions: {
+                  input: join(tempDir, "src", "ssr-entry.ts"),
+                  output: { entryFileNames: "server.js" },
+                },
+              },
+            },
+          },
+        };
+      },
+    };
+
+    const builder = await createBuilder(
+      getViteConfig({
+        plugins: [trelon({ cwd: tempDir }), mockFramework],
+        build: { outDir: join(tempDir, "dist") },
+      }),
+    );
+    await builder.buildApp();
+
+    const ssrOut = join(tempDir, "dist", "ssr", "server.js");
+    const serveOut = join(tempDir, "dist", "server", "serve.mjs");
+    expect(existsSync(ssrOut)).toBe(true);
+    expect(existsSync(serveOut)).toBe(true);
+    const serveCode = readFileSync(serveOut, "utf-8");
+    expect(serveCode).toContain('"../ssr/server.js"');
+    expect(serveCode).toContain('"/api"');
+    expect(serveCode).toContain("ssrFetch");
+  });
+
   it("still works with plain vite build() for standalone API apps", async () => {
     writeFileSync(
       join(tempDir, "src", "routes", "ping.get.ts"),
