@@ -1,6 +1,6 @@
 {
   "name": "@trelon/cli",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "Unified CLI: scanning and manifest code generation for Trelon",
   "keywords": [
     "api-routes",

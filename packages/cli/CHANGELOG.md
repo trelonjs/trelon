@@ -1,5 +1,24 @@
 # @trelon/cli
 
+## 0.5.2
+
+### Patch Changes
+
+- fea0090: Auto-fix mismatched route/layout paths, HTTP verbs, and `t.any` methods arguments in watch/dev mode and via `trelon generate --fix`. Replaces dynamic path expressions with a warning in fix mode, and leaves non-route builders (such as `t.middleware` and `t.hono`) unchanged with a diagnostic.
+- 07516b1: Collapse manifest lifecycle orchestration into `createManifestSession()` and `shouldRegenerateFile()` in `@trelon/cli`:
+
+  - **Breaking (`@trelon/cli`)**: Replace `createManifestRunner()` / `ManifestRunner` and `watchRoutes()` / `WatchRoutesOptions` with `createManifestSession()` (owning config loading, plugin `buildStart`/`generate`/`buildEnd` barriers, watch/plugin debouncing, chokidar watching, and deterministic idempotent `dispose()`) and `shouldRegenerateFile()`.
+  - **Fix (`@trelon/cli`)**: Route external `watcher.close()` through `dispose()` because `chokidar` v6 calls `removeAllListeners()` inside `close()` and never emits a `"close"` event. Ensure `dispose()` waits for in-flight `buildStart` and plugin `generate()` work before invoking `buildEnd()`, and dispose on CLI watch startup failures.
+  - **Fix (`@trelon/plugin`)**: Reuse `shouldRegenerateFile()` across Vite/unplugin so `-`-prefixed paths inside `routesDir` no longer trigger regeneration. Register Nitro's `close` hook before initial generation so `buildEnd()` runs if initial generation fails after `buildStart()`.
+
+- fb751ab: Disambiguate colliding public names (no backward-compatibility aliases) and type internal request-context handoff:
+
+  - **Breaking (`@trelon/cli`, `@trelon/openapi`, `@trelon/mcp`):** Rename `TrelonPlugin` to `TrelonBuildPlugin` to distinguish build-time plugins from `TrelonRuntimePlugin`.
+  - **Breaking (`@trelon/cli`, `@trelon/plugin`):** Rename the boolean `server` option in `trelon.config.ts` and `TrelonPluginOptions` to `serve` to distinguish it from `serverDir` and Nitro's `standalone`.
+  - **Internal (`@trelon/router`):** Rename `src/server/context.ts` to `src/server/boot.ts` and type internal request-context handoff across `app.ts`, `pipeline.ts`, and `layout.ts` with `InternalRequestContext` while keeping all fast paths allocation-neutral.
+
+- 0c5a4d0: Move layout parent-key derivation from `render.ts` into `paths.ts` as `deriveLayoutParentKeys` (re-exported from `@trelon/cli/codegen`), keeping generated `routes.gen.ts` output unchanged.
+
 ## 0.5.1
 
 No changes in this release.
