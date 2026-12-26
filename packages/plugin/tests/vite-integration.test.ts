@@ -363,6 +363,8 @@ export default t.get("/one").handler(() => Response.json({ version: greeting() }
         build: { outDir: join(tempDir, "dist") },
       }),
     );
+    expect(builder.environments.trelon).toBeDefined();
+    expect(builder.environments.ssr?.config.build.ssr).toBeFalsy();
     await builder.buildApp();
 
     expect(existsSync(join(tempDir, "dist", "client", "index.html"))).toBe(true);

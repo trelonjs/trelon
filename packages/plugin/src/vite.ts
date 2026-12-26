@@ -161,7 +161,7 @@ export function trelon(options: TrelonPluginOptions = {}): TrelonVitePlugin {
       if (env.command !== "build" || nitroMode) return;
 
       const outDir = userConfig.build?.outDir ?? "dist";
-      const ssrBuild = {
+      const trelonBuild = {
         outDir: resolve(root, outDir, "server"),
         emptyOutDir: true,
         ssr: await emitShim(),
@@ -173,8 +173,8 @@ export function trelon(options: TrelonPluginOptions = {}): TrelonVitePlugin {
 
       return {
         builder: {},
-        // Programmatic `vite.build()` runs legacy single-env mode, so API-only apps mirror SSR at top level.
-        ...(clientEnabled ? {} : { build: ssrBuild }),
+        // Programmatic `vite.build()` runs legacy single-env mode, so API-only apps mirror the server build at top level.
+        ...(clientEnabled ? {} : { build: trelonBuild }),
         environments: {
           ...(clientEnabled
             ? {
@@ -187,7 +187,7 @@ export function trelon(options: TrelonPluginOptions = {}): TrelonVitePlugin {
                 },
               }
             : {}),
-          ssr: { consumer: "server", build: ssrBuild },
+          trelon: { consumer: "server", build: trelonBuild },
         },
       };
     },
@@ -196,12 +196,12 @@ export function trelon(options: TrelonPluginOptions = {}): TrelonVitePlugin {
       if (nitroMode || hasNitroPlugin(builder.config)) return;
       try {
         const targets = Object.entries(builder.environments)
-          .filter(([name, env]) => name !== "ssr" && !env.isBuilt)
+          .filter(([name, env]) => name !== "trelon" && !env.isBuilt)
           .filter(([, env]) => clientEnabled || env.config.build.rolldownOptions?.input)
           .map(([, env]) => env);
         await Promise.all(targets.map((env) => builder.build(env)));
-        if (builder.environments.ssr && !builder.environments.ssr.isBuilt) {
-          await builder.build(builder.environments.ssr);
+        if (builder.environments.trelon && !builder.environments.trelon.isBuilt) {
+          await builder.build(builder.environments.trelon);
         }
       } finally {
         await disposeSession();
