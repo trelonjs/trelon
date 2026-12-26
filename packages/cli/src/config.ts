@@ -17,7 +17,7 @@ export {
   type TrelonConfig,
   type TrelonConfigExport,
   type TrelonPaths,
-  type TrelonPlugin,
+  type TrelonBuildPlugin,
 } from "./config-shared.js";
 
 const CONFIG_FILE_NAMES = [

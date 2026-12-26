@@ -44,7 +44,7 @@ export default t
 Subpath exports:
 
 - `@trelon/openapi` — `openapi`, `openapi.hide()`, and metadata types
-- `@trelon/openapi/plugin` — `openapi(options?)` `TrelonPlugin` and `generateOpenApi()`
+- `@trelon/openapi/plugin` — `openapi(options?)` `TrelonBuildPlugin` and `generateOpenApi()`
 - `@trelon/openapi/runtime` — `serveOpenApi(document, options?)` for manual runtime mounting
 
 ## Documentation

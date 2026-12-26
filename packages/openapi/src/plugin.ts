@@ -1,7 +1,7 @@
 import { existsSync, rmSync } from "node:fs";
 import { Worker } from "node:worker_threads";
 
-import { writeIfChanged, type TrelonPlugin } from "@trelon/cli";
+import { writeIfChanged, type TrelonBuildPlugin } from "@trelon/cli";
 import type { OpenAPIV3_1 } from "openapi-types";
 import { join } from "pathe";
 import type ts from "typescript";
@@ -146,9 +146,9 @@ function createWorkerClient() {
 }
 
 /**
- * Creates the `@trelon/openapi` `TrelonPlugin` for `trelon.config.ts`.
+ * Creates the `@trelon/openapi` `TrelonBuildPlugin` for `trelon.config.ts`.
  */
-export function openapi(options: OpenApiOptions = {}): TrelonPlugin {
+export function openapi(options: OpenApiOptions = {}): TrelonBuildPlugin {
   let cachedProgram: ts.Program | undefined;
   let active = false;
   const workerClient = createWorkerClient();

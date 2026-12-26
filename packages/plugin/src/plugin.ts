@@ -17,7 +17,7 @@ import { detectHostServer, mountHost } from "./host.js";
 import { setupTrelonNitro } from "./nitro-setup.js";
 
 export interface TrelonPluginOptions {
-  server?: boolean | undefined;
+  serve?: boolean | undefined;
   serverEntry?: string | undefined;
   cwd?: string | undefined;
   config?: string | undefined;
@@ -57,7 +57,7 @@ export function isServerMode({
   config: ResolvedTrelonConfig;
   viteConfig?: unknown;
 }): boolean {
-  return options.server ?? config.server ?? !detectFullStack(viteConfig);
+  return options.serve ?? config.serve ?? !detectFullStack(viteConfig);
 }
 
 // Requests Vite itself serves (HMR client, module graph, deps, `?import`-style queries).

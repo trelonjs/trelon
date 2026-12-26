@@ -51,7 +51,7 @@ Key options (`McpPluginOptions`):
 Subpath exports:
 
 - `@trelon/mcp` — `mcp.tool(...)`, `mcp.hide()`, `getMcpToolMeta()`, `MCP_META_KEY` (zero runtime dependency on `@modelcontextprotocol/server`).
-- `@trelon/mcp/plugin` — `mcp(options?)` `TrelonPlugin` for `trelon.config.ts`.
+- `@trelon/mcp/plugin` — `mcp(options?)` `TrelonBuildPlugin` for `trelon.config.ts`.
 - `@trelon/mcp/runtime` — `serveMcp(options?)` runtime plugin and `McpRegistrar` for manual HTTP or stdio servers.
 
 ---

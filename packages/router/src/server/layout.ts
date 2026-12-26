@@ -1,6 +1,5 @@
-import type { Context } from "hono";
-
 import type { MiddlewareDefinition, MiddlewareHandler, RouteDefinition } from "../types.js";
+import { getHonoContext } from "./request-context.js";
 import type { RouteManifest } from "./types.js";
 import { hasSchemas, validateSchemas } from "./validation.js";
 
@@ -15,7 +14,7 @@ export function resolveMiddleware(mw: MiddlewareDefinition): MiddlewareHandler {
     const schemas = mw.schemas!;
     const handler = mw.handler;
     return (cx, next) => {
-      const honoContext = (cx.ctx as Record<string, unknown>).context as Context | undefined;
+      const honoContext = getHonoContext(cx.ctx);
       const invoke = () =>
         handler({ ...cx, params: cx.req.params, query: cx.req.query } as any, next);
       const validation = validateSchemas(schemas, cx.req, honoContext);

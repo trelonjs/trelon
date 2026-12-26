@@ -258,7 +258,7 @@ export default t.get("/greet").handler(() => Response.json({ version: greeting()
     );
   });
 
-  it("passing server: false disables dev connect middleware interception but preserves generation and watch", async () => {
+  it("passing serve: false disables dev connect middleware interception but preserves generation and watch", async () => {
     const routeContent = `
 import { t } from "@trelon/router";
 export default t.get("/ping").handler(() => Response.json({ pong: true }));
@@ -267,7 +267,7 @@ export default t.get("/ping").handler(() => Response.json({ pong: true }));
 
     server = await createServer(
       getViteConfig({
-        plugins: [trelon({ cwd: tempDir, server: false })],
+        plugins: [trelon({ cwd: tempDir, serve: false })],
       }),
     );
 
@@ -357,8 +357,8 @@ export default t.get("/ping").handler(() => Response.json({ pong: true }));
     try {
       server = await createServer(
         getViteConfig({
-          // Explicit server: true to force registration of middleware
-          plugins: [trelon({ cwd: tempDir, server: true }), mockFullstackEnvPlugin],
+          // Explicit serve: true to force registration of middleware
+          plugins: [trelon({ cwd: tempDir, serve: true }), mockFullstackEnvPlugin],
         }),
       );
 

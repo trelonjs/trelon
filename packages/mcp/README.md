@@ -54,7 +54,7 @@ export default t
 Subpath exports:
 
 - `@trelon/mcp` — `mcp.tool(...)`, `mcp.hide()`, `getMcpToolMeta()`, `MCP_META_KEY`, and metadata types
-- `@trelon/mcp/plugin` — `mcp(options?)` `TrelonPlugin` for `trelon.config.ts`
+- `@trelon/mcp/plugin` — `mcp(options?)` `TrelonBuildPlugin` for `trelon.config.ts`
 - `@trelon/mcp/runtime` — `serveMcp(options?)` runtime plugin and `McpRegistrar` for custom HTTP or stdio servers
 
 ## License

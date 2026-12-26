@@ -35,7 +35,7 @@ afterEach(() => {
   }
 });
 
-describe("TrelonPlugin execution", () => {
+describe("TrelonBuildPlugin execution", () => {
   it("runs buildStart before routes.gen.ts and runs generate after without rewriting routes.gen.ts", async () => {
     const cwd = makeTempProject();
     const order: string[] = [];

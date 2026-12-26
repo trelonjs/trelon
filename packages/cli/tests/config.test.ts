@@ -50,18 +50,18 @@ describe("cli config", () => {
   });
 
   it.each([
-    ["trelon.config.ts", "export default { routesDir: 'ts-routes', server: false };"],
-    ["trelon.config.js", "export default { routesDir: 'ts-routes', server: false };"],
-    ["trelon.config.mjs", "export default { routesDir: 'ts-routes', server: false };"],
-    ["trelon.config.cjs", "module.exports = { routesDir: 'ts-routes', server: false };"],
-    ["trelon.config.ts", "export default async () => ({ routesDir: 'ts-routes', server: false });"],
+    ["trelon.config.ts", "export default { routesDir: 'ts-routes', serve: false };"],
+    ["trelon.config.js", "export default { routesDir: 'ts-routes', serve: false };"],
+    ["trelon.config.mjs", "export default { routesDir: 'ts-routes', serve: false };"],
+    ["trelon.config.cjs", "module.exports = { routesDir: 'ts-routes', serve: false };"],
+    ["trelon.config.ts", "export default async () => ({ routesDir: 'ts-routes', serve: false });"],
   ])("loads %s", async (fileName, source) => {
     writeFileSync(join(tempDir, fileName), source, "utf-8");
 
     const loaded = await loadConfig(tempDir);
     expect(loaded).toMatchObject({
       routesDir: "ts-routes",
-      server: false,
+      serve: false,
       outputDir: ".trelon",
       configFile: join(tempDir, fileName),
     });

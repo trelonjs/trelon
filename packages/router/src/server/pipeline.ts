@@ -10,6 +10,7 @@ import type {
   RouteSchemas,
   TrelonRequest,
 } from "../types.js";
+import type { InternalRequestContext } from "./request-context.js";
 import {
   hasSchemas,
   validateSchemas,
@@ -22,7 +23,7 @@ export const EMPTY_STATE: Record<string, unknown> = Object.freeze({});
 export const EMPTY_SERVICES: Record<string, unknown> = Object.freeze({});
 
 function syncCtxState(
-  ctx: Record<string, unknown>,
+  ctx: InternalRequestContext,
   state: Record<string, unknown>,
   services?: Record<string, unknown> | undefined,
 ): void {
@@ -30,7 +31,7 @@ function syncCtxState(
   ctx.services = services ?? EMPTY_SERVICES;
 }
 
-function resetCtxState(ctx: Record<string, unknown>): void {
+function resetCtxState(ctx: InternalRequestContext): void {
   if (ctx.state !== EMPTY_STATE || ctx.services !== EMPTY_SERVICES) {
     syncCtxState(ctx, EMPTY_STATE);
   }
@@ -136,7 +137,7 @@ function compileTerminalExecutor(
 /** Builds one layer's handler arguments; provided services spread last so they win name collisions. */
 function layerArgs(
   req: TrelonRequest,
-  ctx: Record<string, unknown>,
+  ctx: InternalRequestContext,
   state: Record<string, unknown>,
   services?: Record<string, unknown> | undefined,
 ): Record<string, unknown> {
@@ -187,7 +188,7 @@ export function createPipeline(
   routeSchemas?: RouteSchemas | undefined,
   responseOptions?: ResponseOptions | undefined,
   onReject?: ((err: unknown) => Response) | undefined,
-): (req: TrelonRequest, ctx: Record<string, unknown>) => Response | Promise<Response> {
+): (req: TrelonRequest, ctx: InternalRequestContext) => Response | Promise<Response> {
   const hasRouteSchemas = hasSchemas(routeSchemas);
   const responseValidationEnabled = shouldValidateResponse(responseOptions, routeSchemas);
   const executeTerminal = compileTerminalExecutor(
@@ -201,7 +202,7 @@ export function createPipeline(
     if (!hasRouteSchemas && !responseValidationEnabled) {
       return function executeDirect(
         req: TrelonRequest,
-        ctx: Record<string, unknown>,
+        ctx: InternalRequestContext,
       ): Response | Promise<Response> {
         resetCtxState(ctx);
         const res = terminalHandler(layerArgs(req, ctx, EMPTY_STATE) as any);
@@ -216,7 +217,7 @@ export function createPipeline(
     if (!hasRouteSchemas) {
       return function executeDirectWithResponseValidation(
         req: TrelonRequest,
-        ctx: Record<string, unknown>,
+        ctx: InternalRequestContext,
       ): Response | Promise<Response> {
         resetCtxState(ctx);
         const res = executeTerminal(layerArgs(req, ctx, EMPTY_STATE));
@@ -226,9 +227,9 @@ export function createPipeline(
 
     return function executeDirectWithSchemas(
       req: TrelonRequest,
-      ctx: Record<string, unknown>,
+      ctx: InternalRequestContext,
     ): Response | Promise<Response> {
-      const honoContext = ctx.context as Context | undefined;
+      const honoContext = ctx.context;
       resetCtxState(ctx);
       const outcome = validateSchemasResult(routeSchemas, req, honoContext);
       if (outcome instanceof Promise) {
@@ -266,13 +267,13 @@ export function createPipeline(
     const checkResponse = checkMiddlewareResponses[0]!;
     return function executeSingleMiddleware(
       req: TrelonRequest,
-      ctx: Record<string, unknown>,
+      ctx: InternalRequestContext,
     ): Promise<Response> {
       const next = makeNext(
         (nextState) => {
           const state = nextState ?? EMPTY_STATE;
           if (nextState) {
-            (ctx as any).state = nextState;
+            ctx.state = nextState;
           }
           return runTerminal(layerArgs(req, ctx, state));
         },
@@ -299,12 +300,12 @@ export function createPipeline(
   // Composed Onion Pipeline for multi-middleware routes
   return function executePipeline(
     req: TrelonRequest,
-    ctx: Record<string, unknown>,
+    ctx: InternalRequestContext,
   ): Promise<Response> {
     let currentState: Record<string, unknown> = EMPTY_STATE;
     let currentServices: Record<string, unknown> = EMPTY_SERVICES;
     let hasServices = false;
-    const honoContext = ctx.context as Context | undefined;
+    const honoContext = ctx.context;
 
     function dispatch(
       index: number,

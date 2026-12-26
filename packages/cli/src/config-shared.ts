@@ -24,7 +24,7 @@ export interface PluginGenerateContext {
   readonly watch: boolean;
 }
 
-export interface TrelonPlugin {
+export interface TrelonBuildPlugin {
   readonly name: string;
   /** Runs once per runner session before the first `routes.gen.ts` is emitted. */
   buildStart?(
@@ -37,26 +37,26 @@ export interface TrelonPlugin {
 }
 
 export interface TrelonConfig {
-  server?: boolean | undefined;
+  serve?: boolean | undefined;
   serverDir?: string | undefined;
   routesDir?: string | undefined;
   outputDir?: string | undefined;
   app?: string | undefined;
   /** Import suffix in generated code: `true` -> `.js`, `false` -> none, string -> custom. */
   extension?: boolean | string | undefined;
-  plugins?: readonly TrelonPlugin[] | undefined;
+  plugins?: readonly TrelonBuildPlugin[] | undefined;
 }
 
 export type TrelonConfigExport = TrelonConfig | (() => TrelonConfig | Promise<TrelonConfig>);
 
 export interface ResolvedTrelonConfig {
-  server?: boolean | undefined;
+  serve?: boolean | undefined;
   serverDir: string;
   routesDir: string;
   outputDir: string;
   app: string;
   importExt: string;
-  plugins: readonly TrelonPlugin[];
+  plugins: readonly TrelonBuildPlugin[];
   configFile?: string | undefined;
 }
 
@@ -80,7 +80,7 @@ function toImportExt(extension: boolean | string = true): string {
 
 export function resolveConfig(raw: TrelonConfig = {}, configFile?: string): ResolvedTrelonConfig {
   return {
-    server: raw.server,
+    serve: raw.serve,
     serverDir: raw.serverDir ?? "src",
     routesDir: raw.routesDir ?? "routes",
     outputDir: raw.outputDir ?? ".trelon",

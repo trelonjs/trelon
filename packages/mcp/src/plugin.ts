@@ -1,6 +1,6 @@
 import { rmSync } from "node:fs";
 
-import { writeIfChanged, type TrelonPlugin } from "@trelon/cli";
+import { writeIfChanged, type TrelonBuildPlugin } from "@trelon/cli";
 import { join } from "pathe";
 
 import { DEFAULT_MCP_PATH, DEFAULT_SERVER_NAME, DEFAULT_SERVER_VERSION } from "./constants.js";
@@ -53,7 +53,7 @@ export default serveMcp(${JSON.stringify(serveOptions, null, 2)});
 `;
 }
 
-export function mcp(options: McpPluginOptions = {}): TrelonPlugin {
+export function mcp(options: McpPluginOptions = {}): TrelonBuildPlugin {
   return {
     name: "@trelon/mcp",
 

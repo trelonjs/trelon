@@ -5,9 +5,10 @@ import type { Context } from "hono";
 import { UnsupportedMediaTypeError } from "../shared/media.js";
 import { ResponseValidationError, ValidationError } from "../shared/schema.js";
 import type { MiddlewareHandler, TrelonDefinition, TrelonRequest } from "../types.js";
-import { createBootManager } from "./context.js";
+import { createBootManager } from "./boot.js";
 import { resolveMiddlewares } from "./layout.js";
 import { createPipeline, EMPTY_SERVICES, EMPTY_STATE } from "./pipeline.js";
+import { assignMiddlewareRequest, type InternalRequestContext } from "./request-context.js";
 import {
   compileMountPath,
   createMiddlewareRequest,
@@ -27,9 +28,7 @@ function catchResponse(err: unknown): Response {
 function withMiddlewareRequest(handler: MiddlewareHandler, mountPath: string): MiddlewareHandler {
   const compiledMount = compileMountPath(mountPath);
   return (cx, next) => {
-    const req = createMiddlewareRequest(cx.req, compiledMount);
-    (cx as Record<string, unknown>).req = req;
-    (cx as Record<string, unknown>).params = req.params;
+    assignMiddlewareRequest(cx, createMiddlewareRequest(cx.req, compiledMount));
     return handler(cx, next);
   };
 }
@@ -50,7 +49,7 @@ export function createTrelonApp(
   const hasContext = Boolean(contextDef);
   const hasRequestHook = Boolean(contextDef?.request);
 
-  function resolveContextSync(c: Context): Record<string, unknown> | null {
+  function resolveContextSync(c: Context): InternalRequestContext | null {
     if (!hasContext) {
       return { context: c, state: EMPTY_STATE, services: EMPTY_SERVICES };
     }
@@ -63,7 +62,7 @@ export function createTrelonApp(
     return null;
   }
 
-  async function resolveContext(c: Context, req: TrelonRequest): Promise<Record<string, unknown>> {
+  async function resolveContext(c: Context, req: TrelonRequest): Promise<InternalRequestContext> {
     const syncResult = resolveContextSync(c);
     if (syncResult) return syncResult;
 

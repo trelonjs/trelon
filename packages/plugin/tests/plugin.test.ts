@@ -137,9 +137,9 @@ describe("@trelon/plugin core", () => {
     });
 
     it.each([
-      ["the server option", { server: false }, undefined, []],
+      ["the serve option", { serve: false }, undefined, []],
       ["a full-stack framework plugin", {}, undefined, [{ name: "nitro:init" }]],
-      ["trelon.config", {}, "export default { server: false };", []],
+      ["trelon.config", {}, "export default { serve: false };", []],
     ])(
       "emits no shim and no build config when disabled by %s",
       async (_name, options, configSource, plugins) => {
@@ -165,8 +165,8 @@ describe("@trelon/plugin core", () => {
       expect(existsSync(join(outputDir, "serve.ts"))).toBe(false);
     });
 
-    it("lets server: true override full-stack detection", async () => {
-      const plugin = createPlugin({ server: true }, "vite");
+    it("lets serve: true override full-stack detection", async () => {
+      const plugin = createPlugin({ serve: true }, "vite");
 
       const result = await viteConfig(plugin, { plugins: [{ name: "nitro:init" }] });
       await buildStart(plugin);
