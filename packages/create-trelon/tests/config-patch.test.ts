@@ -74,7 +74,9 @@ describe("patchNuxtConfig", () => {
     const patched = patchNuxtConfig(fixture("nuxt", "nuxt.config.ts"));
 
     expect(patched).toMatch(IMPORT_TRELON_VITE);
-    expect(patched).toMatch(/vite: \{\s*plugins: \[trelon\(\{\s*cwd: process\.cwd\(\)\s*\}\)\]/);
+    expect(patched).toMatch(
+      /vite: \{\s*plugins: \[trelon\(\{\s*cwd: process\.cwd\(\),\s*standalone: false,?\s*\}\)\]/,
+    );
     expect(patched).toContain("compatibilityDate");
     expect(patched).toContain("devtools");
   });

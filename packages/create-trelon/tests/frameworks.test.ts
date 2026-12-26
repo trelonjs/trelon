@@ -120,7 +120,7 @@ describe("create-trelon framework scaffolds", () => {
       const { result, read, targetDir } = await scaffold("tanstack-start");
 
       expect(result.preset).toBe("node-server");
-      expect(read("vite.config.ts")).toContain("trelon()");
+      expect(read("vite.config.ts")).toMatch(/trelon\(\{\s*standalone: false,?\s*\}\)/);
       expect(read("vite.config.ts")).toContain("nitro()");
       expect(existsSync(join(targetDir, "nitro.config.ts"))).toBe(true);
       expect(result.devDependencies).toContain("nitro");
@@ -172,7 +172,9 @@ describe("create-trelon framework scaffolds", () => {
         expect.arrayContaining(["dlx", "sv@latest", "create", "--no-install", "--no-add-ons"]),
       );
       expect(result.preset).toBeUndefined();
-      expect(read("vite.config.ts")).toMatch(/plugins: \[\s*trelon\(\),\s*sveltekit\(/);
+      expect(read("vite.config.ts")).toMatch(
+        /plugins: \[\s*trelon\(\{\s*standalone: false,?\s*\}\),\s*sveltekit\(/,
+      );
       expect(read("src/routes/api/[...path]/+server.ts")).toContain(
         "export const fallback: RequestHandler",
       );
@@ -200,7 +202,7 @@ describe("create-trelon framework scaffolds", () => {
       );
       expect(result.preset).toBeUndefined();
       expect(read("vite.config.ts")).toMatch(
-        /plugins: \[trelon\(\), tailwindcss\(\), reactRouter\(\)\]/,
+        /plugins: \[trelon\(\{\s*standalone: false,?\s*\}\), tailwindcss\(\), reactRouter\(\)\]/,
       );
       expect(read("app/routes.ts")).toContain('route("api/*", "routes/api.ts")');
       expect(read("app/routes/api.ts")).toContain("export const action = handle;");

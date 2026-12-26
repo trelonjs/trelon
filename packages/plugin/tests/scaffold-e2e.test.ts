@@ -86,8 +86,8 @@ describe(
       const manifestPath = join(projectDir, "src", ".trelon", "routes.gen.ts");
       expect(existsSync(manifestPath)).toBe(true);
       expect(existsSync(join(projectDir, "src", ".trelon", "serve.ts"))).toBe(true);
-      expect(existsSync(join(projectDir, "dist", "serve.mjs"))).toBe(true);
-      expect(readFileSync(join(projectDir, "dist", "serve.mjs"), "utf-8")).not.toMatch(
+      expect(existsSync(join(projectDir, "dist", "server", "serve.mjs"))).toBe(true);
+      expect(readFileSync(join(projectDir, "dist", "server", "serve.mjs"), "utf-8")).not.toMatch(
         /from\s+["']hono["']/,
       );
 

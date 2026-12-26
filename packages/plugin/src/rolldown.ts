@@ -1,5 +1,5 @@
-import { trelonPlugin, type TrelonPluginOptions } from "./plugin.js";
+import { trelonUnplugin, type TrelonPluginOptions } from "./core.js";
 
-export const trelon = trelonPlugin.rolldown;
+export const trelon = trelonUnplugin.rolldown;
 export default trelon;
 export type { TrelonPluginOptions };

@@ -80,7 +80,7 @@ export default defineConfig({
   outputDir: ".trelon", // relative to serverDir
   app: "trelon.ts", // relative to serverDir
   // extension: true, // true (".js"), false (Next.js/extensionless), or a custom string
-  // serve: true, // emit dist/serve.mjs when running standalone
+  // serve: true, // emit dist/server/serve.mjs (and dist/client) when running standalone
 });
 ```
 
@@ -143,7 +143,7 @@ typechecking, and do it in a `pretypecheck` hook so nobody can forget:
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "start": "node dist/serve.mjs",
+    "start": "node dist/server/serve.mjs",
     "pretypecheck": "trelon generate",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "trelon generate && vitest run"
