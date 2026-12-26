@@ -376,8 +376,13 @@ export default t.get("/one").handler(() => Response.json({ version: greeting() }
     expect(serveShim).toContain('new URL("../client", import.meta.url)');
   });
 
-  it("isolates a built SSR environment into dist/ssr and wires fallback into serve.mjs", async () => {
-    mkdirSync(join(tempDir, "src", "routes"), { recursive: true });
+  it("isolates a built SSR environment into dist/ssr, preserves client -> ssr -> trelon build order, and wires fallback into serve.mjs", async () => {
+    writeFileSync(
+      join(tempDir, "index.html"),
+      '<!doctype html><html><body><script type="module" src="/src/main.ts"></script></body></html>',
+      "utf-8",
+    );
+    writeFileSync(join(tempDir, "src", "main.ts"), 'console.log("client");\n', "utf-8");
     writeFileSync(
       join(tempDir, "src", "trelon.ts"),
       'import { defineTrelon } from "@trelon/router";\nexport default defineTrelon().basePath("/api");\n',
@@ -394,6 +399,7 @@ export default t.get("/one").handler(() => Response.json({ version: greeting() }
       "utf-8",
     );
 
+    const events: string[] = [];
     const mockFramework = {
       name: "mock-meta-framework",
       config() {
@@ -410,7 +416,20 @@ export default t.get("/one").handler(() => Response.json({ version: greeting() }
               },
             },
           },
+          builder: {
+            async buildApp(b: any) {
+              events.push("framework:buildApp");
+              await b.build(b.environments.client);
+              await b.build(b.environments.ssr);
+            },
+          },
         };
+      },
+      buildStart(this: { environment: { name: string } }) {
+        events.push(`start:${this.environment.name}`);
+      },
+      closeBundle(this: { environment: { name: string } }) {
+        events.push(`end:${this.environment.name}`);
       },
     };
 
@@ -422,6 +441,16 @@ export default t.get("/one").handler(() => Response.json({ version: greeting() }
     );
     await builder.buildApp();
 
+    expect(events).toEqual([
+      "framework:buildApp",
+      "start:client",
+      "end:client",
+      "start:ssr",
+      "end:ssr",
+      "start:trelon",
+      "end:trelon",
+    ]);
+
     const ssrOut = join(tempDir, "dist", "ssr", "server.js");
     const serveOut = join(tempDir, "dist", "server", "serve.mjs");
     expect(existsSync(ssrOut)).toBe(true);
@@ -430,6 +459,39 @@ export default t.get("/one").handler(() => Response.json({ version: greeting() }
     expect(serveCode).toContain('"../ssr/server.js"');
     expect(serveCode).toContain('"/api"');
     expect(serveCode).toContain("ssrFetch");
+    expect(serveCode).toContain("handler as default");
+  });
+
+  it("serves built dist/server/serve.mjs in vite preview", async () => {
+    const serverOutDir = join(tempDir, "dist", "server");
+    mkdirSync(serverOutDir, { recursive: true });
+    writeFileSync(
+      join(serverOutDir, "serve.mjs"),
+      `export default {
+  fetch(req) {
+    return Response.json({ preview: true, path: new URL(req.url).pathname });
+  },
+};\n`,
+      "utf-8",
+    );
+
+    const { preview } = await import("vite");
+    const previewServer = await preview({
+      ...getViteConfig({
+        plugins: [trelon({ cwd: tempDir })],
+        build: { outDir: join(tempDir, "dist") },
+        preview: { port: 0 },
+      }),
+    });
+    try {
+      const address = previewServer.httpServer.address();
+      if (!address || typeof address !== "object") throw new Error("expected preview server");
+      const res = await fetch(`http://localhost:${address.port}/api/check`);
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ preview: true, path: "/api/check" });
+    } finally {
+      previewServer.httpServer.close();
+    }
   });
 
   it("still works with plain vite build() for standalone API apps", async () => {

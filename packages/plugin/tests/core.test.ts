@@ -141,10 +141,12 @@ describe("@trelon/plugin core & adapters", () => {
   describe("generated entries", () => {
     const manifest = "./routes.gen.js";
 
-    it("renders API-only serve shim without node-only imports", () => {
+    it("renders API-only serve shim without serve/node or staticMiddleware imports", () => {
       const code = serveShimSource(manifest);
       expect(code).toContain('import { FastResponse, serve } from "@trelon/router/server/serve";');
-      expect(code).toContain("serve(trelonApp);");
+      expect(code).toContain("export default handler;");
+      expect(code).toContain("serve(handler);");
+      expect(code).toContain("pathToFileURL(resolve(process.argv[1])).href === import.meta.url");
       expect(code).not.toContain("serve/node");
       expect(code).not.toContain("staticMiddleware");
     });
@@ -156,7 +158,7 @@ describe("@trelon/plugin core & adapters", () => {
         ".js",
       );
       const code = serveShimSource(manifest, { host: nodeHost, staticClient: true });
-      expect(code).toContain('import { fileURLToPath } from "node:url";');
+      expect(code).toContain('import { fileURLToPath, pathToFileURL } from "node:url";');
       expect(code).toContain("staticMiddleware, mountNodeHost");
       expect(code).toContain('new URL("../client", import.meta.url)');
       expect(code).toContain("mountNodeHost(trelonApp, hostEntry);");

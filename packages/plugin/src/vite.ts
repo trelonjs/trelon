@@ -1,5 +1,6 @@
 import { existsSync, realpathSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { pathToFileURL } from "node:url";
 
 import {
   createManifestSession,
@@ -215,7 +216,7 @@ export function trelon(options: TrelonPluginOptions = {}): TrelonVitePlugin {
         };
 
         return {
-          builder: {},
+          builder: { sharedConfigBuild: true },
           // Programmatic `vite.build()` runs legacy single-env mode, so API-only apps mirror the server build at top level.
           ...(apiOnly ? { build: trelonBuild } : {}),
           environments: {
@@ -285,32 +286,44 @@ export function trelon(options: TrelonPluginOptions = {}): TrelonVitePlugin {
       );
     },
 
-    async buildApp(builder: ViteBuilder) {
-      if (nitroMode || hasNitroPlugin(builder.config)) return;
-      try {
-        const targets = apiOnly
-          ? []
-          : Object.entries(builder.environments)
-              .filter(([name, env]) => name !== "trelon" && !env.isBuilt)
-              .filter(
-                ([name, env]) => (name === "client" && clientEnabled) || hasEnvInput(env.config),
-              )
-              .map(([, env]) => env);
-        await Promise.all(targets.map((env) => builder.build(env)));
+    buildApp: {
+      order: "post",
+      async handler(builder: ViteBuilder) {
+        if (nitroMode || hasNitroPlugin(builder.config)) return;
+        try {
+          const remaining = apiOnly
+            ? []
+            : Object.entries(builder.environments)
+                .filter(([name, env]) => name !== "trelon" && !env.isBuilt)
+                .filter(
+                  ([name, env]) => (name === "client" && clientEnabled) || hasEnvInput(env.config),
+                );
+          const ordered = [
+            ...remaining.filter(([name, env]) => !isServerEnv(name, env.config)),
+            ...remaining.filter(([name, env]) => isServerEnv(name, env.config)),
+          ];
+          await ordered.reduce(
+            (chain, [, env]) =>
+              chain.then(async () => {
+                await builder.build(env);
+              }),
+            Promise.resolve(),
+          );
 
-        const trelonEnv = builder.environments.trelon;
-        if (trelonEnv && !trelonEnv.isBuilt) {
-          const ssrEntryAbs =
-            builtServerEntries.get("ssr") ?? builtServerEntries.values().next().value;
-          const trelonOutDir = resolve(trelonEnv.config.root, trelonEnv.config.build.outDir);
-          ssrImport = ssrEntryAbs ? toPosixRelative(trelonOutDir, ssrEntryAbs) : undefined;
-          const hasBuiltClient = Boolean(builder.environments.client?.isBuilt);
-          await emitShim({ staticClient: hasBuiltClient, ssrEntry: ssrImport });
-          await builder.build(trelonEnv);
+          const trelonEnv = builder.environments.trelon;
+          if (trelonEnv && !trelonEnv.isBuilt) {
+            const ssrEntryAbs =
+              builtServerEntries.get("ssr") ?? builtServerEntries.values().next().value;
+            const trelonOutDir = resolve(trelonEnv.config.root, trelonEnv.config.build.outDir);
+            ssrImport = ssrEntryAbs ? toPosixRelative(trelonOutDir, ssrEntryAbs) : undefined;
+            const hasBuiltClient = Boolean(builder.environments.client?.isBuilt);
+            await emitShim({ staticClient: hasBuiltClient, ssrEntry: ssrImport });
+            await builder.build(trelonEnv);
+          }
+        } finally {
+          await disposeSession();
         }
-      } finally {
-        await disposeSession();
-      }
+      },
     },
 
     async buildStart() {
@@ -360,6 +373,36 @@ export function trelon(options: TrelonPluginOptions = {}): TrelonVitePlugin {
         } catch (error) {
           devHandler = undefined;
           server.ssrFixStacktrace(error as Error);
+          next(error);
+        }
+      });
+    },
+
+    async configurePreviewServer(server) {
+      if (hasNitroPlugin(server.config)) return;
+      const outDir = server.config.build?.outDir ?? "dist";
+      const entryPath = resolve(server.config.root, outDir, "server", "serve.mjs");
+      if (!existsSync(entryPath)) return;
+
+      const mod = await import(pathToFileURL(entryPath).href);
+      const target = mod.default ?? mod.app;
+      const fetchFn =
+        typeof target === "function"
+          ? target
+          : typeof target?.fetch === "function"
+            ? target.fetch.bind(target)
+            : undefined;
+      if (!fetchFn) {
+        throw new Error(
+          `[trelon] Built server entry "${entryPath}" does not export a Fetch handler.`,
+        );
+      }
+
+      const handle = toNodeHandler(fetchFn);
+      server.middlewares.use(async (req, res, next) => {
+        try {
+          await handle(req, res);
+        } catch (error) {
           next(error);
         }
       });
