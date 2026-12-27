@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from "node:fs";
+
 import { createManifestSession, type ManifestSession } from "@trelon/cli";
 import { resolve } from "pathe";
 
@@ -11,6 +13,7 @@ import {
 import { detectHostServer } from "./host.js";
 
 const NITRO_HANDLER_ID = "#trelon/virtual/nitro-handler";
+const NITRO_SPA_HTML_ID = "#trelon/virtual/spa-html";
 const REGISTERED_FLAG = "_trelonHookRegistered";
 
 /** Registers Trelon on a Nitro instance exactly once, even if several integrations ask for it. */
@@ -39,6 +42,15 @@ async function applyTrelonNitro(
   const { paths } = await session.load();
   const findHost = () => detectHostServer(paths.serverDir, cwd, options.serverEntry);
   const hostImport = () => absoluteHostImport(findHost());
+  const readSpaHtml = (): string | undefined => {
+    const built = nitro._pageTemplate?.html?.();
+    if (typeof built === "string") return built;
+    const template = nitro.options.renderer?.template;
+    if (typeof template === "string" && existsSync(template)) {
+      return readFileSync(template, "utf8");
+    }
+    return undefined;
+  };
 
   await session.generate({ scaffold: isDev, fix: isDev, watch: isDev });
 
@@ -47,8 +59,20 @@ async function applyTrelonNitro(
     nitroHandlerSource(paths.manifestFile, hostImport());
 
   if (options.standalone !== false) {
-    nitro.options.virtual["#nitro/virtual/app"] = () =>
-      nitroStandaloneAppSource(paths.manifestFile, hostImport());
+    nitro.options.virtual[NITRO_SPA_HTML_ID] = () =>
+      `export default ${JSON.stringify(readSpaHtml() ?? "")};`;
+    nitro.options.virtual["#nitro/virtual/app"] = () => {
+      const host = hostImport();
+      const hasSsr = Boolean(nitro.options.services?.ssr);
+      const hasSpa = !hasSsr && Boolean(readSpaHtml());
+      const hasStatic = Boolean(hasSsr || hasSpa || nitro.options.publicAssets?.length);
+      return nitroStandaloneAppSource(paths.manifestFile, host, {
+        basePath: host ? undefined : readBasePath(paths.appFile) || undefined,
+        ssr: hasSsr,
+        staticAssets: hasStatic,
+        spaHtml: hasSpa,
+      });
+    };
     nitro.options.virtual["#nitro/virtual/routing"] = () => NITRO_ROUTING_STUB_SOURCE;
     nitro.options.routes ??= {};
     nitro.options.routes["/**"] = NITRO_HANDLER_ID;

@@ -458,7 +458,7 @@ export default t.get("/one").handler(() => Response.json({ version: greeting() }
     const serveCode = readFileSync(serveOut, "utf-8");
     expect(serveCode).toContain('"./_ssr/server.js"');
     expect(serveCode).toContain('"/api"');
-    expect(serveCode).toContain("ssrFetch");
+    expect(serveCode).toContain("createTrelonEntry");
     expect(serveCode).toContain("handler as default");
   });
 

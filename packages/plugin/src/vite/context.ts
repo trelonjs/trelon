@@ -57,7 +57,7 @@ export function hasEnvInput(config: any): boolean {
   return Boolean(
     config?.build?.rolldownOptions?.input ||
     config?.build?.rollupOptions?.input ||
-    config?.build?.ssr,
+    typeof config?.build?.ssr === "string",
   );
 }
 
@@ -71,6 +71,11 @@ export function getEnvInput(config: any): string | undefined {
   return undefined;
 }
 
+export const isHtmlInput = (config: any): boolean => {
+  const input = getEnvInput(config);
+  return Boolean(input && /\.html?(?:$|\?)/i.test(input));
+};
+
 export function hasClientEntry(root: string, config: any): boolean {
   return Boolean(
     hasEnvInput(config?.environments?.client) ||
@@ -82,18 +87,15 @@ export function hasClientEntry(root: string, config: any): boolean {
 export function hasServerEnvEntry(config: any): boolean {
   const envs = config?.environments;
   if (!envs || typeof envs !== "object") return false;
-  return Object.entries(envs).some(([name, env]) => isServerEnv(name, env) && hasEnvInput(env));
+  return Object.entries(envs).some(
+    ([name, env]) => isServerEnv(name, env) && hasEnvInput(env) && !isHtmlInput(env),
+  );
 }
 
 export function toPosixRelative(fromDir: string, toFile: string): string {
   const rel = relative(fromDir, toFile).replaceAll("\\", "/");
   return rel.startsWith(".") ? rel : `./${rel}`;
 }
-
-export const matchesBasePath = (url: string, basePath: string): boolean => {
-  const pathname = url.split("?")[0] ?? "/";
-  return pathname === basePath || pathname.startsWith(`${basePath}/`);
-};
 
 export const getSession = (ctx: VitePluginContext): ManifestSession =>
   (ctx.session ??= createManifestSession({ cwd: ctx.root, configPath: ctx.options.config }));
@@ -106,7 +108,7 @@ export async function disposeSession(ctx: VitePluginContext): Promise<void> {
 
 export async function emitShim(
   ctx: VitePluginContext,
-  overrides: { staticClient?: boolean; ssrEntry?: string | undefined } = {},
+  overrides: { staticClient?: boolean; ssrEntry?: string | undefined; spaHtml?: boolean } = {},
 ): Promise<string> {
   const { config, paths } = await getSession(ctx).load();
   const shimPath = join(paths.outputDir, "serve.ts");
@@ -121,6 +123,7 @@ export async function emitShim(
       host,
       staticClient,
       ssrEntry: overrides.ssrEntry,
+      spaHtml: overrides.spaHtml,
       basePath: basePath || undefined,
     },
   );

@@ -1,17 +1,12 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
+import { matchesBasePath } from "@trelon/router/server/serve";
 import { sendNodeResponse, toNodeHandler } from "@trelon/router/server/serve/node";
 import { isRunnableDevEnvironment, type Plugin, type ViteDevServer } from "vite";
 
 import { readBasePath } from "../core.js";
 import { detectHostServer, mountHost } from "../host.js";
-import {
-  getSession,
-  hasClientEntry,
-  hasNitroPlugin,
-  matchesBasePath,
-  type VitePluginContext,
-} from "./context.js";
+import { getSession, hasClientEntry, hasNitroPlugin, type VitePluginContext } from "./context.js";
 
 // Requests Vite itself serves (HMR client, module graph, deps, `?import`-style queries).
 const VITE_OWNED_URL =
@@ -39,7 +34,7 @@ export function trelonDev(ctx: VitePluginContext): Plugin {
     const probeFallback = ctx.clientEnabled && !host && !manifest.trelon?.options?.notFound;
 
     return async (req, res, next) => {
-      if (basePath && !matchesBasePath(req.url ?? "/", basePath)) {
+      if (basePath && !matchesBasePath((req.url ?? "/").split("?")[0] ?? "/", basePath)) {
         next();
         return;
       }

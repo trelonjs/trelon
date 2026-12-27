@@ -162,7 +162,7 @@ describe("@trelon/plugin core & adapters", () => {
       expect(code).toContain("staticMiddleware, mountNodeHost");
       expect(code).toContain('new URL("../client", import.meta.url)');
       expect(code).toContain("mountNodeHost(trelonApp, hostEntry);");
-      expect(code).toContain("res.status === 404");
+      expect(code).toContain("createTrelonEntry({ app: trelonApp, serveStatic })");
 
       const fetchHost = relativeHostImport(
         { type: "fetch", path: join(tempDir, "src", "server.ts") },
@@ -175,13 +175,42 @@ describe("@trelon/plugin core & adapters", () => {
 
       const ssrCode = serveShimSource(manifest, {
         staticClient: true,
-        ssrEntry: "../ssr/server.js",
+        ssrEntry: "./_ssr/server.js",
         basePath: "/api",
       });
-      expect(ssrCode).toContain('import ssrEntry from "../ssr/server.js";');
-      expect(ssrCode).toContain('const base = "/api";');
-      expect(ssrCode).toContain("serveStatic(req, () => ssrFetch(req))");
-      expect(ssrCode).toContain("matchBase(req) ? trelonApp.fetch(req) : fallback(req)");
+      expect(ssrCode).toContain('import ssrEntry from "./_ssr/server.js";');
+      expect(ssrCode).toContain(
+        'createTrelonEntry({ app: trelonApp, basePath: "/api", serveStatic, ssr: ssrEntry })',
+      );
+
+      const spaCode = serveShimSource(manifest, {
+        staticClient: true,
+        spaHtml: true,
+        basePath: "/api",
+      });
+      expect(spaCode).toContain('import { readFileSync } from "node:fs";');
+      expect(spaCode).toContain("spaHtml");
+
+      const nitroFull = nitroStandaloneAppSource(manifest, undefined, {
+        basePath: "/api",
+        staticAssets: true,
+        ssr: true,
+        spaHtml: false,
+      });
+      expect(nitroFull).toContain('from "#nitro/virtual/public-assets"');
+      expect(nitroFull).toContain('from "#nitro/virtual/services"');
+      expect(nitroFull).toContain("ssr: services.ssr");
+      expect(nitroFull).not.toContain('from "h3"');
+      expect(nitroFull).not.toContain('from "rou3"');
+
+      const nitroSpa = nitroStandaloneAppSource(manifest, undefined, {
+        basePath: "/api",
+        staticAssets: true,
+        spaHtml: true,
+      });
+      expect(nitroSpa).toContain('from "#trelon/virtual/spa-html"');
+      expect(nitroSpa).not.toContain("renderer-template");
+      expect(nitroSpa).not.toContain('from "h3"');
     });
 
     it.each([

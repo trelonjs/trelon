@@ -40,36 +40,70 @@ interface ServeShimOptions {
   host?: HostImport | undefined;
   staticClient?: boolean | undefined;
   ssrEntry?: string | undefined;
+  spaHtml?: boolean | undefined;
   basePath?: string | undefined;
 }
 
+const NITRO_STATIC_READER = `const serveStatic = async (req) => {
+  if (req.method !== "GET" && req.method !== "HEAD") return;
+  let id = new URL(req.url).pathname;
+  if (id.length > 1 && id.endsWith("/")) id = id.slice(0, -1);
+  if (id.includes("%")) {
+    try { id = decodeURIComponent(id); } catch { return new Response("Bad Request", { status: 400 }); }
+  }
+  const indexId = id === "/" ? "/index.html" : \`\${id}/index.html\`;
+  if (!hasAsset(id) && !hasAsset(indexId) && !isPublicAssetURL(id)) return;
+  const assetId = getAsset(id) ? id : getAsset(indexId) ? indexId : undefined;
+  const asset = assetId ? getAsset(assetId) : undefined;
+  if (!asset) {
+    return isPublicAssetURL(id)
+      ? new Response("Not Found", { status: 404, headers: { "cache-control": "no-store" } })
+      : undefined;
+  }
+  const headers = new Headers();
+  if (asset.type) headers.set("content-type", asset.type);
+  if (asset.etag) headers.set("etag", asset.etag);
+  if (asset.mtime) headers.set("last-modified", asset.mtime);
+  if (asset.encoding) headers.set("content-encoding", asset.encoding);
+  const meta = getPublicAssetMeta(assetId);
+  if (meta?.maxAge) headers.set("cache-control", \`public, max-age=\${meta.maxAge}, immutable\`);
+  if (asset.etag && req.headers.get("if-none-match") === asset.etag) {
+    return new Response(null, { status: 304, headers });
+  }
+  const data = await readAsset(assetId);
+  if (data == null) return undefined;
+  return new Response(req.method === "HEAD" ? null : data, { status: 200, headers });
+};`;
+
 export function serveShimSource(routesImport: string, options: ServeShimOptions = {}): string {
-  const { host, staticClient, ssrEntry, basePath } = options;
-  const hasFallback = Boolean(staticClient || ssrEntry);
+  const { host, staticClient, ssrEntry, spaHtml, basePath } = options;
+  const hasSpaHtml = Boolean(staticClient && !ssrEntry && spaHtml);
+  const hasFallback = Boolean(staticClient || ssrEntry || hasSpaHtml);
   const setup = [
     "globalThis.Response = FastResponse;",
     ...(staticClient
       ? [
-          'const serveStatic = staticMiddleware({ dir: fileURLToPath(new URL("../client", import.meta.url)) });',
+          'const staticHandler = staticMiddleware({ dir: fileURLToPath(new URL("../client", import.meta.url)) });',
+          "const serveStatic = (req) => staticHandler(req, () => undefined);",
         ]
       : []),
-    ...(ssrEntry
+    ...(hasSpaHtml
       ? [
-          'const ssrFetch = (req) => (typeof ssrEntry === "function" ? ssrEntry(req) : ssrEntry.fetch(req));',
+          "let cachedSpaHtml;",
+          'const spaHtml = () => (cachedSpaHtml ??= readFileSync(new URL("../client/index.html", import.meta.url), "utf8"));',
         ]
       : []),
   ];
-  const fallbackBody =
-    staticClient && ssrEntry
-      ? "const fallback = (req) => serveStatic(req, () => ssrFetch(req));"
-      : staticClient
-        ? 'const fallback = (req, res = new FastResponse("Not Found", { status: 404 })) => serveStatic(req, () => res);'
-        : "const fallback = ssrFetch;";
-  const handlerBlock = !hasFallback
-    ? "const handler = trelonApp;"
-    : basePath
-      ? `const base = ${JSON.stringify(basePath)};\nconst matchBase = (req) => {\n  const p = new URL(req.url).pathname;\n  return p === base || p.startsWith(\`\${base}/\`);\n};\n${fallbackBody}\nconst handler = {\n  fetch: (req) => (matchBase(req) ? trelonApp.fetch(req) : fallback(req)),\n};`
-      : `${fallbackBody}\nconst handler = {\n  fetch: async (req) => {\n    const res = await trelonApp.fetch(req);\n    return res.status === 404 ? fallback(req, res) : res;\n  },\n};`;
+  const entryProps = [
+    "app: trelonApp",
+    ...(basePath && hasFallback ? [`basePath: ${JSON.stringify(basePath)}`] : []),
+    ...(staticClient ? ["serveStatic"] : []),
+    ...(ssrEntry ? ["ssr: ssrEntry"] : []),
+    ...(hasSpaHtml ? ["spaHtml"] : []),
+  ];
+  const handlerBlock = hasFallback
+    ? `const handler = createTrelonEntry({ ${entryProps.join(", ")} });`
+    : "const handler = trelonApp;";
   const serveGuard =
     'if (typeof process !== "undefined" && process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {\n  serve(handler);\n}';
   const body = `${setup.join("\n")}\n\n${handlerBlock}\n\nexport { trelonApp as app };\nexport default handler;\n${serveGuard}`;
@@ -78,9 +112,10 @@ export function serveShimSource(routesImport: string, options: ServeShimOptions 
     routesImport,
     host,
     body,
-    ["FastResponse", "serve"],
+    ["FastResponse", "serve", ...(hasFallback ? ["createTrelonEntry"] : [])],
     staticClient ? ["staticMiddleware"] : [],
     [
+      ...(hasSpaHtml ? ['import { readFileSync } from "node:fs";'] : []),
       'import { resolve } from "node:path";',
       `import { ${staticClient ? "fileURLToPath, " : ""}pathToFileURL } from "node:url";`,
       ...(ssrEntry ? [`import ssrEntry from "${toPosix(ssrEntry)}";`] : []),
@@ -88,13 +123,64 @@ export function serveShimSource(routesImport: string, options: ServeShimOptions 
   );
 }
 
-export const nitroStandaloneAppSource = (routesImport: string, host?: HostImport): string =>
-  renderEntry(
+export interface NitroStandaloneOptions {
+  basePath?: string | undefined;
+  staticAssets?: boolean | undefined;
+  ssr?: boolean | undefined;
+  spaHtml?: boolean | undefined;
+}
+
+export function nitroStandaloneAppSource(
+  routesImport: string,
+  host?: HostImport,
+  options: NitroStandaloneOptions = {},
+): string {
+  const { basePath, staticAssets, ssr, spaHtml } = options;
+  const hasFallback = Boolean(staticAssets || ssr || spaHtml);
+  if (!hasFallback) {
+    return renderEntry(
+      routesImport,
+      host,
+      `globalThis.Response = FastResponse;\nexport const handler = (req, ...args) => trelonApp.fetch(req, ...args);\nexport function createNitroApp() {\n  return { fetch: handler, captureError: (error) => console.error(error), hooks: undefined };\n}\nexport function initNitroPlugins(app) {\n  return app;\n}\nexport const app = trelonApp;\nexport default app;`,
+      ["FastResponse"],
+    );
+  }
+
+  const entryProps = [
+    "app: trelonApp",
+    ...(basePath ? [`basePath: ${JSON.stringify(basePath)}`] : []),
+    ...(staticAssets ? ["serveStatic"] : []),
+    ...(ssr ? ["ssr: services.ssr"] : []),
+    ...(spaHtml ? ["spaHtml: () => spaHtmlSource"] : []),
+  ];
+  const body = [
+    "globalThis.Response = FastResponse;",
+    ...(staticAssets ? [NITRO_STATIC_READER] : []),
+    `const entry = createTrelonEntry({ ${entryProps.join(", ")} });`,
+    "export const handler = (req) => entry.fetch(req);",
+    "export function createNitroApp() {\n  return { fetch: handler, captureError: (error) => console.error(error), hooks: undefined };\n}",
+    "export function initNitroPlugins(app) {\n  return app;\n}",
+    "export const app = trelonApp;",
+    "export default app;",
+  ].join("\n");
+
+  return renderEntry(
     routesImport,
     host,
-    `globalThis.Response = FastResponse;\nexport const handler = (req, ...args) => trelonApp.fetch(req, ...args);\nexport function createNitroApp() {\n  return { fetch: handler, captureError: (error) => console.error(error), hooks: undefined };\n}\nexport function initNitroPlugins(app) {\n  return app;\n}\nexport const app = trelonApp;\nexport default app;`,
-    ["FastResponse"],
+    body,
+    ["FastResponse", "createTrelonEntry"],
+    [],
+    [
+      ...(staticAssets
+        ? [
+            'import { getAsset, getPublicAssetMeta, hasAsset, isPublicAssetURL, readAsset } from "#nitro/virtual/public-assets";',
+          ]
+        : []),
+      ...(ssr ? ['import { services } from "#nitro/virtual/services";'] : []),
+      ...(spaHtml ? ['import spaHtmlSource from "#trelon/virtual/spa-html";'] : []),
+    ],
   );
+}
 
 export const nitroHandlerSource = (routesImport: string, host?: HostImport): string =>
   renderEntry(routesImport, host, "export default (event) => trelonApp.fetch(event.req);");
