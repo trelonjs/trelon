@@ -10,9 +10,8 @@ import { join, resolve } from "pathe";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
-import { openapi as openapiMeta } from "../src/index.js";
+import { defineOpenApiPlugin, openapi as openapiMeta } from "../src/index.js";
 import { generateOpenApi, openapi } from "../src/plugin-entry.js";
-import { serveOpenApi } from "../src/runtime.js";
 
 const tempDirs: string[] = [];
 
@@ -24,7 +23,6 @@ function makeTempApp(): string {
   const routerDir = resolve("../router/src");
   const utilsDir = resolve("../utils/src");
   const openapiRoot = resolve("src/index.ts");
-  const openapiRuntime = resolve("src/runtime.ts");
 
   writeFileSync(
     join(dir, "tsconfig.json"),
@@ -45,7 +43,6 @@ function makeTempApp(): string {
             "@trelon/utils": [`${utilsDir}/index.ts`],
             "@trelon/utils/*": [`${utilsDir}/*.ts`],
             "@trelon/openapi": [openapiRoot],
-            "@trelon/openapi/runtime": [openapiRuntime],
           },
         },
         include: ["src/**/*", "src/.trelon/**/*"],
@@ -275,22 +272,19 @@ describe("@trelon/openapi end-to-end", () => {
     // /api/exotic: unrepresentable TS type (symbol) degrades gracefully without crashing
     expect(doc.paths["/api/exotic"]?.get?.responses["200"]).toBeDefined();
 
-    // Runtime app calls generated factory with custom specPath & docsPath under basePath (/api)
-    const jiti = createJiti(cwd, {
-      moduleCache: false,
-      alias: {
-        "@trelon/openapi/runtime": resolve("src/runtime.ts"),
-      },
-    });
+    // Runtime app calls defineOpenApiPlugin directly with dynamic JSON import under basePath (/api)
+    const jiti = createJiti(cwd, { moduleCache: false });
     const manifestMod = (await jiti.import(result!.generateResult.manifestPath)) as {
       routeManifest: any;
     };
-    const openApiFactoryMod = (await jiti.import(join(cwd, "src/.trelon/openapi.gen.ts"))) as {
-      default: (opts?: { specPath?: string; docsPath?: string }) => any;
-    };
     const app = defineTrelon(manifestMod.routeManifest, {
       basePath: "/api",
-      plugins: [openApiFactoryMod.default({ specPath: "/docs.json", docsPath: "/docs" })],
+      plugins: [
+        defineOpenApiPlugin(() => jiti.import(join(cwd, "src/.trelon/openapi.json")), {
+          specPath: "/docs.json",
+          docsPath: "/docs",
+        }),
+      ],
     });
 
     const jsonRes = await app.request("/api/docs.json");
@@ -302,7 +296,7 @@ describe("@trelon/openapi end-to-end", () => {
     expect(await uiRes.text()).toContain("@scalar/api-reference");
   }, 30_000);
 
-  it("skips generation and cleans stale artifacts when disabled on boot", async () => {
+  it("skips generation and cleans stale openapi.json when disabled on boot", async () => {
     const cwd = makeTempApp();
     const jsonPath = join(cwd, "src/.trelon/openapi.json");
     const genPath = join(cwd, "src/.trelon/openapi.gen.ts");
@@ -315,7 +309,7 @@ describe("@trelon/openapi end-to-end", () => {
     await enabledSession.generate();
     await enabledSession.dispose();
     expect(existsSync(jsonPath)).toBe(true);
-    expect(existsSync(genPath)).toBe(true);
+    expect(existsSync(genPath)).toBe(false);
 
     const disabledSession = createManifestSession({
       cwd,
@@ -327,7 +321,6 @@ describe("@trelon/openapi end-to-end", () => {
     const afterDisable = await disabledSession.generate();
     await disabledSession.dispose();
     expect(existsSync(jsonPath)).toBe(false);
-    expect(existsSync(genPath)).toBe(false);
     expect(afterDisable!.generateResult.content).not.toContain("openApiRuntimePlugin");
   }, 30_000);
 
@@ -340,7 +333,7 @@ describe("@trelon/openapi end-to-end", () => {
       {
         basePath: "/api",
         plugins: [
-          serveOpenApi(async () => {
+          defineOpenApiPlugin(async () => {
             if (!available) throw new Error("Cannot find module ./openapi.json");
             return {
               default: { openapi: "3.1.0", info: { title: "Lazy", version: "1.0.0" }, paths: {} },
@@ -369,7 +362,7 @@ describe("@trelon/openapi end-to-end", () => {
     }
   });
 
-  it("emits openapi.gen.ts factory with dynamic JSON import during buildStart and generates openapi.json in a worker during watch mode", async () => {
+  it("generates openapi.json in a worker during watch mode without emitting openapi.gen.ts", async () => {
     const cwd = makeTempApp();
     const config = resolveConfig({
       plugins: [openapi({ title: "Worker API", version: "1.0.0" })],
@@ -378,11 +371,7 @@ describe("@trelon/openapi end-to-end", () => {
     try {
       const result = await session.generate();
       expect(result!.generateResult.content).not.toContain("openApiRuntimePlugin");
-
-      const genContent = readFileSync(join(cwd, "src/.trelon/openapi.gen.ts"), "utf-8");
-      expect(genContent).toContain("// @ts-nocheck");
-      expect(genContent).toContain("defineOpenApiPlugin");
-      expect(genContent).toContain('() => import("./openapi.json", { with: { type: "json" } })');
+      expect(existsSync(join(cwd, "src/.trelon/openapi.gen.ts"))).toBe(false);
 
       const jsonPath = join(cwd, "src/.trelon/openapi.json");
       await vi.waitFor(() => expect(existsSync(jsonPath)).toBe(true), { timeout: 15_000 });
@@ -403,7 +392,7 @@ describe("@trelon/openapi end-to-end", () => {
       const session = createManifestSession({ cwd, config, watch: false });
       const result = await session.generate();
       expect(existsSync(join(cwd, "src/.trelon/openapi.json"))).toBe(true);
-      expect(existsSync(join(cwd, "src/.trelon/openapi.gen.ts"))).toBe(true);
+      expect(existsSync(join(cwd, "src/.trelon/openapi.gen.ts"))).toBe(false);
       expect(result!.generateResult.content).not.toContain("openApiRuntimePlugin");
       await session.dispose();
     } finally {
@@ -721,7 +710,6 @@ describe("@trelon/openapi end-to-end", () => {
     const routerDir = resolve("../router/src");
     const utilsDir = resolve("../utils/src");
     const openapiRoot = resolve("src/index.ts");
-    const openapiRuntime = resolve("src/runtime.ts");
 
     writeFileSync(
       join(dir, "tsconfig.json"),
@@ -742,7 +730,6 @@ describe("@trelon/openapi end-to-end", () => {
               "@trelon/utils": [`${utilsDir}/index.ts`],
               "@trelon/utils/*": [`${utilsDir}/*.ts`],
               "@trelon/openapi": [openapiRoot],
-              "@trelon/openapi/runtime": [openapiRuntime],
             },
           },
           include: ["src/**/*", "src/.trelon/**/*"],

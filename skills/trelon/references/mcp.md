@@ -12,21 +12,21 @@ duplicating handlers.
 
 ## 1. Install & enable the plugin
 
-Install `@trelon/mcp` and its peer `@modelcontextprotocol/server`:
+Install `@trelon/mcp`:
 
 ```bash
-pnpm add @trelon/mcp @modelcontextprotocol/server
+pnpm add @trelon/mcp
 ```
 
 On TypeScript 6+, ensure `"types": ["node"]` is in `tsconfig.json` `compilerOptions`
 (`@modelcontextprotocol/server`'s `.d.mts` references `Buffer`).
 
-Mount `serveMcp()` from `@trelon/mcp/runtime` inside `src/server.ts`. It mounts the Streamable HTTP
+Mount `defineMcpPlugin()` from `@trelon/mcp` inside `src/server.ts`. It mounts the Streamable HTTP
 endpoint at `/.mcp` (relative to `basePath`) with full TypeScript types for `filter`, dynamic
 `headers`, and all other runtime options.
 
 ```ts title="src/server.ts"
-import { serveMcp } from "@trelon/mcp/runtime";
+import { defineMcpPlugin } from "@trelon/mcp";
 import { defineTrelon } from "@trelon/router/server";
 
 import { routeManifest } from "./.trelon/routes.gen.js";
@@ -35,7 +35,7 @@ import { context } from "./context.js";
 export default defineTrelon(routeManifest, {
   context,
   plugins: [
-    serveMcp({
+    defineMcpPlugin({
       name: "My API",
       version: "1.0.0",
     }),
@@ -43,17 +43,17 @@ export default defineTrelon(routeManifest, {
 });
 ```
 
-Key options (`ServeMcpOptions`):
+Key options (`DefineMcpPluginOptions`):
 
 - `path` (default `"/.mcp"`): endpoint path relative to `basePath`.
 - `name` (default `"trelon-api"`), `version` (default `"1.0.0"`), `instructions`.
 - `filter`, `headers`, `forwardHeaders` (default `["authorization", "cookie", "accept-language"]`).
 - `legacy` (`"stateless" | "reject"`), `responseMode` (`"auto" | "sse" | "json"`).
 
-Subpath exports:
+Exports (all from `@trelon/mcp`):
 
-- `@trelon/mcp` — `mcp.tool(...)`, `mcp.hide()`, `getMcpToolMeta()`, `MCP_META_KEY` (zero runtime dependency on `@modelcontextprotocol/server`).
-- `@trelon/mcp/runtime` — `serveMcp(options?)` runtime plugin and `McpRegistrar` for manual HTTP or stdio servers.
+- `mcp.tool(...)`, `mcp.hide()`, `getMcpToolMeta()`, `MCP_META_KEY`
+- `defineMcpPlugin(options?)` runtime plugin and `McpRegistrar` for manual HTTP or stdio servers.
 
 ---
 
@@ -123,11 +123,11 @@ Rules:
 
 ## 4. Manual runtime & custom servers
 
-Use `@trelon/mcp/runtime` for `filter`, dynamic `headers`, or stdio/custom `McpServer` setups (including custom MCP resources/prompts registered directly on `McpServer`):
+Use `@trelon/mcp` for `filter`, dynamic `headers`, or stdio/custom `McpServer` setups (including custom MCP resources/prompts registered directly on `McpServer`):
 
 ```ts
 import { McpServer } from "@modelcontextprotocol/server";
-import { McpRegistrar } from "@trelon/mcp/runtime";
+import { McpRegistrar } from "@trelon/mcp";
 
 import { routeManifest } from "./.trelon/routes.gen.js";
 import app from "./server.js";

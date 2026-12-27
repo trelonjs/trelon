@@ -8,3 +8,14 @@ export {
   type McpToolIcon,
   type McpToolMeta,
 } from "./meta.js";
+export {
+  defineMcpPlugin,
+  McpRegistrar,
+  type DefineMcpPluginOptions,
+  type McpDispatch,
+  type McpFilter,
+  type McpHeadersOption,
+  type McpRegistered,
+  type McpRegistrarOptions,
+  type McpRouteInfo,
+} from "./runtime.js";

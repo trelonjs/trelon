@@ -27,7 +27,7 @@ export {
   type McpRouteInfo,
 };
 
-export interface ServeMcpOptions {
+export interface DefineMcpPluginOptions {
   readonly path?: string | undefined;
   readonly name?: string | undefined;
   readonly version?: string | undefined;
@@ -40,7 +40,7 @@ export interface ServeMcpOptions {
   readonly responseMode?: CreateMcpHandlerOptions["responseMode"];
 }
 
-export function serveMcp(options: ServeMcpOptions = {}): TrelonRuntimePlugin {
+export function defineMcpPlugin(options: DefineMcpPluginOptions = {}): TrelonRuntimePlugin {
   const endpointPath = options.path ?? DEFAULT_MCP_PATH;
   const serverInfo = {
     name: options.name ?? DEFAULT_SERVER_NAME,
@@ -55,7 +55,7 @@ export function serveMcp(options: ServeMcpOptions = {}): TrelonRuntimePlugin {
       const manifest = options.manifest ?? ctx.manifest;
       if (!manifest) {
         throw new Error(
-          "[trelon/mcp] Missing route manifest in runtime plugin context. Upgrade @trelon/router or pass `manifest` to serveMcp({ manifest }).",
+          "[trelon/mcp] Missing route manifest in runtime plugin context. Upgrade @trelon/router or pass `manifest` to defineMcpPlugin({ manifest }).",
         );
       }
 

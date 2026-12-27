@@ -10,7 +10,7 @@ import { Callout } from "fumadocs-ui/components/callout";
 `@trelon/mcp` exposes your Trelon routes as [Model Context Protocol (MCP)](https://modelcontextprotocol.io) tools so AI agents can discover and call them directly. It reuses the same route manifest, validation schemas, middleware, context hooks, and OpenAPI metadata your app already has — no duplicate tool definitions.
 
 ```bash
-pnpm add @trelon/mcp @modelcontextprotocol/server
+pnpm add @trelon/mcp
 ```
 
 <Callout type="info" title="TypeScript 6.x">
@@ -22,30 +22,29 @@ pnpm add @trelon/mcp @modelcontextprotocol/server
 
 ## 1. Subpath Exports
 
-| Subpath Export        | Export                                         | Purpose                                                                |
-| :-------------------- | :--------------------------------------------- | :--------------------------------------------------------------------- |
-| `@trelon/mcp`         | `mcp`, `getMcpToolMeta`, `MCP_META_KEY`, types | Annotate middlewares, layouts, and routes (no MCP SDK runtime import). |
-| `@trelon/mcp/runtime` | `serveMcp(options?)`, `McpRegistrar`, types    | Runtime plugin and registrar for Streamable HTTP or custom servers.    |
+| Export        | Items                                                                      | Purpose                                                               |
+| :------------ | :------------------------------------------------------------------------- | :-------------------------------------------------------------------- |
+| `@trelon/mcp` | `mcp`, `getMcpToolMeta`, `MCP_META_KEY`, `defineMcpPlugin`, `McpRegistrar` | Route/layout metadata helpers, Streamable HTTP plugin, and registrar. |
 
 ---
 
-## 2. Mounting `serveMcp()`
+## 2. Mounting `defineMcpPlugin()`
 
-Mount `serveMcp()` directly in `src/server.ts` so every runtime option (including `filter` and dynamic `headers`) is fully typed:
+Mount `defineMcpPlugin()` directly in `src/server.ts` so every runtime option (including `filter` and dynamic `headers`) is fully typed:
 
 ```ts title="src/server.ts"
-import { serveMcp } from "@trelon/mcp/runtime";
+import { defineMcpPlugin } from "@trelon/mcp";
+import { defineOpenApiPlugin } from "@trelon/openapi";
 import { defineTrelon } from "@trelon/router/server";
 
-import openapiPlugin from "./.trelon/openapi.gen.js";
 import { routeManifest } from "./.trelon/routes.gen.js";
 import { context } from "./context.js";
 
 export default defineTrelon(routeManifest, {
   context,
   plugins: [
-    openapiPlugin(),
-    serveMcp({
+    defineOpenApiPlugin(() => import("./.trelon/openapi.json", { with: { type: "json" } })),
+    defineMcpPlugin({
       name: "Trelon Basic App",
       version: "0.0.1",
     }),
@@ -105,7 +104,7 @@ export default defineTrelon(routeManifest, {
   }}
 />
 
-Because `defineTrelon()` passes `manifest` on `TrelonRuntimePluginContext`, `serveMcp()` inspects your live `routeManifest` with no extra generated artifact and no circular imports.
+Because `defineTrelon()` passes `manifest` on `TrelonRuntimePluginContext`, `defineMcpPlugin()` inspects your live `routeManifest` with no extra generated artifact and no circular imports.
 
 ---
 
@@ -306,12 +305,12 @@ Select **Streamable HTTP** and enter `http://localhost:3000/.mcp`.
 
 ## 9. Manual Runtime & Custom Servers
 
-Use `@trelon/mcp/runtime` when you need runtime callbacks (`filter`, dynamic `headers`), an explicit `manifest`, or a non-HTTP transport such as stdio.
+Use `@trelon/mcp` when you need runtime callbacks (`filter`, dynamic `headers`), an explicit `manifest`, or a non-HTTP transport such as stdio.
 
-### `serveMcp(options?)`
+### `defineMcpPlugin(options?)`
 
 ```ts
-import { serveMcp } from "@trelon/mcp/runtime";
+import { defineMcpPlugin } from "@trelon/mcp";
 import { defineTrelon } from "@trelon/router/server";
 
 import { routeManifest } from "./.trelon/routes.gen.js";
@@ -320,7 +319,7 @@ import { context } from "./context.js";
 export default defineTrelon(routeManifest, {
   context,
   plugins: [
-    serveMcp({
+    defineMcpPlugin({
       name: "my-api",
       version: "1.0.0",
       filter: (route) => !route.openApi.deprecated,
@@ -394,7 +393,7 @@ Register Trelon routes on any `McpServer` instance (for example, alongside custo
 
 ```ts
 import { McpServer } from "@modelcontextprotocol/server";
-import { McpRegistrar } from "@trelon/mcp/runtime";
+import { McpRegistrar } from "@trelon/mcp";
 
 import { routeManifest } from "./.trelon/routes.gen.js";
 import app from "./server.js";

@@ -1,15 +1,15 @@
-import { serveMcp } from "@trelon/mcp/runtime";
+import { defineMcpPlugin } from "@trelon/mcp";
+import { defineOpenApiPlugin } from "@trelon/openapi";
 import { defineTrelon } from "@trelon/router/server";
 
-import openapiPlugin from "./.trelon/openapi.gen.js";
 import { routeManifest } from "./.trelon/routes.gen.js";
 import { context } from "./context.js";
 
 const app = defineTrelon(routeManifest, {
   context,
   plugins: [
-    openapiPlugin(),
-    serveMcp({
+    defineOpenApiPlugin(() => import("./.trelon/openapi.json", { with: { type: "json" } })),
+    defineMcpPlugin({
       name: "Trelon Basic App",
       version: "0.0.1",
     }),

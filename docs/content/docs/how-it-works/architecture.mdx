@@ -125,14 +125,14 @@ Build plugins configured in `trelon.config.ts` follow a three-hook lifecycle mod
 
 | Hook         | When it runs                                        | Responsibility                                                                         |
 | :----------- | :-------------------------------------------------- | :------------------------------------------------------------------------------------- |
-| `buildStart` | Once per session, before the first `routes.gen.ts`  | Writes any runtime adapter factory module (for example `openapi.gen.ts`).              |
+| `buildStart` | Once per session, before the first `routes.gen.ts`  | Initializes plugin state (for example removing stale `openapi.json` when disabled).    |
 | `generate`   | After `routes.gen.ts` is written (on boot & change) | Emits derived artifacts (for example `openapi.json`) without mutating `routes.gen.ts`. |
 | `buildEnd`   | When the runner shuts down                          | Releases background workers or other session resources.                                |
 
 Keeping build-time artifact generation separate from runtime mounting keeps `routes.gen.ts` pure and makes plugin configuration explicit:
 
-- **Explicit runtime mounting**: You import generated plugin factories (such as `openapiPlugin` from `./.trelon/openapi.gen.js`) or standalone runtime plugins (such as `serveMcp()` from `@trelon/mcp/runtime`) and pass them in `defineTrelon(routeManifest, { plugins: [...] })`. They mount under `basePath` before `notFound`.
-- **Lazy document loading**: `openapi.gen.ts` passes `() => import("./openapi.json", { with: { type: "json" } })` to `defineOpenApiPlugin()` instead of a static JSON import, so the server graph loads cleanly even before `openapi.json` exists on disk. If requested before the first write completes (or if loading fails), the endpoint logs the error and returns `503`.
+- **Explicit runtime mounting**: You call `defineOpenApiPlugin(() => import("./.trelon/openapi.json", { with: { type: "json" } }), options)` or `defineMcpPlugin(options)` directly in `defineTrelon(routeManifest, { plugins: [...] })`. They mount under `basePath` before `notFound`.
+- **Lazy document loading**: Passing a dynamic import loader (`() => import("./.trelon/openapi.json", { with: { type: "json" } })`) lets the server graph load cleanly even before `openapi.json` exists on disk. If requested before the first write completes (or if loading fails), the endpoint logs the error and returns `503`.
 - **Non-blocking watch generation**: In build mode (`watch: false`), `generate()` runs in-process and is awaited before bundling completes. In watch mode (`watch: true`), `@trelon/openapi` offloads `generate()` to a persistent `worker_threads` worker that reuses the incremental `ts.Program` across runs and applies latest-wins coalescing so rapid saves never stall the dev server event loop.
 - **Config changes require restart**: Because `buildStart` runs once per session, changing build plugin config (such as toggling `enabled` or `pathPrefix`) takes effect on the next restart.
 

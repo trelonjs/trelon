@@ -54,7 +54,7 @@ When the request matches a branch, read its reference.
 | Call routes from a frontend or test suite with typed RPC (`@trelon/client`), upload `FormData`                        | [references/client.md](references/client.md)                                     |
 | Wire routes into TanStack Query: `createQueryUtils`, `queryOptions`/`mutationOptions`, cache keys, invalidation, SSR  | [references/tanstack-query.md](references/tanstack-query.md)                     |
 | Document APIs with OpenAPI: enable the plugin in `trelon.config.ts`, annotate routes/layouts/middleware, serve Scalar | [references/openapi.md](references/openapi.md)                                   |
-| Expose routes as MCP tools: mount `serveMcp()` in `server.ts`, annotate/hide routes, connect MCP clients              | [references/mcp.md](references/mcp.md)                                           |
+| Expose routes as MCP tools: mount `defineMcpPlugin()` in `server.ts`, annotate/hide routes, connect MCP clients       | [references/mcp.md](references/mcp.md)                                           |
 | Mount Trelon in Next.js, TanStack Start, React Router, Nuxt, SvelteKit, Vite SPA, Express, Fastify, Hono, Elysia      | [references/integrations.md](references/integrations.md)                         |
 | Build for production, configure Nitro presets (`node-server`, `cloudflare-module`, `vercel`), write start scripts     | [references/deployment.md](references/deployment.md)                             |
 | Configure a database ORM (Drizzle, Prisma, Kysely), logger (Pino, Winston), or validator (Zod, Valibot, ArkType)      | [references/addons.md](references/addons.md)                                     |

@@ -11,10 +11,10 @@ from the route chain.
 
 ## 1. Enable the plugin
 
-Add `@trelon/openapi/plugin` to `trelon.config.ts`. It writes `openapi.json` and an `openapi.gen.ts`
-factory into `outputDir` (`.trelon` under `serverDir`). Call `openapiPlugin({ specPath, docsPath, scalar })`
-inside `src/server.ts` so runtime options stay fully typed (including function-valued `scalar` options).
-Config changes (including `enabled`) require a restart.
+Add `@trelon/openapi/plugin` to `trelon.config.ts`. It writes `openapi.json` into `outputDir`
+(`.trelon` under `serverDir`). Mount it in `src/server.ts` with `defineOpenApiPlugin()` from
+`@trelon/openapi`, passing a dynamic JSON loader as the first argument and runtime options as the
+second. Config changes (including `enabled`) require a restart.
 
 ```ts title="trelon.config.ts"
 import { defineConfig } from "@trelon/cli";
@@ -33,31 +33,36 @@ export default defineConfig({
 ```
 
 ```ts title="src/server.ts"
+import { defineOpenApiPlugin } from "@trelon/openapi";
 import { defineTrelon } from "@trelon/router/server";
 
-import openapiPlugin from "./.trelon/openapi.gen.js";
 import { routeManifest } from "./.trelon/routes.gen.js";
 import { context } from "./context.js";
 
 export default defineTrelon(routeManifest, {
   basePath: "/api",
   context,
-  plugins: [openapiPlugin({ specPath: "/.openapi.json", docsPath: "/.openapi" })],
+  plugins: [
+    defineOpenApiPlugin(() => import("./.trelon/openapi.json", { with: { type: "json" } }), {
+      specPath: "/.openapi.json",
+      docsPath: "/.openapi",
+    }),
+  ],
 });
 ```
 
 Options that change the build output:
 
 - `enabled` defaults to `true` and is evaluated on startup; `false` (or a function returning `false`)
-  deletes `openapi.json` / `openapi.gen.ts`. Pass `enabled: process.env.NODE_ENV !== "production"`
+  deletes `openapi.json`. Pass `enabled: process.env.NODE_ENV !== "production"`
   to keep spec generation out of production.
 - `pathPrefix` prefixes generated OpenAPI paths unless every `server.url` already ends with it.
 - `hasOnError` documents a default `500` error response when `server.ts` configures `onError`.
 - `title`, `version`, `description` override the matching `info` fields (defaults `"Trelon API"`,
   `"1.0.0"`); `info`, `servers`, `security`, and `tsconfigPath` cover the rest.
 
-Subpath exports: `@trelon/openapi` carries the annotation helper, `@trelon/openapi/plugin` the
-config plugin and `generateOpenApi()`, `@trelon/openapi/runtime` `serveOpenApi()` and `defineOpenApiPlugin()`.
+Subpath exports: `@trelon/openapi` carries `openapi`, `openapi.hide()`, and `defineOpenApiPlugin()`;
+`@trelon/openapi/plugin` carries the config plugin and `generateOpenApi()`.
 
 ---
 
@@ -148,11 +153,9 @@ Response schemas layer — lower layers fill only statuses higher layers left un
 
 ## 5. Serve the docs, or generate directly
 
-Call the generated `openapiPlugin({ specPath, docsPath, scalar })` factory in `src/server.ts` to
-serve `/.openapi.json` (the spec) and `/.openapi` (Scalar UI) under `basePath`.
-
-Hand-wiring: `serveOpenApi(document | loader, { specPath, docsPath, scalar })` from `@trelon/openapi/runtime`
-mounts the same two endpoints (returning `503` if a lazy loader fails); `scalar` takes any `ApiReferenceConfiguration` except `url`.
+Call `defineOpenApiPlugin(document | loader, { specPath, docsPath, scalar })` from `@trelon/openapi`
+in `src/server.ts` to serve `/.openapi.json` (the spec) and `/.openapi` (Scalar UI) under `basePath`
+(returning `503` if a lazy loader fails); `scalar` takes any `ApiReferenceConfiguration` except `url`.
 
 Programmatic generation: `generateOpenApi({ manifest, pathPrefix, hasOnError, routesGenPath, cwd, ... })` from
 `@trelon/openapi/plugin` resolves to `{ document, tsProgram }` for scripts and CI checks.
@@ -163,7 +166,7 @@ responses come from `.returns()`, `.meta()` annotations, and the automatic `422`
 
 ## Verify
 
-1. `trelon generate` (or `pnpm dev`) writes `openapi.json` and `openapi.gen.ts` into `outputDir`.
+1. `trelon generate` (or `pnpm dev`) writes `openapi.json` into `outputDir`.
 2. `GET /.openapi.json` returns the document; every operation carries the intended summary, tags,
    and security.
 3. `GET /.openapi` renders Scalar, and validation failures document the automatic `422` envelope.

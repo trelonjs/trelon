@@ -6,3 +6,9 @@ export {
   type OpenApiMetaRecord,
   type OpenApiResponseMeta,
 } from "./meta.js";
+export {
+  defineOpenApiPlugin,
+  type DefineOpenApiPluginOptions,
+  type OpenApiDocumentLoader,
+  type ScalarOptions,
+} from "./runtime.js";

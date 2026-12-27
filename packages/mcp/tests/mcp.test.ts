@@ -6,8 +6,14 @@ import { defineTrelon, type RouteManifest } from "@trelon/router/server";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { getMcpToolMeta, mcp as mcpMeta } from "../src/index.js";
-import { McpRegistrar, serveMcp, type McpFilter, type McpHeadersOption } from "../src/runtime.js";
+import {
+  defineMcpPlugin,
+  getMcpToolMeta,
+  mcp as mcpMeta,
+  McpRegistrar,
+  type McpFilter,
+  type McpHeadersOption,
+} from "../src/index.js";
 
 async function connectInMemory<
   TBoot extends Record<string, unknown> = {},
@@ -947,7 +953,7 @@ describe("McpRegistrar schemas, dispatch, and responses", () => {
   });
 });
 
-describe("serveMcp runtime plugin", () => {
+describe("defineMcpPlugin runtime plugin", () => {
   it("mounts Streamable HTTP MCP endpoint under basePath and executes routes via app.fetch", async () => {
     const manifest: RouteManifest = {
       routes: {
@@ -969,7 +975,7 @@ describe("serveMcp runtime plugin", () => {
     const app = defineTrelon(manifest, {
       basePath: "/api",
       notFound: () => new Response("custom-404", { status: 404 }),
-      plugins: [serveMcp({ name: "demo-mcp", version: "2.0.0" })],
+      plugins: [defineMcpPlugin({ name: "demo-mcp", version: "2.0.0" })],
     });
 
     const transport = new StreamableHTTPClientTransport(new URL("http://localhost/api/.mcp"), {
@@ -995,7 +1001,7 @@ describe("serveMcp runtime plugin", () => {
   });
 
   it("throws when mounted without a route manifest", () => {
-    const plugin = serveMcp();
+    const plugin = defineMcpPlugin();
     const fakeApp = defineTrelon({ routes: {} });
     expect(() => plugin.mount(fakeApp, { basePath: "" })).toThrow(/Missing route manifest/);
   });
@@ -1016,7 +1022,9 @@ describe("serveMcp runtime plugin", () => {
     };
 
     const app = defineTrelon(manifest, {
-      plugins: [serveMcp({ name: "shadow-test", version: "1.0.0", instructions: "Use carefully" })],
+      plugins: [
+        defineMcpPlugin({ name: "shadow-test", version: "1.0.0", instructions: "Use carefully" }),
+      ],
     });
 
     const transport = new StreamableHTTPClientTransport(new URL("http://localhost/.mcp"), {
@@ -1093,7 +1101,7 @@ describe("serveMcp runtime plugin", () => {
     };
 
     const app = defineTrelon(manifest, {
-      plugins: [serveMcp({ name: "collision-test", version: "1.0.0" })],
+      plugins: [defineMcpPlugin({ name: "collision-test", version: "1.0.0" })],
     });
     const transport = new StreamableHTTPClientTransport(new URL("http://localhost/.mcp"), {
       fetch: (input, init) => Promise.resolve(app.fetch(new Request(input, init))),

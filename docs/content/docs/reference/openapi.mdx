@@ -13,15 +13,14 @@ import { Callout } from "fumadocs-ui/components/callout";
 
 ## 1. Subpath Exports
 
-| Subpath Export            | Export                                        | Purpose                                                                |
-| :------------------------ | :-------------------------------------------- | :--------------------------------------------------------------------- |
-| `@trelon/openapi`         | `openapi`, `OPENAPI_META_KEY`, types          | Annotate middlewares, layouts, and routes with OpenAPI metadata.       |
-| `@trelon/openapi/plugin`  | `openapi(options?)`, `generateOpenApi`, types | `TrelonBuildPlugin` for `trelon.config.ts` and programmatic generator. |
-| `@trelon/openapi/runtime` | `serveOpenApi(document, opts?)`, types        | Runtime plugin that serves the spec and the Scalar UI.                 |
+| Subpath Export           | Export                                                      | Purpose                                                                |
+| :----------------------- | :---------------------------------------------------------- | :--------------------------------------------------------------------- |
+| `@trelon/openapi`        | `openapi`, `OPENAPI_META_KEY`, `defineOpenApiPlugin`, types | Route metadata helpers and runtime plugin serving spec and Scalar UI.  |
+| `@trelon/openapi/plugin` | `openapi(options?)`, `generateOpenApi`, types               | `TrelonBuildPlugin` for `trelon.config.ts` and programmatic generator. |
 
 <Callout type="info">
-  The build plugin auto-registers the runtime plugin for you. Import `@trelon/openapi/runtime`
-  directly only when wiring the serving endpoints by hand.
+  The build plugin only emits `openapi.json`. Mount it in `src/server.ts` with
+  `defineOpenApiPlugin(() => import("./.trelon/openapi.json", { with: { type: "json" } }), options)`.
 </Callout>
 
 ---
@@ -122,20 +121,19 @@ export default defineConfig({
 />
 
 <Callout type="info" title="Disabling in production">
-  `enabled` defaults to `true`. To omit `openapi.json` and `openapi.gen.ts` from production builds,
-  pass `enabled: process.env.NODE_ENV !== "production"` (or a function).
+  `enabled` defaults to `true`. To omit `openapi.json` from production builds, pass `enabled:
+  process.env.NODE_ENV !== "production"` (or a function).
 </Callout>
 
 ---
 
 ## 3. Generated Artifacts
 
-The plugin writes two files into `outputDir` (`.trelon` by default):
+The plugin writes `openapi.json` into `outputDir` (`.trelon` by default):
 
-| Artifact         | Purpose                                                                                                                            |
-| :--------------- | :--------------------------------------------------------------------------------------------------------------------------------- |
-| `openapi.json`   | The OpenAPI 3.1 document. Paths and schemas are deterministically sorted. Returns `503` if requested before first generation ends. |
-| `openapi.gen.ts` | Generated `defineOpenApiPlugin()` factory imported and called in `src/server.ts`. Do not edit it directly.                         |
+| Artifact       | Purpose                                                                                                                            |
+| :------------- | :--------------------------------------------------------------------------------------------------------------------------------- |
+| `openapi.json` | The OpenAPI 3.1 document. Paths and schemas are deterministically sorted. Returns `503` if requested before first generation ends. |
 
 Config changes (such as toggling `enabled`) require a restart. See [Architecture](/docs/how-it-works/architecture#3-plugin-lifecycle--codegen) for how plugin generation stays out of the manifest hot path.
 
@@ -427,21 +425,21 @@ The runtime plugin serves two GET endpoints under your `basePath`:
 | `/.openapi.json` | The OpenAPI document as JSON.                  |
 | `/.openapi`      | The Scalar API reference UI for that document. |
 
-Both paths are configurable by passing `ServeOpenApiOptions` to the generated `openapiPlugin()`
-factory inside `src/server.ts`. The Scalar page title defaults to `"API Reference"` and accepts
-any `ApiReferenceConfiguration` field through `options.scalar` (including functions) except `url`,
-which is pinned to the spec endpoint:
+Both paths are configurable by passing `DefineOpenApiPluginOptions` as the second argument to
+`defineOpenApiPlugin()` inside `src/server.ts`. The Scalar page title defaults to `"API Reference"`
+and accepts any `ApiReferenceConfiguration` field through `options.scalar` (including functions)
+except `url`, which is pinned to the spec endpoint:
 
 ```ts title="src/server.ts"
+import { defineOpenApiPlugin } from "@trelon/openapi";
 import { defineTrelon } from "@trelon/router/server";
 
-import openapiPlugin from "./.trelon/openapi.gen.js";
 import { routeManifest } from "./.trelon/routes.gen.js";
 
 export default defineTrelon(routeManifest, {
   basePath: "/api",
   plugins: [
-    openapiPlugin({
+    defineOpenApiPlugin(() => import("./.trelon/openapi.json", { with: { type: "json" } }), {
       specPath: "/docs.json",
       docsPath: "/docs",
       scalar: { theme: "purple" },
@@ -450,15 +448,15 @@ export default defineTrelon(routeManifest, {
 });
 ```
 
-### `ServeOpenApiOptions`
+### `DefineOpenApiPluginOptions`
 
-When registering the runtime plugin manually via `@trelon/openapi/runtime`:
+You can also pass a statically imported or programmatically generated document object directly:
 
 ```ts
-import { serveOpenApi } from "@trelon/openapi/runtime";
+import { defineOpenApiPlugin } from "@trelon/openapi";
 import document from "./.trelon/openapi.json" with { type: "json" };
 
-const plugin = serveOpenApi(document, {
+const plugin = defineOpenApiPlugin(document, {
   specPath: "/docs.json",
   docsPath: "/docs",
   scalar: { theme: "purple" },
