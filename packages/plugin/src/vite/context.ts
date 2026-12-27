@@ -115,6 +115,12 @@ export function hasClientEntry(root: string, config: ViteConfigLike | undefined)
   );
 }
 
+export function syncViteMode(ctx: VitePluginContext, config: ViteConfigLike | undefined): void {
+  ctx.nitroMode = hasNitroPlugin(config);
+  ctx.codegenOnly = ctx.options.mode === "codegen" || hasMetaFramework(config);
+  ctx.clientEnabled = hasClientEntry(ctx.root, config);
+}
+
 export function matchesBasePath(pathname: string, basePath: string): boolean {
   return pathname === basePath || pathname.startsWith(`${basePath}/`);
 }

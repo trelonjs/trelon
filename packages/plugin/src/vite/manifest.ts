@@ -6,14 +6,7 @@ import type { Plugin, ViteDevServer } from "vite";
 
 import { assertServerEntry, resolveServerFile } from "../core.js";
 import { setupTrelonNitro, type NitroInstance } from "../nitro-setup.js";
-import {
-  disposeSession,
-  getSession,
-  hasClientEntry,
-  hasMetaFramework,
-  hasNitroPlugin,
-  type VitePluginContext,
-} from "./context.js";
+import { disposeSession, getSession, syncViteMode, type VitePluginContext } from "./context.js";
 
 export type TrelonVitePlugin = Plugin & {
   nitro?: { setup: (nitro: NitroInstance) => Promise<void> | void };
@@ -66,18 +59,14 @@ export function trelonManifest(ctx: VitePluginContext): TrelonVitePlugin {
           ctx.root = resolve(userConfig.root);
           ctx.session = undefined;
         }
-        ctx.nitroMode = hasNitroPlugin(userConfig);
-        ctx.codegenOnly = ctx.options.mode === "codegen" || hasMetaFramework(userConfig);
-        ctx.clientEnabled = hasClientEntry(ctx.root, userConfig);
+        syncViteMode(ctx, userConfig);
         ctx.buildOutDir = userConfig.build?.outDir ?? "dist";
       },
     },
 
     configResolved(resolvedConfig) {
       if (ctx.viteCommand === "build") return;
-      ctx.nitroMode = hasNitroPlugin(resolvedConfig);
-      ctx.codegenOnly = ctx.options.mode === "codegen" || hasMetaFramework(resolvedConfig);
-      ctx.clientEnabled = hasClientEntry(ctx.root, resolvedConfig);
+      syncViteMode(ctx, resolvedConfig);
     },
 
     async buildStart() {

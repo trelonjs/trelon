@@ -2,14 +2,7 @@ import { resolve } from "pathe";
 import type { Plugin, ViteBuilder } from "vite";
 
 import { assertServerEntry, resolveServerFile } from "../core.js";
-import {
-  disposeSession,
-  getSession,
-  hasClientEntry,
-  hasMetaFramework,
-  hasNitroPlugin,
-  type VitePluginContext,
-} from "./context.js";
+import { disposeSession, getSession, syncViteMode, type VitePluginContext } from "./context.js";
 
 export function trelonBuild(ctx: VitePluginContext): Plugin {
   return {
@@ -19,9 +12,7 @@ export function trelonBuild(ctx: VitePluginContext): Plugin {
     config: {
       order: "post",
       async handler(userConfig) {
-        ctx.nitroMode = hasNitroPlugin(userConfig);
-        ctx.codegenOnly = ctx.options.mode === "codegen" || hasMetaFramework(userConfig);
-        ctx.clientEnabled = hasClientEntry(ctx.root, userConfig);
+        syncViteMode(ctx, userConfig);
         if (ctx.nitroMode || ctx.codegenOnly) return;
 
         const { paths } = await getSession(ctx).load();
