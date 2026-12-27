@@ -104,9 +104,7 @@ export function serveShimSource(routesImport: string, options: ServeShimOptions 
   const handlerBlock = hasFallback
     ? `const handler = createTrelonEntry({ ${entryProps.join(", ")} });`
     : "const handler = trelonApp;";
-  const serveGuard =
-    'if (typeof process !== "undefined" && process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {\n  serve(handler);\n}';
-  const body = `${setup.join("\n")}\n\n${handlerBlock}\n\nexport { trelonApp as app };\nexport default handler;\n${serveGuard}`;
+  const body = `${setup.join("\n")}\n\n${handlerBlock}\n\nexport { trelonApp as app };\nexport default handler;\nserve(handler);`;
 
   return renderEntry(
     routesImport,
@@ -116,8 +114,7 @@ export function serveShimSource(routesImport: string, options: ServeShimOptions 
     staticClient ? ["staticMiddleware"] : [],
     [
       ...(hasSpaHtml ? ['import { readFileSync } from "node:fs";'] : []),
-      'import { resolve } from "node:path";',
-      `import { ${staticClient ? "fileURLToPath, " : ""}pathToFileURL } from "node:url";`,
+      ...(staticClient ? ['import { fileURLToPath } from "node:url";'] : []),
       ...(ssrEntry ? [`import ssrEntry from "${toPosix(ssrEntry)}";`] : []),
     ],
   );

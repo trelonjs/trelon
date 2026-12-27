@@ -1,7 +1,4 @@
-import { existsSync } from "node:fs";
-import { pathToFileURL } from "node:url";
-
-import { toNodeHandler } from "@trelon/router/server/serve/node";
+import { loadServerEntry, toNodeHandler } from "@trelon/router/server/serve/node";
 import { resolve } from "pathe";
 import type { Plugin } from "vite";
 
@@ -16,23 +13,15 @@ export function trelonPreview(): Plugin {
       if (hasNitroPlugin(server.config)) return;
       const outDir = server.config.build?.outDir ?? "dist";
       const entryPath = resolve(server.config.root, outDir, "server", "serve.mjs");
-      if (!existsSync(entryPath)) return;
-
-      const mod = await import(pathToFileURL(entryPath).href);
-      const target = mod.default ?? mod.app;
-      const fetchFn =
-        typeof target === "function"
-          ? target
-          : typeof target?.fetch === "function"
-            ? target.fetch.bind(target)
-            : undefined;
-      if (!fetchFn) {
+      const entry = await loadServerEntry({ entry: entryPath, nodeServer: server.httpServer });
+      if ("notFound" in entry) return;
+      if (!entry.fetch) {
         throw new Error(
           `[trelon] Built server entry "${entryPath}" does not export a Fetch handler.`,
         );
       }
 
-      const handle = toNodeHandler(fetchFn);
+      const handle = toNodeHandler(entry.fetch);
       server.middlewares.use(async (req, res, next) => {
         try {
           await handle(req, res);
