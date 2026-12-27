@@ -240,7 +240,7 @@ export default {
 
     const nitroPlugin = nitroTrelon();
     expect(typeof nitroPlugin.setup).toBe("function");
-    expect(typeof viteTrelon().nitro.setup).toBe("function");
+    expect(typeof viteTrelon()[0].nitro.setup).toBe("function");
     await nitroPlugin.setup(nitroMock);
 
     expect(existsSync(join(outputDir, "nitro-plugin.json"))).toBe(true);

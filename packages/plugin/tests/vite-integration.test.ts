@@ -451,12 +451,12 @@ export default t.get("/one").handler(() => Response.json({ version: greeting() }
       "end:trelon",
     ]);
 
-    const ssrOut = join(tempDir, "dist", "ssr", "server.js");
+    const ssrOut = join(tempDir, "dist", "server", "_ssr", "server.js");
     const serveOut = join(tempDir, "dist", "server", "serve.mjs");
     expect(existsSync(ssrOut)).toBe(true);
     expect(existsSync(serveOut)).toBe(true);
     const serveCode = readFileSync(serveOut, "utf-8");
-    expect(serveCode).toContain('"../ssr/server.js"');
+    expect(serveCode).toContain('"./_ssr/server.js"');
     expect(serveCode).toContain('"/api"');
     expect(serveCode).toContain("ssrFetch");
     expect(serveCode).toContain("handler as default");
@@ -523,7 +523,7 @@ export default t.get("/one").handler(() => Response.json({ version: greeting() }
     });
 
     const standaloneNitro = createMockNitro();
-    await trelon({ cwd: tempDir }).nitro.setup(standaloneNitro);
+    await trelon({ cwd: tempDir })[0].nitro.setup(standaloneNitro);
     expect(typeof standaloneNitro.options.virtual["#nitro/virtual/app"]).toBe("function");
     expect(standaloneNitro.options.routes["/**"]).toBe("#trelon/virtual/nitro-handler");
 
@@ -533,13 +533,13 @@ export default t.get("/one").handler(() => Response.json({ version: greeting() }
       "utf-8",
     );
     const scopedNitro = createMockNitro();
-    await trelon({ cwd: tempDir, standalone: false }).nitro.setup(scopedNitro);
+    await trelon({ cwd: tempDir, standalone: false })[0].nitro.setup(scopedNitro);
     expect(scopedNitro.options.virtual["#nitro/virtual/app"]).toBeUndefined();
     expect(scopedNitro.options.handlers.map((h) => h.route)).toEqual(["/api", "/api/**"]);
 
     writeFileSync(join(tempDir, "src", "server.ts"), "export default () => new Response('host');");
     const hostNitro = createMockNitro();
-    await trelon({ cwd: tempDir, standalone: false }).nitro.setup(hostNitro);
+    await trelon({ cwd: tempDir, standalone: false })[0].nitro.setup(hostNitro);
     expect(hostNitro.options.handlers.map((h) => h.route)).toEqual(["/**"]);
   });
 });
