@@ -47,11 +47,6 @@ describe("vite integration with @trelon/plugin/vite", () => {
     root: tempDir,
     resolve: {
       alias: {
-        "@trelon/router/server/serve/node": resolve(
-          process.cwd(),
-          "../router/src/server/serve-node.ts",
-        ),
-        "@trelon/router/server/serve": resolve(process.cwd(), "../router/src/server/serve.ts"),
         "@trelon/router/server": resolve(process.cwd(), "../router/src/server/index.ts"),
         "@trelon/router": resolve(process.cwd(), "../router/src/index.ts"),
       },

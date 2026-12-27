@@ -1,5 +1,5 @@
 // @ts-nocheck
-import { FastResponse, serve } from "@trelon/router/server/serve";
+import { FastResponse, serve } from "srvx";
 import trelonApp from "../server.js";
 
 globalThis.Response = FastResponse;

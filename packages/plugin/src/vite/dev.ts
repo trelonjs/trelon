@@ -1,11 +1,17 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
-import { matchesBasePath, TRELON_BASE_PATH } from "@trelon/router/server/serve";
-import { sendNodeResponse, toNodeHandler } from "@trelon/router/server/serve/node";
+import { TRELON_BASE_PATH } from "@trelon/router/server";
+import { sendNodeResponse, toNodeHandler } from "srvx/node";
 import { isRunnableDevEnvironment, type Plugin, type ViteDevServer } from "vite";
 
 import { resolveServerFile } from "../core.js";
-import { getSession, hasClientEntry, hasNitroPlugin, type VitePluginContext } from "./context.js";
+import {
+  getSession,
+  hasClientEntry,
+  hasNitroPlugin,
+  matchesBasePath,
+  type VitePluginContext,
+} from "./context.js";
 
 // Requests Vite itself serves (HMR client, module graph, deps, `?import`-style queries).
 const VITE_OWNED_URL =

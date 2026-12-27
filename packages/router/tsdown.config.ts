@@ -7,7 +7,5 @@ export default definePackageBuild({
     "src/stream.ts",
     "src/middleware/*.ts",
     "src/server/index.ts",
-    "src/server/serve.ts",
-    "src/server/serve-node.ts",
   ],
 });

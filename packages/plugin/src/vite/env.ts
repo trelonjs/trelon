@@ -36,7 +36,7 @@ export function trelonEnv(ctx: VitePluginContext): Plugin {
           emptyOutDir: ctx.apiOnly,
           ssr: await emitShim(ctx),
           rolldownOptions: {
-            external: [/^@trelon\/router\/server(?:\/.*)?$/],
+            external: ["@trelon/router/server"],
             output: { entryFileNames: "serve.mjs" },
           },
         };

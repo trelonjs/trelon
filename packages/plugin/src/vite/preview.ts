@@ -1,5 +1,6 @@
-import { loadServerEntry, toNodeHandler } from "@trelon/router/server/serve/node";
 import { resolve } from "pathe";
+import { loadServerEntry } from "srvx/loader";
+import { toNodeHandler } from "srvx/node";
 import type { Plugin } from "vite";
 
 import { hasNitroPlugin } from "./context.js";

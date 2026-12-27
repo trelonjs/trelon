@@ -3,8 +3,44 @@ import { writeIfChanged } from "@trelon/cli";
 // pathe.normalize would drop the leading "./" that keeps an import relative.
 const toPosix = (path: string) => path.replaceAll("\\", "/");
 
-const SERVE_MODULE = "@trelon/router/server/serve";
-const NODE_SERVE_MODULE = "@trelon/router/server/serve/node";
+const ENTRY_COMPOSER = `const matchesBasePath = (pathname, basePath) =>
+  pathname === basePath || pathname.startsWith(\`\${basePath}/\`);
+
+function createEntry({ app, basePath: explicitBasePath, serveStatic, ssr, spaHtml }) {
+  const appBasePath = app[Symbol.for("trelon.basePath")];
+  const basePath = explicitBasePath || (typeof appBasePath === "string" ? appBasePath : undefined);
+  const ssrFetch =
+    ssr === undefined ? undefined : typeof ssr === "function" ? ssr : (req) => ssr.fetch(req);
+
+  const runFallback = async (req, miss) => {
+    if (serveStatic) {
+      const staticRes = await serveStatic(req);
+      if (staticRes) return staticRes;
+    }
+    if (ssrFetch) return ssrFetch(req);
+    if (spaHtml && (req.method === "GET" || req.method === "HEAD")) {
+      const html = await spaHtml();
+      return new Response(req.method === "HEAD" ? null : html, {
+        headers: { "content-type": "text/html; charset=utf-8" },
+      });
+    }
+    return miss ?? new Response("Not Found", { status: 404 });
+  };
+
+  if (basePath) {
+    return {
+      fetch: (req) =>
+        matchesBasePath(new URL(req.url).pathname, basePath) ? app.fetch(req) : runFallback(req),
+    };
+  }
+
+  return {
+    fetch: async (req) => {
+      const res = await app.fetch(req);
+      return res.status === 404 ? runFallback(req, res) : res;
+    },
+  };
+}`;
 
 const NITRO_STATIC_READER = `const serveStatic = async (req) => {
   if (req.method !== "GET" && req.method !== "HEAD") return;
@@ -37,25 +73,15 @@ const NITRO_STATIC_READER = `const serveStatic = async (req) => {
   return new Response(req.method === "HEAD" ? null : data, { status: 200, headers });
 };`;
 
-function renderEntry(
-  serverImport: string,
-  body: string,
-  serveImports: string[] = [],
-  nodeServeImports: string[] = [],
-  extraImports: string[] = [],
-): string {
-  const imports = [
-    ...extraImports,
-    ...(serveImports.length
-      ? [`import { ${serveImports.join(", ")} } from "${SERVE_MODULE}";`]
-      : []),
-    ...(nodeServeImports.length
-      ? [`import { ${nodeServeImports.join(", ")} } from "${NODE_SERVE_MODULE}";`]
-      : []),
-    `import trelonApp from "${toPosix(serverImport)}";`,
-  ];
-  return `// @ts-nocheck\n${imports.join("\n")}\n\n${body}\n`;
-}
+const NITRO_APP_EXPORTS = [
+  "export function createNitroApp() {\n  return { fetch: handler, captureError: (error) => console.error(error), hooks: undefined };\n}",
+  "export function initNitroPlugins(app) {\n  return app;\n}",
+  "export const app = trelonApp;",
+  "export default app;",
+];
+
+const renderEntry = (serverImport: string, body: string, imports: string[] = []): string =>
+  `// @ts-nocheck\n${[...imports, `import trelonApp from "${toPosix(serverImport)}";`].join("\n")}\n\n${body}\n`;
 
 export interface ServeShimOptions {
   staticClient?: boolean | undefined;
@@ -69,20 +95,12 @@ export function serveShimSource(serverImport: string, options: ServeShimOptions 
   const hasSpaHtml = Boolean(staticClient && !ssrEntry && spaHtml);
   const hasFallback = Boolean(staticClient || ssrEntry || hasSpaHtml);
 
-  const setup = [
-    "globalThis.Response = FastResponse;",
-    ...(staticClient
-      ? [
-          'const staticHandler = staticMiddleware({ dir: fileURLToPath(new URL("../client", import.meta.url)) });',
-          "const serveStatic = (req) => staticHandler(req, () => undefined);",
-        ]
-      : []),
-    ...(hasSpaHtml
-      ? [
-          "let cachedSpaHtml;",
-          'const spaHtml = () => (cachedSpaHtml ??= readFileSync(new URL("../client/index.html", import.meta.url), "utf8"));',
-        ]
-      : []),
+  const imports = [
+    ...(hasSpaHtml ? ['import { readFileSync } from "node:fs";'] : []),
+    ...(staticClient ? ['import { fileURLToPath } from "node:url";'] : []),
+    'import { FastResponse, serve } from "srvx";',
+    ...(staticClient ? ['import { staticMiddleware } from "srvx/static";'] : []),
+    ...(ssrEntry ? [`import ssrEntry from "${toPosix(ssrEntry)}";`] : []),
   ];
 
   const entryProps = [
@@ -93,34 +111,35 @@ export function serveShimSource(serverImport: string, options: ServeShimOptions 
     ...(hasSpaHtml ? ["spaHtml"] : []),
   ];
 
-  const extraImports = [
-    ...(hasSpaHtml ? ['import { readFileSync } from "node:fs";'] : []),
-    ...(staticClient ? ['import { fileURLToPath } from "node:url";'] : []),
-    ...(ssrEntry ? [`import ssrEntry from "${toPosix(ssrEntry)}";`] : []),
-  ];
-
   const body = hasFallback
     ? [
-        ...setup,
-        `const entry = createTrelonEntry({ ${entryProps.join(", ")} });`,
+        "globalThis.Response = FastResponse;",
+        ...(staticClient
+          ? [
+              'const staticHandler = staticMiddleware({ dir: fileURLToPath(new URL("../client", import.meta.url)) });',
+              "const serveStatic = (req) => staticHandler(req, () => undefined);",
+            ]
+          : []),
+        ...(hasSpaHtml
+          ? [
+              "let cachedSpaHtml;",
+              'const spaHtml = () => (cachedSpaHtml ??= readFileSync(new URL("../client/index.html", import.meta.url), "utf8"));',
+            ]
+          : []),
+        ENTRY_COMPOSER,
+        `const entry = createEntry({ ${entryProps.join(", ")} });`,
         "export const fetch = (req) => entry.fetch(req);",
         "export default entry;",
         "serve({ fetch });",
       ].join("\n")
     : [
-        ...setup,
+        "globalThis.Response = FastResponse;",
         "export const fetch = (req) => trelonApp.fetch(req);",
         "export default { fetch };",
         "serve({ fetch });",
       ].join("\n");
 
-  return renderEntry(
-    serverImport,
-    body,
-    hasFallback ? ["FastResponse", "createTrelonEntry", "serve"] : ["FastResponse", "serve"],
-    staticClient ? ["staticMiddleware"] : [],
-    extraImports,
-  );
+  return renderEntry(serverImport, body, imports);
 }
 
 export interface NitroStandaloneOptions {
@@ -136,20 +155,17 @@ export function nitroStandaloneAppSource(
 ): string {
   const { basePath, staticAssets, ssr, spaHtml } = options;
   const hasFallback = Boolean(staticAssets || ssr || spaHtml);
-  if (!hasFallback) {
-    return renderEntry(
-      serverImport,
-      [
-        "globalThis.Response = FastResponse;",
-        "export const handler = (req, ...args) => trelonApp.fetch(req, ...args);",
-        "export function createNitroApp() {\n  return { fetch: handler, captureError: (error) => console.error(error), hooks: undefined };\n}",
-        "export function initNitroPlugins(app) {\n  return app;\n}",
-        "export const app = trelonApp;",
-        "export default app;",
-      ].join("\n"),
-      ["FastResponse"],
-    );
-  }
+
+  const imports = [
+    ...(staticAssets
+      ? [
+          'import { getAsset, getPublicAssetMeta, hasAsset, isPublicAssetURL, readAsset } from "#nitro/virtual/public-assets";',
+        ]
+      : []),
+    ...(ssr ? ['import { services } from "#nitro/virtual/services";'] : []),
+    ...(spaHtml ? ['import spaHtmlSource from "#trelon/virtual/spa-html";'] : []),
+    'import { FastResponse } from "srvx";',
+  ];
 
   const entryProps = [
     "app: trelonApp",
@@ -158,32 +174,21 @@ export function nitroStandaloneAppSource(
     ...(ssr ? ["ssr: services.ssr"] : []),
     ...(spaHtml ? ["spaHtml: () => spaHtmlSource"] : []),
   ];
+
   const body = [
     "globalThis.Response = FastResponse;",
-    ...(staticAssets ? [NITRO_STATIC_READER] : []),
-    `const entry = createTrelonEntry({ ${entryProps.join(", ")} });`,
-    "export const handler = (req) => entry.fetch(req);",
-    "export function createNitroApp() {\n  return { fetch: handler, captureError: (error) => console.error(error), hooks: undefined };\n}",
-    "export function initNitroPlugins(app) {\n  return app;\n}",
-    "export const app = trelonApp;",
-    "export default app;",
+    ...(hasFallback
+      ? [
+          ...(staticAssets ? [NITRO_STATIC_READER] : []),
+          ENTRY_COMPOSER,
+          `const entry = createEntry({ ${entryProps.join(", ")} });`,
+          "export const handler = (req) => entry.fetch(req);",
+        ]
+      : ["export const handler = (req, ...args) => trelonApp.fetch(req, ...args);"]),
+    ...NITRO_APP_EXPORTS,
   ].join("\n");
 
-  return renderEntry(
-    serverImport,
-    body,
-    ["FastResponse", "createTrelonEntry"],
-    [],
-    [
-      ...(staticAssets
-        ? [
-            'import { getAsset, getPublicAssetMeta, hasAsset, isPublicAssetURL, readAsset } from "#nitro/virtual/public-assets";',
-          ]
-        : []),
-      ...(ssr ? ['import { services } from "#nitro/virtual/services";'] : []),
-      ...(spaHtml ? ['import spaHtmlSource from "#trelon/virtual/spa-html";'] : []),
-    ],
-  );
+  return renderEntry(serverImport, body, imports);
 }
 
 export const nitroHandlerSource = (serverImport: string): string =>

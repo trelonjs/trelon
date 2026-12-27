@@ -11,7 +11,7 @@ export interface TrelonPluginOptions {
   config?: string | undefined;
   /** Override the server entry file path (defaults to `trelon.config`'s `server`, i.e. `src/server.ts`). */
   server?: string | undefined;
-  /** Explicit route prefix for Nitro `standalone: false` handler mounting or overriding `createTrelonEntry` basePath. */
+  /** Explicit route prefix for Nitro `standalone: false` handler mounting or overriding the app's `basePath`. */
   basePath?: string | undefined;
   /** When Nitro is present, replace its router/app runtime with Trelon + Hono (`true`, default) or mount as a Nitro handler (`false`). */
   standalone?: boolean | undefined;

@@ -279,7 +279,7 @@ containerized Node server with no application changes.
 If you already have an Express, Fastify, Hono, or Elysia app, you do not need to migrate it in one go.
 Compose your existing server inside `src/server.ts` so requests under `/api` go to Trelon and
 everything else falls through to your host app. For Node HTTP hosts (Express, Fastify), wrap the host
-with `toFetchHandler()` from `@trelon/router/server/serve/node`.
+with `toFetchHandler()` from `srvx/node`.
 
 The incremental migration playbook, including an Express-to-Trelon concept table, is in
 [Host Pass-Through](/docs/ecosystem/host-passthrough-migration).

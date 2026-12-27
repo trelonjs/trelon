@@ -62,8 +62,6 @@ describe.concurrent(
               "@trelon/router/middleware/*": [routerDir + "/middleware/*.ts"],
               "@trelon/router/*": [routerDir + "/*.ts"],
               "@trelon/router/server": [routerDir + "/server/index.ts"],
-              "@trelon/router/server/serve": [routerDir + "/server/serve.ts"],
-              "@trelon/router/server/serve/node": [routerDir + "/server/serve-node.ts"],
               "@trelon/utils": [utilsDir + "/index.ts"],
               "@trelon/utils/*": [utilsDir + "/*.ts"],
             },

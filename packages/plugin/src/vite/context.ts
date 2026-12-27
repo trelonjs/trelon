@@ -31,11 +31,16 @@ export const hasNitroPlugin = (config: { plugins?: readonly unknown[] } | undefi
 export const isServerEnv = (name: string, config: any): boolean =>
   config?.consumer === "server" || (config?.consumer === undefined && name !== "client");
 
+export const matchesBasePath = (pathname: string, basePath: string): boolean =>
+  pathname === basePath || pathname.startsWith(`${basePath}/`);
+
+const rawEnvInput = (config: any) =>
+  config?.build?.rolldownOptions?.input ??
+  config?.build?.rollupOptions?.input ??
+  config?.build?.ssr;
+
 export const hasEnvInput = (config: any): boolean => {
-  const input =
-    config?.build?.rolldownOptions?.input ??
-    config?.build?.rollupOptions?.input ??
-    config?.build?.ssr;
+  const input = rawEnvInput(config);
   return typeof input === "string"
     ? input.length > 0
     : Array.isArray(input)
@@ -44,10 +49,7 @@ export const hasEnvInput = (config: any): boolean => {
 };
 
 export function getEnvInput(config: any): string | undefined {
-  const input =
-    config?.build?.rolldownOptions?.input ??
-    config?.build?.rollupOptions?.input ??
-    config?.build?.ssr;
+  const input = rawEnvInput(config);
   if (typeof input === "string") return input;
   if (Array.isArray(input) && typeof input[0] === "string") return input[0];
   return undefined;

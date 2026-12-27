@@ -34,7 +34,7 @@ Or compose your host app manually in `src/server.ts`:
   <Tab value="Express">
     ```ts title="src/server.ts"
     import { defineTrelonServer } from "@trelon/router/server";
-    import { toFetchHandler } from "@trelon/router/server/serve/node";
+    import { toFetchHandler } from "srvx/node";
     import express from "express";
 
     import { routeManifest } from "./.trelon/routes.gen.js";
@@ -65,7 +65,7 @@ Or compose your host app manually in `src/server.ts`:
   <Tab value="Fastify">
     ```ts title="src/server.ts"
     import { defineTrelonServer } from "@trelon/router/server";
-    import { toFetchHandler } from "@trelon/router/server/serve/node";
+    import { toFetchHandler } from "srvx/node";
     import Fastify from "fastify";
 
     import { routeManifest } from "./.trelon/routes.gen.js";

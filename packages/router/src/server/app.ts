@@ -15,9 +15,10 @@ import {
   createTrelonRequest,
   isStaticRoutePath,
 } from "./request.js";
-import { TRELON_BASE_PATH } from "./serve.js";
 import type { DefineTrelonServerOptions, RouteManifest, TrelonApp } from "./types.js";
 import { validationErrorResponse } from "./validation.js";
+
+export const TRELON_BASE_PATH = Symbol.for("trelon.basePath");
 
 function catchResponse(err: unknown): Response {
   if (err instanceof Response) {

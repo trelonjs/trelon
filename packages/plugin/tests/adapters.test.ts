@@ -101,7 +101,6 @@ export default {
       expect(existsSync(join(tempDir, "src", ".trelon", "nitro-plugin.json"))).toBe(true);
       const manifest = readFileSync(join(tempDir, "src", ".trelon", "routes.gen.ts"), "utf-8");
       expect(manifest).toContain('"/ping"');
-      expect(manifest).not.toContain("createTrelonApp");
       expect(typeof closeHook).toBe("function");
       await closeHook!();
       expect(existsSync(join(tempDir, "src", ".trelon", "nitro-ended.txt"))).toBe(true);

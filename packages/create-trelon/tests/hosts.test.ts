@@ -46,8 +46,8 @@ describe("create-trelon host frameworks", () => {
   });
 
   describe.each<[RealHost, string, string[], string[]]>([
-    ["express", "toFetchHandler(host)", ["express"], ["@types/express"]],
-    ["fastify", "toFetchHandler(host.routing)", ["fastify"], []],
+    ["express", "toFetchHandler(host)", ["express", "srvx"], ["@types/express"]],
+    ["fastify", "toFetchHandler(host.routing)", ["fastify", "srvx"], []],
     ["hono", "export default host;", ["hono"], []],
     ["elysia", "new Elysia()", ["elysia"], []],
   ])("%s", (host, marker, dependencies, devDependencies) => {

@@ -84,20 +84,46 @@ describe(
 
     async function expectGeneratedApp(projectDir: string): Promise<void> {
       const manifestPath = join(projectDir, "src", ".trelon", "routes.gen.ts");
+      const serveOutPath = join(projectDir, "dist", "server", "serve.mjs");
       expect(existsSync(manifestPath)).toBe(true);
       expect(existsSync(join(projectDir, "src", ".trelon", "serve.ts"))).toBe(true);
-      expect(existsSync(join(projectDir, "dist", "serve.mjs"))).toBe(true);
-      expect(readFileSync(join(projectDir, "dist", "serve.mjs"), "utf-8")).not.toMatch(
-        /from\s+["']hono["']/,
-      );
+      expect(existsSync(serveOutPath)).toBe(true);
+      expect(readFileSync(serveOutPath, "utf-8")).not.toMatch(/from\s+["']hono["']/);
 
-      const routesModule = await import(manifestPath);
-      const app = routesModule.app ?? routesModule.default;
-      expect(app).toBeDefined();
+      const { createServer } = await import("node:net");
+      const port = await new Promise<number>((ok, fail) => {
+        const probe = createServer();
+        probe.listen(0, "127.0.0.1", () => {
+          const addr = probe.address();
+          probe.close(() =>
+            addr && typeof addr === "object" ? ok(addr.port) : fail(new Error("no port")),
+          );
+        });
+      });
 
-      const response = await app.request("http://localhost/");
-      expect(response.status).toBe(200);
-      expect(await response.json()).toEqual({ message: "Welcome to Trelon! /" });
+      const { spawn } = await import("node:child_process");
+      const waitForResponse = async (url: string, remaining: number): Promise<Response> => {
+        try {
+          return await fetch(url);
+        } catch (error) {
+          if (remaining <= 0) throw error;
+          await new Promise((r) => setTimeout(r, 100));
+          return waitForResponse(url, remaining - 1);
+        }
+      };
+
+      const child = spawn(process.execPath, [serveOutPath], {
+        cwd: projectDir,
+        env: { ...process.env, PORT: String(port), HOST: "127.0.0.1" },
+        stdio: "ignore",
+      });
+      try {
+        const response = await waitForResponse(`http://127.0.0.1:${port}/`, 40);
+        expect(response.status).toBe(200);
+        expect(await response.json()).toEqual({ message: "Welcome to Trelon! /" });
+      } finally {
+        child.kill("SIGTERM");
+      }
     }
 
     it("scaffolds a complete project structure, runs Vite build, and serves requests cleanly", async () => {

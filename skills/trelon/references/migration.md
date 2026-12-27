@@ -19,7 +19,7 @@ Request ──► src/server.ts ── /api/* ──► Trelon handler
 ```
 
 See [integrations.md](integrations.md#7-host-pass-through) for Hono, Express, and Fastify snippets
-(using `toFetchHandler()` from `@trelon/router/server/serve/node` for Node hosts).
+(using `toFetchHandler()` from `srvx/node` for Node hosts).
 
 Scaffold this directly with `pnpm create trelon@latest my-app --host express -y`
 (`express | fastify | hono | elysia`).

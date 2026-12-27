@@ -88,21 +88,21 @@ describe("@trelon/plugin core", () => {
     it("serve shim wraps user server.ts with srvx serve()", () => {
       const code = serveShimSource(serverImport);
 
-      expect(code).toContain('import { FastResponse, serve } from "@trelon/router/server/serve";');
+      expect(code).toContain('import { FastResponse, serve } from "srvx";');
       expect(code).toContain('import trelonApp from "../server.js";');
       expect(code).toContain("serve({ fetch });");
+      expect(code).not.toContain("@trelon/router/server/serve");
       expect(code).not.toContain("process.argv[1]");
-      expect(code).not.toContain("mount");
     });
 
-    it("serve shim wires static client, spa fallback, and ssr entry via createTrelonEntry", () => {
+    it("serve shim wires static client, spa fallback, and ssr entry via inline createEntry", () => {
       const code = serveShimSource(serverImport, {
         staticClient: true,
         spaHtml: true,
         basePath: "/api",
       });
-      expect(code).toContain("staticMiddleware");
-      expect(code).toContain("createTrelonEntry");
+      expect(code).toContain('import { staticMiddleware } from "srvx/static";');
+      expect(code).toContain("createEntry(");
       expect(code).toContain('basePath: "/api"');
       expect(code).toContain("spaHtml");
 

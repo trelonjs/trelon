@@ -6,11 +6,11 @@ export const HOSTS: Record<Exclude<HostId, "none">, HostDefinition> = {
     id: "express",
     label: "Express",
     runtime: "node",
-    dependencies: ["express"],
+    dependencies: ["express", "srvx"],
     devDependencies: ["@types/express"],
     template: `import { defineTrelonServer } from "@trelon/router/server";
-import { toFetchHandler } from "@trelon/router/server/serve/node";
 import express from "express";
+import { toFetchHandler } from "srvx/node";
 
 import { routeManifest } from "./.trelon/routes.gen.js";
 import { context } from "./context.js";
@@ -40,11 +40,11 @@ export default {
     id: "fastify",
     label: "Fastify",
     runtime: "node",
-    dependencies: ["fastify"],
+    dependencies: ["fastify", "srvx"],
     devDependencies: [],
     template: `import { defineTrelonServer } from "@trelon/router/server";
-import { toFetchHandler } from "@trelon/router/server/serve/node";
 import Fastify from "fastify";
+import { toFetchHandler } from "srvx/node";
 
 import { routeManifest } from "./.trelon/routes.gen.js";
 import { context } from "./context.js";

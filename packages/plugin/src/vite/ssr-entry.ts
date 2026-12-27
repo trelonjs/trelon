@@ -1,7 +1,11 @@
+import { fileURLToPath } from "node:url";
+
 import { resolve } from "pathe";
 import type { Plugin } from "vite";
 
 import { getEnvInput, isServerEnv, type VitePluginContext } from "./context.js";
+
+const BUNDLED_SRVX_IDS = new Set(["srvx", "srvx/static"]);
 
 export function trelonSsrEntry(ctx: VitePluginContext): Plugin {
   return {
@@ -11,8 +15,14 @@ export function trelonSsrEntry(ctx: VitePluginContext): Plugin {
     resolveId: {
       order: "pre",
       handler(id) {
+        if (ctx.nitroMode) return;
         if (this.environment.name === "trelon" && ctx.ssrImport && id === ctx.ssrImport) {
           return { id, external: true };
+        }
+        // User apps do not depend on srvx directly; resolve it from @trelon/plugin so the bundle is self-contained.
+        // Programmatic `vite.build()` for API-only apps runs legacy single-env mode (`ssr`/`client` instead of `trelon`).
+        if ((this.environment.name === "trelon" || ctx.apiOnly) && BUNDLED_SRVX_IDS.has(id)) {
+          return fileURLToPath(import.meta.resolve(id));
         }
       },
     },

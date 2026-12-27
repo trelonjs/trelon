@@ -214,8 +214,8 @@ export default host;
 
 ```ts title="src/server.ts (Express)"
 import { defineTrelonServer } from "@trelon/router/server";
-import { toFetchHandler } from "@trelon/router/server/serve/node";
 import express from "express";
+import { toFetchHandler } from "srvx/node";
 
 import { routeManifest } from "./.trelon/routes.gen.js";
 import { context } from "./context.js";

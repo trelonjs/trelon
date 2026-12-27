@@ -675,6 +675,9 @@ importers:
       pathe:
         specifier: ^2.0.3
         version: 2.0.3
+      srvx:
+        specifier: ^1.0.11
+        version: 1.0.11
       unplugin:
         specifier: ^3.8.0
         version: 3.8.0(esbuild@0.28.2)(rolldown@1.5.1)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -715,9 +718,6 @@ importers:
       hono:
         specifier: 'catalog:'
         version: 5.0.3
-      srvx:
-        specifier: ^1.0.11
-        version: 1.0.11
     devDependencies:
       '@arethetypeswrong/cli':
         specifier: 'catalog:'
