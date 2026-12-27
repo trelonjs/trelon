@@ -1,14 +1,14 @@
-import { createContext, defineTrelon, t, type StandardSchemaV1 } from "@trelon/router";
+import { createContext, t, type StandardSchemaV1 } from "@trelon/router";
 import { cookie } from "@trelon/router/middleware/cookie";
 import { json } from "@trelon/router/reply";
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { getCookie, setCookie } from "hono/cookie";
 
-import type { createTrelonApp as CreateTrelonAppFn } from "../src/server/index.ts";
+import type { defineTrelonServer as DefineTrelonServerFn } from "../src/server/index.ts";
 import type { RouteManifest } from "../src/server/types.ts";
 
-export type CreateTrelonApp = typeof CreateTrelonAppFn;
+export type DefineTrelonServer = typeof DefineTrelonServerFn;
 
 type CaseRunner = () => Response | Promise<Response>;
 type Fetchable = { fetch: (request: Request) => Response | Promise<Response> };
@@ -182,7 +182,7 @@ const invalidJsonPayload = JSON.stringify({ name: 12345, age: "not-a-number" });
 // Scenarios
 // ============================================================================
 
-export function createBenchCases(createTrelonApp: CreateTrelonApp): BenchCase[] {
+export function createBenchCases(createTrelonApp: DefineTrelonServer): BenchCase[] {
   const cases: BenchCase[] = [];
 
   // --------------------------------------------------------------------------
@@ -417,12 +417,10 @@ export function createBenchCases(createTrelonApp: CreateTrelonApp): BenchCase[] 
   // --------------------------------------------------------------------------
   // 7. Context resolution (boot + request context)
   // --------------------------------------------------------------------------
-  const trelonContextDef = defineTrelon().context(
-    createContext({
-      boot: async () => ({ env: "production", version: "1.0.0" }),
-      request: async () => ({ requestId: "req-bench-999" }),
-    }),
-  );
+  const context = createContext({
+    boot: async () => ({ env: "production", version: "1.0.0" }),
+    request: async () => ({ requestId: "req-bench-999" }),
+  });
 
   const contextTrelonApp = createTrelonApp(
     {
@@ -434,7 +432,7 @@ export function createBenchCases(createTrelonApp: CreateTrelonApp): BenchCase[] 
         },
       },
     },
-    trelonContextDef,
+    { context },
   );
 
   const honoBootData = { env: "production", version: "1.0.0" };

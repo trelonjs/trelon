@@ -1,40 +1,31 @@
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { InMemoryTransport, McpServer, type ServerContext } from "@modelcontextprotocol/server";
-import { createManifestSession, resolveConfig } from "@trelon/cli";
 import { createContext, t } from "@trelon/router";
 import { noContent, notFound, ok } from "@trelon/router/reply";
-import { createTrelonApp, type RouteManifest } from "@trelon/router/server";
-import { join } from "pathe";
-import { afterEach, describe, expect, it } from "vitest";
+import { defineTrelonServer, type RouteManifest } from "@trelon/router/server";
+import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import { getMcpToolMeta, mcp as mcpMeta } from "../src/index.js";
-import { mcp as mcpPlugin } from "../src/plugin-entry.js";
 import { McpRegistrar, serveMcp, type McpFilter, type McpHeadersOption } from "../src/runtime.js";
-
-const tempDirs: string[] = [];
-
-afterEach(() => {
-  while (tempDirs.length > 0) {
-    rmSync(tempDirs.pop()!, { recursive: true, force: true });
-  }
-});
 
 async function connectInMemory(
   manifest: RouteManifest,
   options?: {
     basePath?: string;
-    trelon?: ReturnType<typeof t.app>;
+    context?: Parameters<typeof defineTrelonServer>[1] extends infer O
+      ? O extends { context?: infer C }
+        ? C
+        : never
+      : never;
     filter?: McpFilter;
     headers?: McpHeadersOption;
   },
 ) {
-  const trelon =
-    options?.trelon ?? (options?.basePath ? t.app({ basePath: options.basePath }) : undefined);
-  const app = createTrelonApp(manifest, trelon);
+  const app = defineTrelonServer(manifest, {
+    basePath: options?.basePath,
+    context: options?.context,
+  });
   const registrar = new McpRegistrar(manifest, {
     dispatch: (request) => app.fetch(request),
     basePath: options?.basePath,
@@ -58,29 +49,6 @@ async function connectInMemory(
       await Promise.all([client.close(), server.close()]);
     },
   };
-}
-
-function makeTempProject(basePath = "/api"): string {
-  const dir = mkdtempSync(join(tmpdir(), "trelon-mcp-e2e-"));
-  tempDirs.push(dir);
-  mkdirSync(join(dir, "src/routes"), { recursive: true });
-
-  writeFileSync(
-    join(dir, "src/trelon.ts"),
-    `import { createContext, t } from "@trelon/router";
-export default t.app({ basePath: ${JSON.stringify(basePath)} });
-`,
-  );
-
-  writeFileSync(
-    join(dir, "src/routes/ping.get.ts"),
-    `import { createContext, t } from "@trelon/router";
-import { ok } from "@trelon/router/reply";
-export default t.get("/ping").handler(() => ok({ pong: true }));
-`,
-  );
-
-  return dir;
 }
 
 describe("@trelon/mcp metadata", () => {
@@ -670,10 +638,8 @@ describe("McpRegistrar schemas, dispatch, and responses", () => {
   });
 
   it("runs middlewares, context hooks, and forwards configured headers", async () => {
-    const trelon = t.app({
-      context: createContext({
-        request: (req) => ({ requestAuth: req.headers.get("authorization") }),
-      }),
+    const context = createContext({
+      request: (req) => ({ requestAuth: req.headers.get("authorization") }),
     });
     const layout = t.layout("/*").use(async (_args, next) => next.provide({ role: "admin" }));
 
@@ -696,7 +662,7 @@ describe("McpRegistrar schemas, dispatch, and responses", () => {
     };
 
     const conn = await connectInMemory(manifest, {
-      trelon,
+      context,
       headers: { authorization: "Bearer test-token" },
     });
     try {
@@ -926,7 +892,7 @@ describe("McpRegistrar schemas, dispatch, and responses", () => {
     };
 
     const dispatched: string[] = [];
-    const app = createTrelonApp(manifest);
+    const app = defineTrelonServer(manifest);
     const registrar = new McpRegistrar(manifest, {
       dispatch: (req) => {
         dispatched.push(new URL(req.url).pathname);
@@ -1001,11 +967,9 @@ describe("serveMcp runtime plugin", () => {
       },
     };
 
-    const trelon = t.app({
+    const app = defineTrelonServer(manifest, {
       basePath: "/api",
       notFound: () => new Response("custom-404", { status: 404 }),
-    });
-    const app = createTrelonApp(manifest, trelon, {
       plugins: [serveMcp({ name: "demo-mcp", version: "2.0.0" })],
     });
 
@@ -1033,7 +997,7 @@ describe("serveMcp runtime plugin", () => {
 
   it("throws when mounted without a route manifest", () => {
     const plugin = serveMcp();
-    const fakeApp = createTrelonApp({ routes: {} });
+    const fakeApp = defineTrelonServer({ routes: {} });
     expect(() => plugin.mount(fakeApp, { basePath: "" })).toThrow(/Missing route manifest/);
   });
 
@@ -1052,7 +1016,7 @@ describe("serveMcp runtime plugin", () => {
       },
     };
 
-    const app = createTrelonApp(manifest, undefined, {
+    const app = defineTrelonServer(manifest, {
       plugins: [serveMcp({ name: "shadow-test", version: "1.0.0", instructions: "Use carefully" })],
     });
 
@@ -1129,7 +1093,7 @@ describe("serveMcp runtime plugin", () => {
       },
     };
 
-    const app = createTrelonApp(manifest, undefined, {
+    const app = defineTrelonServer(manifest, {
       plugins: [serveMcp({ name: "collision-test", version: "1.0.0" })],
     });
     const transport = new StreamableHTTPClientTransport(new URL("http://localhost/.mcp"), {
@@ -1208,73 +1172,5 @@ describe("serveMcp runtime plugin", () => {
     } finally {
       await client.close();
     }
-  });
-});
-
-describe("@trelon/mcp/plugin CLI plugin", () => {
-  it("generates mcp.gen.ts and registers the runtime plugin in routes.gen.ts", async () => {
-    const cwd = makeTempProject("/api");
-    const config = resolveConfig({
-      plugins: [mcpPlugin({ name: "my-api", version: "1.2.3", path: "/mcp" })],
-    });
-    const session = createManifestSession({ cwd, config });
-
-    await session.generate();
-    await session.dispose();
-
-    const genFile = join(cwd, "src/.trelon/mcp.gen.ts");
-    const manifestFile = join(cwd, "src/.trelon/routes.gen.ts");
-
-    expect(existsSync(genFile)).toBe(true);
-    const genContent = readFileSync(genFile, "utf-8");
-    expect(genContent).toContain('import { serveMcp } from "@trelon/mcp/runtime"');
-    expect(genContent).toContain('"path": "/mcp"');
-    expect(genContent).toContain('"name": "my-api"');
-    expect(genContent).toContain('"version": "1.2.3"');
-
-    const manifestContent = readFileSync(manifestFile, "utf-8");
-    expect(manifestContent).toContain('import mcpRuntimePlugin from "./mcp.gen.js";');
-    expect(manifestContent).toContain("{ plugins: [mcpRuntimePlugin] }");
-  });
-
-  it("removes mcp.gen.ts when disabled", async () => {
-    const cwd = makeTempProject("/api");
-    const genFile = join(cwd, "src/.trelon/mcp.gen.ts");
-
-    const session1 = createManifestSession({
-      cwd,
-      config: resolveConfig({ plugins: [mcpPlugin()] }),
-    });
-    await session1.generate();
-    await session1.dispose();
-    expect(existsSync(genFile)).toBe(true);
-
-    const session2 = createManifestSession({
-      cwd,
-      config: resolveConfig({ plugins: [mcpPlugin({ enabled: () => false })] }),
-    });
-    await session2.generate();
-    await session2.dispose();
-    expect(existsSync(genFile)).toBe(false);
-    expect(readFileSync(join(cwd, "src/.trelon/routes.gen.ts"), "utf-8")).not.toContain(
-      "mcpRuntimePlugin",
-    );
-  });
-
-  it("rejects non-serializable function options clearly", async () => {
-    const cwd = makeTempProject("/api");
-    const badOptions = {
-      name: "bad",
-      filter: () => true,
-    } as unknown as Parameters<typeof mcpPlugin>[0];
-    const session = createManifestSession({
-      cwd,
-      config: resolveConfig({ plugins: [mcpPlugin(badOptions)] }),
-    });
-
-    await expect(session.generate()).rejects.toThrow(
-      /cannot contain function-valued options.*filter/,
-    );
-    await session.dispose();
   });
 });

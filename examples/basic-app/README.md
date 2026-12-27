@@ -6,7 +6,7 @@ docs describe is implemented here, and `pnpm typecheck` fails if a documented AP
 ## Structure
 
 - `src/context.ts` — per-request context (`requestId`).
-- `src/trelon.ts` — the `defineTrelon()` application definition.
+- `src/server.ts` — `defineTrelonServer(routeManifest, { context, plugins })` with OpenAPI and MCP.
 - `src/services/` — domain logic over plain values, callable from a route, a job, or a test.
   - `reports.ts` — builds a report artifact; `admin/reports.post.ts` only translates HTTP into it.
 - `src/middleware/` — one decision per file:
@@ -41,7 +41,7 @@ verbs left to the HTTP method.
 | :--------------- | :--------------------------------------------------------- |
 | `pnpm dev`       | Vite dev server with HMR over `src/routes/`.               |
 | `pnpm build`     | Production build into `dist/`.                             |
-| `pnpm start`     | Run the built server (`node dist/serve.mjs`).              |
+| `pnpm start`     | Run the built server (`node dist/server/serve.mjs`).       |
 | `pnpm typecheck` | Regenerate the manifest, then `tsc --noEmit`.              |
 | `pnpm test`      | Regenerate the manifest, then run the docs-contract tests. |
 

@@ -25,35 +25,27 @@ pnpm add @trelon/mcp @modelcontextprotocol/server
 | Subpath Export        | Export                                         | Purpose                                                                |
 | :-------------------- | :--------------------------------------------- | :--------------------------------------------------------------------- |
 | `@trelon/mcp`         | `mcp`, `getMcpToolMeta`, `MCP_META_KEY`, types | Annotate middlewares, layouts, and routes (no MCP SDK runtime import). |
-| `@trelon/mcp/plugin`  | `mcp(options?)`, default export, types         | `TrelonBuildPlugin` for `trelon.config.ts`.                            |
 | `@trelon/mcp/runtime` | `serveMcp(options?)`, `McpRegistrar`, types    | Runtime plugin and registrar for Streamable HTTP or custom servers.    |
-
-<Callout type="info">
-  The build plugin auto-registers the runtime plugin for you. Import `@trelon/mcp/runtime` directly
-  only when wiring `serveMcp()` or `McpRegistrar` by hand (for example, stdio servers or dynamic
-  `filter` / `headers` callbacks).
-</Callout>
 
 ---
 
-## 2. Enabling the Plugin
+## 2. Mounting `serveMcp()`
 
-```ts title="trelon.config.ts"
-import { defineConfig } from "@trelon/cli";
-import { mcp } from "@trelon/mcp/plugin";
-import { openapi } from "@trelon/openapi/plugin";
+Mount `serveMcp()` directly in `src/server.ts` so every runtime option (including `filter` and dynamic `headers`) is fully typed:
 
-export default defineConfig({
-  serverDir: "src",
-  routesDir: "routes",
-  outputDir: ".trelon",
-  app: "trelon.ts",
+```ts title="src/server.ts"
+import { serveMcp } from "@trelon/mcp/runtime";
+import { defineTrelonServer } from "@trelon/router/server";
+
+import openapiPlugin from "./.trelon/openapi.gen.js";
+import { routeManifest } from "./.trelon/routes.gen.js";
+import { context } from "./context.js";
+
+export default defineTrelonServer(routeManifest, {
+  context,
   plugins: [
-    openapi({
-      title: "Trelon Basic App API",
-      version: "0.0.1",
-    }),
-    mcp({
+    openapiPlugin(),
+    serveMcp({
       name: "Trelon Basic App",
       version: "0.0.1",
     }),
@@ -61,16 +53,10 @@ export default defineConfig({
 });
 ```
 
-### `McpPluginOptions`
+### `ServeMcpOptions`
 
 <TypeTable
   type={{
-    enabled: {
-      description:
-        "Enable/disable the MCP runtime plugin. Accepts a boolean or a function evaluated at generate time.",
-      type: "boolean | (() => boolean)",
-      default: "true",
-    },
     path: {
       description: "Streamable HTTP MCP endpoint path, relative to `basePath`.",
       type: "string",
@@ -91,6 +77,16 @@ export default defineConfig({
       type: "string",
       default: "undefined",
     },
+    filter: {
+      description: "Optional predicate to filter exposed routes at runtime.",
+      type: "McpFilter",
+      default: "undefined",
+    },
+    headers: {
+      description: "Static or per-request header overrides forwarded to dispatched routes.",
+      type: "McpHeadersOption",
+      default: "undefined",
+    },
     forwardHeaders: {
       description: "Incoming MCP HTTP header names forwarded to dispatched route requests.",
       type: "readonly string[]",
@@ -109,23 +105,7 @@ export default defineConfig({
   }}
 />
 
-<Callout type="info" title="Serializable options only">
-  Because the CLI plugin writes `.trelon/mcp.gen.ts` as source code, function-valued options (except
-  `enabled`) are rejected. Use `serveMcp()` directly when you need runtime callbacks such as
-  `filter` or dynamic `headers`.
-</Callout>
-
----
-
-## 3. Generated Artifact
-
-The CLI plugin writes one file into `outputDir` (`.trelon` by default):
-
-| Artifact     | Purpose                                                                                                        |
-| :----------- | :------------------------------------------------------------------------------------------------------------- |
-| `mcp.gen.ts` | Calls `serveMcp(...)` and is auto-mounted on `createTrelonApp()` via `routes.gen.ts`. Do not edit it directly. |
-
-Because `createTrelonApp()` passes `manifest` on `TrelonRuntimePluginContext`, `serveMcp()` inspects your live `routeManifest` with no extra manifest file and no circular imports. When `enabled` evaluates to `false`, `mcp.gen.ts` is removed and the endpoint is omitted. Config changes (including `enabled`) require a restart.
+Because `defineTrelonServer()` passes `manifest` on `TrelonRuntimePluginContext`, `serveMcp()` inspects your live `routeManifest` with no extra generated artifact and no circular imports.
 
 ---
 
@@ -332,11 +312,13 @@ Use `@trelon/mcp/runtime` when you need runtime callbacks (`filter`, dynamic `he
 
 ```ts
 import { serveMcp } from "@trelon/mcp/runtime";
-import { createTrelonApp } from "@trelon/router/server";
+import { defineTrelonServer } from "@trelon/router/server";
 
-import { routeManifest, trelon } from "./.trelon/routes.gen.js";
+import { routeManifest } from "./.trelon/routes.gen.js";
+import { context } from "./context.js";
 
-const app = createTrelonApp(routeManifest, trelon, {
+export default defineTrelonServer(routeManifest, {
+  context,
   plugins: [
     serveMcp({
       name: "my-api",

@@ -1,6 +1,6 @@
 ---
 title: Testing
-description: "Test Trelon routes with Vitest by calling the compiled app in-process with app.request(), swapping boot services with createTrelonApp, and asserting on validated input and response contracts."
+description: "Test Trelon routes with Vitest by calling the compiled app in-process with app.request(), swapping boot services with defineTrelonServer, and asserting on validated input and response contracts."
 icon: FlaskConical
 ---
 
@@ -195,11 +195,11 @@ A 403 without a 401 case proves little — the guard may be returning 401 for ev
 
 ## 6. Replace Boot Services
 
-Real routes read `ctx.db`. Rather than mocking modules, build the app with a replacement `TrelonDefinition` and reuse the generated `routeManifest` — the routes are the real ones, only boot context differs.
+Real routes read `ctx.db`. Rather than mocking modules, build the app directly with `defineTrelonServer()` and reuse the generated `routeManifest` — the routes are the real ones, only boot context differs.
 
 ```ts title="tests/orders.test.ts"
-import { createContext, defineTrelon } from "@trelon/router";
-import { createTrelonApp } from "@trelon/router/server";
+import { createContext } from "@trelon/router";
+import { defineTrelonServer } from "@trelon/router/server";
 import { expect, it, vi } from "vitest";
 
 import { routeManifest } from "../src/.trelon/routes.gen.js";
@@ -207,10 +207,9 @@ import { routeManifest } from "../src/.trelon/routes.gen.js";
 const findOrder = vi.fn();
 
 // Same routes, stubbed boot context.
-const app = createTrelonApp(
-  routeManifest,
-  defineTrelon().context(createContext({ boot: () => ({ db: { findOrder } }) })),
-);
+const app = defineTrelonServer(routeManifest, {
+  context: createContext({ boot: () => ({ db: { findOrder } }) }),
+});
 
 it("returns the order from the injected db", async () => {
   findOrder.mockResolvedValue({ id: "ord_1", total: 4200 });
@@ -223,7 +222,7 @@ it("returns the order from the injected db", async () => {
 });
 ```
 
-This works because `createTrelonApp(manifest, trelon)` accepts any definition. Your context module is a plain object, so a test that overrides `boot` covers the same wiring the real app uses.
+This works because `defineTrelonServer(manifest, options)` accepts any `context`. Your context module is a plain object, so a test that overrides `boot` covers the same wiring the real app uses.
 
 <Callout type="warn" title="Override at the definition, not with module mocks">
   Avoid `vi.mock("@trelon/router")` or mocking your context module. Those leave the real

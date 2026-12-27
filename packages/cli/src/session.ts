@@ -42,7 +42,7 @@ function relativeInside(file: string, parent: string): string | null {
 
 export function shouldRegenerateFile(file: string, paths: TrelonPaths): boolean {
   if (relativeInside(file, paths.outputDir) !== null) return false;
-  if (relativeInside(file, paths.appFile) !== null) return true;
+  if (relativeInside(file, paths.contextFile) !== null) return true;
   const routeRel = relativeInside(file, paths.routesDir);
   return routeRel !== null && !isIgnoredPath(routeRel);
 }
@@ -98,7 +98,7 @@ export function createManifestSession(
   const handlePluginError = sessionOptions.onPluginError ?? defaultWarning;
 
   let projectPromise: Promise<LoadedProject> | undefined;
-  let startPromise: Promise<Awaited<ReturnType<typeof executeStartPlugins>>> | undefined;
+  let startPromise: Promise<void> | undefined;
   let startedPlugins: readonly TrelonBuildPlugin[] = [];
   let running: Promise<void> = Promise.resolve();
   let generation = 0;
@@ -129,9 +129,8 @@ export function createManifestSession(
   function ensureStarted(project: LoadedProject, isWatch: boolean) {
     if (!startPromise) {
       startPromise = executeStartPlugins({ cwd, config: project.config, watch: isWatch })
-        .then((results) => {
+        .then(() => {
           startedPlugins = project.config.plugins;
-          return results;
         })
         .catch((error: unknown) => {
           startPromise = undefined;
@@ -157,14 +156,10 @@ export function createManifestSession(
       fix: callOptions.fix,
       watch: isWatch,
     };
-    const startResults =
-      project.config.plugins.length > 0 ? await ensureStarted(project, isWatch) : [];
+    if (project.config.plugins.length > 0) await ensureStarted(project, isWatch);
     if (disposed) return null;
 
-    const baseResult = executeGenerate({
-      ...runOptions,
-      pluginResults: startResults.length > 0 ? startResults : undefined,
-    });
+    const baseResult = executeGenerate(runOptions);
     if (!baseResult || project.config.plugins.length === 0) return baseResult;
 
     if (!isWatch) {
@@ -211,7 +206,7 @@ export function createManifestSession(
       .then(({ paths }) => {
         if (disposed) return undefined;
 
-        const activeWatcher = watch([paths.routesDir, paths.appFile].filter(existsSync), {
+        const activeWatcher = watch([paths.routesDir, paths.contextFile].filter(existsSync), {
           ignoreInitial: true,
           ignored: (file) => !shouldRegenerateFile(file, paths),
           ...(watchOptions.poll ? { backend: "polling", pollingInterval: 100 } : {}),

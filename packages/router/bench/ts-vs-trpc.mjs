@@ -114,15 +114,13 @@ function generateTrelon(dir, count) {
   writeFileSync(path.join(dir, "schema.ts"), SCHEMA_HELPER);
 
   writeFileSync(
-    path.join(dir, "trelon.ts"),
-    `import { createContext, defineTrelon } from "@trelon/router";
+    path.join(dir, "context.ts"),
+    `import { createContext } from "@trelon/router";
 
 export const context = createContext({
   boot: async () => ({ env: "prod" as const, version: "1.0.0" }),
   request: async () => ({ requestId: "req-1" }),
 });
-
-export default defineTrelon().context(context);
 `,
   );
 
@@ -292,8 +290,8 @@ export default t.delete("${prefix}/:id").params(paramsSchema)${returnsSuffix}.ha
 
   writeFileSync(
     path.join(dir, "routes.gen.ts"),
-    `import { createTrelonApp } from "@trelon/router/server";
-import trelon from "./trelon.js";
+    `import type { InferContext } from "@trelon/router";
+import type { context } from "./context.js";
 import layout_0 from "./routes/root-layout.js";
 import layout_1 from "./routes/org-layout.js";
 ${routeImports.join("\n")}
@@ -320,12 +318,10 @@ ${routeEntries.join("\n")}
 
 export type RouteManifest = typeof routeManifest;
 export type AppManifest = RouteManifest;
-export { trelon };
-export const app = createTrelonApp(routeManifest, trelon);
 
 declare module "@trelon/router" {
   interface RouterRegister {
-    AppContext: typeof trelon.$Infer.Context;
+    AppContext: InferContext<typeof context>;
     LayoutTree: {
       "/*": typeof layout_0;
       "/org/*": typeof layout_1;
@@ -365,7 +361,7 @@ export async function runAll() {
     JSON.stringify(
       {
         compilerOptions,
-        include: ["schema.ts", "trelon.ts", "mw.ts", "routes/*.ts", "routes.gen.ts"],
+        include: ["schema.ts", "mw.ts", "routes/*.ts", "routes.gen.ts"],
       },
       null,
       2,
@@ -376,7 +372,7 @@ export async function runAll() {
     JSON.stringify(
       {
         compilerOptions,
-        include: ["schema.ts", "trelon.ts", "mw.ts", "routes/*.ts", "routes.gen.ts", "client.ts"],
+        include: ["schema.ts", "mw.ts", "routes/*.ts", "routes.gen.ts", "client.ts"],
       },
       null,
       2,

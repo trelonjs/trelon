@@ -6,9 +6,9 @@ Created with `create-trelon --framework vue --preset node-server`.
 
 ## Structure
 
-- `src/server/`: Trelon app (`trelon.ts`, `context.ts`, `routes/`). `serverDir` in `trelon.config.ts` points here.
+- `src/server/`: Trelon app (`server.ts`, `context.ts`, `routes/`). `serverDir` in `trelon.config.ts` points here.
 - `src/api.ts`: typed `@trelon/client` bound to the generated route manifest.
-- `vite.config.ts`: `trelon({ standalone: false })` registers the API as a Nitro handler next to the UI.
+- `vite.config.ts`: `trelon()` runs standalone on Hono + `srvx` with zero `h3`/`rou3` alongside the built SPA.
 
 ## Scripts
 

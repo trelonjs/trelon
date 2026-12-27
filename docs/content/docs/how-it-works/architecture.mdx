@@ -1,6 +1,6 @@
 ---
 title: Architecture
-description: "How a Trelon application is assembled: the TanStack-inspired mental model, and the split between defineTrelon() and the generated routes.gen.ts entry."
+description: "How a Trelon application is assembled: the TanStack-inspired mental model, and the split between src/server.ts and the generated routes.gen.ts manifest."
 icon: Cpu
 ---
 
@@ -33,34 +33,40 @@ The naming rules are covered exhaustively in [File Conventions](/docs/reference/
 
 ---
 
-## 2. Two Layers: Definition vs. Runtime
+## 2. Two Layers: Server Entry vs. Generated Manifest
 
-Trelon separates _declaring_ an application from _compiling_ one.
+Trelon separates _configuring and booting_ a server from _discovering_ its routes.
 
-| Layer                       | File                        | Produced by                       | Contains                                                             |
-| :-------------------------- | :-------------------------- | :-------------------------------- | :------------------------------------------------------------------- |
-| **Application Definition**  | `src/trelon.ts`             | you                               | `context`, `basePath`, `.onError()`, `.notFound()`, response options |
-| **Generated Runtime Entry** | `src/.trelon/routes.gen.ts` | `@trelon/plugin` or `@trelon/cli` | The runnable `app`, route manifest, and ambient types                |
+| Layer                        | File                        | Produced by                       | Contains                                                                        |
+| :--------------------------- | :-------------------------- | :-------------------------------- | :------------------------------------------------------------------------------ |
+| **Server Entry**             | `src/server.ts`             | you                               | `defineTrelonServer()`, `context`, `basePath`, `plugins`, `onError`, `notFound` |
+| **Generated Route Manifest** | `src/.trelon/routes.gen.ts` | `@trelon/plugin` or `@trelon/cli` | Pure route data (`routeManifest`), types, and ambient `RouterRegister`          |
 
-### The Application Definition
+### The Server Entry
 
-`defineTrelon()` returns an uninstantiated `TrelonDefinition`. It describes configuration only — no server is created and no routes are imported:
+`defineTrelonServer(routeManifest, options)` compiles the generated manifest into a runnable Hono app:
 
-```ts title="src/trelon.ts"
-import { defineTrelon } from "@trelon/router";
+```ts title="src/server.ts"
+import { defineTrelonServer } from "@trelon/router/server";
 
+import { routeManifest } from "./.trelon/routes.gen.js";
 import { context } from "./context.js";
 
-export default defineTrelon().context(context);
+export default defineTrelonServer(routeManifest, {
+  context,
+});
 ```
 
-Because this file has no knowledge of your routes, it is safe to import from tests and from tooling.
+Because `src/server.ts` is explicit user code, runtime plugins, `basePath`, `notFound`, `onError`, and host pass-through composition all live in one place across every bundler and deployment target.
 
-### The Generated Runtime Entry
+### The Generated Route Manifest
 
-`routes.gen.ts` imports your definition plus every discovered route and layout, then compiles them into a Hono instance:
+`routes.gen.ts` imports every discovered route and layout as pure data — it does not instantiate an app or import `src/server.ts`:
 
 ```ts title="src/.trelon/routes.gen.ts (generated)"
+import type { InferContext } from "@trelon/router";
+import type { context } from "../context.js";
+
 const layoutParents = {/* … */} as const;
 
 const routeLayouts = {
@@ -78,15 +84,9 @@ export const routeManifest = {
 export type RouteManifest = typeof routeManifest;
 export type AppManifest = RouteManifest;
 
-export { trelon };
-export const app = createTrelonApp(routeManifest, trelon);
-export default app;
-export const createApp = (overrideTrelon?: typeof trelon) =>
-  createTrelonApp(routeManifest, overrideTrelon ?? trelon);
-
 declare module "@trelon/router" {
   interface RouterRegister {
-    AppContext: typeof trelon.$Infer.Context;
+    AppContext: InferContext<typeof context>;
     LayoutTree: {/* … */};
     LayoutHierarchy: typeof layoutParents;
     RouteByPathMethod: typeof routeLayouts;
@@ -95,10 +95,8 @@ declare module "@trelon/router" {
 }
 ```
 
-It exports four runtime/type values and one ambient augmentation:
+It exports pure data/types and one ambient augmentation:
 
-- **`app`** — the runnable Hono instance (also the default export)
-- **`createApp`** — builds an `app` against an override `TrelonDefinition`, for tests
 - **`routeManifest`** — the composed route table (`layouts`, `routes`, and `routeLayouts`)
 - **`RouteManifest`**, **`AppManifest`** — exported manifest types (`AppManifest` is an alias of `RouteManifest`)
 - **`RouterRegister` augmentation** — registers ambient `AppContext`, `LayoutTree`, `LayoutHierarchy`, `RouteByPathMethod`, and `RoutePath` on `@trelon/router`
@@ -109,20 +107,20 @@ Because the file lives inside `src/`, a standard `"include": ["src/**/*"]` in `t
 
 ## 3. Plugin Lifecycle & Codegen
 
-Trelon plugins configured in `trelon.config.ts` follow a three-hook lifecycle modeled on Vite/Rollup:
+Build plugins configured in `trelon.config.ts` follow a three-hook lifecycle modeled on Vite/Rollup:
 
-| Hook         | When it runs                                        | Responsibility                                                                                                                              |
-| :----------- | :-------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------ |
-| `buildStart` | Once per session, before the first `routes.gen.ts`  | Writes any runtime adapter module (for example `openapi.gen.ts`) and returns static `{ imports, runtimePlugins }` entries for the manifest. |
-| `generate`   | After `routes.gen.ts` is written (on boot & change) | Emits derived artifacts (for example `openapi.json`) without mutating `routes.gen.ts`.                                                      |
-| `buildEnd`   | When the runner shuts down                          | Releases background workers or other session resources.                                                                                     |
+| Hook         | When it runs                                        | Responsibility                                                                         |
+| :----------- | :-------------------------------------------------- | :------------------------------------------------------------------------------------- |
+| `buildStart` | Once per session, before the first `routes.gen.ts`  | Writes any runtime adapter factory module (for example `openapi.gen.ts`).              |
+| `generate`   | After `routes.gen.ts` is written (on boot & change) | Emits derived artifacts (for example `openapi.json`) without mutating `routes.gen.ts`. |
+| `buildEnd`   | When the runner shuts down                          | Releases background workers or other session resources.                                |
 
-Keeping manifest wiring in `buildStart` and derived output in `generate` means route edits never wait on slower plugins and `routes.gen.ts` is never rewritten after a plugin finishes:
+Keeping build-time artifact generation separate from runtime mounting keeps `routes.gen.ts` pure and makes plugin configuration explicit:
 
-- **Static mount order**: `openapi.gen.ts` is imported inside `routes.gen.ts` and passed to `createTrelonApp(..., { plugins })` before `customNotFound` catch-alls (and before any host pass-through fallback), so plugin routes like `/.openapi.json` and `/.openapi` are never shadowed.
-- **Lazy document loading**: `openapi.gen.ts` passes `() => import("./openapi.json", { with: { type: "json" } })` to `serveOpenApi()` instead of a static JSON import, so the manifest graph loads cleanly even before `openapi.json` exists on disk. If requested before the first write completes (or if loading fails), the endpoint logs the error and returns `503`.
+- **Explicit runtime mounting**: You import generated plugin factories (such as `openapiPlugin` from `./.trelon/openapi.gen.js`) or standalone runtime plugins (such as `serveMcp()` from `@trelon/mcp/runtime`) and pass them in `defineTrelonServer(routeManifest, { plugins: [...] })`. They mount under `basePath` before `notFound`.
+- **Lazy document loading**: `openapi.gen.ts` passes `() => import("./openapi.json", { with: { type: "json" } })` to `defineOpenApiPlugin()` instead of a static JSON import, so the server graph loads cleanly even before `openapi.json` exists on disk. If requested before the first write completes (or if loading fails), the endpoint logs the error and returns `503`.
 - **Non-blocking watch generation**: In build mode (`watch: false`), `generate()` runs in-process and is awaited before bundling completes. In watch mode (`watch: true`), `@trelon/openapi` offloads `generate()` to a persistent `worker_threads` worker that reuses the incremental `ts.Program` across runs and applies latest-wins coalescing so rapid saves never stall the dev server event loop.
-- **Config changes require restart**: Because `buildStart` runs once per session, changing plugin config (such as toggling `enabled`) takes effect on the next restart.
+- **Config changes require restart**: Because `buildStart` runs once per session, changing build plugin config (such as toggling `enabled` or `pathPrefix`) takes effect on the next restart.
 
 <Cards>
   <Card
@@ -138,6 +136,6 @@ Keeping manifest wiring in `buildStart` and derived output in `generate` means r
   <Card
     title="@trelon/cli"
     href="/docs/reference/cli"
-    description="Where serverDir, routesDir, outputDir, and app point."
+    description="Where serverDir, routesDir, outputDir, context, and server point."
   />
 </Cards>

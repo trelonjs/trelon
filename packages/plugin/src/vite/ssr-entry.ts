@@ -1,0 +1,45 @@
+import { resolve } from "pathe";
+import type { Plugin } from "vite";
+
+import { getEnvInput, isServerEnv, type VitePluginContext } from "./context.js";
+
+export function trelonSsrEntry(ctx: VitePluginContext): Plugin {
+  return {
+    name: "trelon:ssr-entry",
+    apply: (_config, env) => env.command === "build" && !env.isPreview,
+
+    resolveId: {
+      order: "pre",
+      handler(id) {
+        if (this.environment.name === "trelon" && ctx.ssrImport && id === ctx.ssrImport) {
+          return { id, external: true };
+        }
+      },
+    },
+
+    generateBundle(_options, bundle) {
+      if (ctx.nitroMode || ctx.apiOnly) return;
+      const env = this.environment;
+      if (!isServerEnv(env.name, env.config)) return;
+
+      const chunks = Object.values(bundle).filter(
+        (item): item is Extract<typeof item, { type: "chunk" }> =>
+          item.type === "chunk" && item.isEntry,
+      );
+      if (chunks.length === 0) return;
+
+      const configured = getEnvInput(env.config);
+      const configuredAbs = configured ? resolve(env.config.root, configured) : undefined;
+      const entry =
+        (configuredAbs
+          ? chunks.find(
+              (chunk) => chunk.facadeModuleId && resolve(chunk.facadeModuleId) === configuredAbs,
+            )
+          : undefined) ?? chunks[0]!;
+      ctx.builtServerEntries.set(
+        env.name,
+        resolve(env.config.root, env.config.build.outDir, entry.fileName),
+      );
+    },
+  };
+}

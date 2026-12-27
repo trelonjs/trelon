@@ -1,8 +1,8 @@
 // @ts-nocheck
 import { FastResponse, serve } from "@trelon/router/server/serve";
-import { app as trelonApp } from "./routes.gen.js";
+import trelonApp from "../server.js";
 
 globalThis.Response = FastResponse;
-
-export { trelonApp as app };
-serve(trelonApp);
+export const fetch = (req) => trelonApp.fetch(req);
+export default { fetch };
+serve({ fetch });

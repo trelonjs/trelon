@@ -38,7 +38,7 @@ describe("create-trelon API-only scaffolds", () => {
         "vitest.config.ts",
         "nitro.config.ts",
         "src/context.ts",
-        "src/trelon.ts",
+        "src/server.ts",
         "src/routes/index.get.ts",
         "src/routes/$.ts",
         "src/.trelon/routes.gen.ts",
@@ -62,14 +62,14 @@ describe("create-trelon API-only scaffolds", () => {
       join(targetDir, "tests", "routes", "index.get.test.ts"),
       "utf-8",
     );
-    expect(indexTest).toContain('import { app } from "../../src/.trelon/routes.gen.js"');
+    expect(indexTest).toContain('import app from "../../src/server.js"');
     expect(indexTest).toContain('app.request("/")');
     expect(indexTest).toContain('message: "Welcome to Trelon! /"');
 
-    const trelonTs = readFileSync(join(targetDir, "src", "trelon.ts"), "utf-8");
-    expect(trelonTs).toContain('import { context } from "./context.js"');
-    expect(trelonTs).toContain("defineTrelon().context(context)");
-    expect(trelonTs).not.toContain("basePath");
+    const serverTs = readFileSync(join(targetDir, "src", "server.ts"), "utf-8");
+    expect(serverTs).toContain('import { context } from "./context.js"');
+    expect(serverTs).toContain("defineTrelonServer(routeManifest");
+    expect(serverTs).not.toContain("basePath");
   });
 
   it("passes a non-default preset to Nitro without platform extras", async () => {

@@ -138,8 +138,8 @@ validate  ⇔  the route declares .returns()
           ∧  response.validate !== false
 ```
 
-A mismatch raises `ResponseValidationError` → `500`, bypassing `.onError()`. Turn it off with
-`defineTrelon({ response: { validate: false } })`. Production is a hard gate; forcing `validate: true`
+A mismatch raises `ResponseValidationError` → `500`, bypassing `onError`. Turn it off with
+`defineTrelonServer(routeManifest, { response: { validate: false } })`. Production is a hard gate; forcing `validate: true`
 there does nothing.
 
 Declare `.returns()` for every status the handler can return. It is the cheapest documentation in the
@@ -149,28 +149,28 @@ codebase and it is checked by `tsc`.
 
 ## 5. Error Handling
 
-| Error                                    | Status           | Body                     | Reaches `.onError()`? |
-| :--------------------------------------- | :--------------- | :----------------------- | :-------------------- |
-| `ValidationError` (params/query/body)    | `422`            | `{ "errors": [...] }`    | No                    |
-| `ResponseValidationError` (`.returns()`) | `500`            | Built-in envelope        | No                    |
-| `UnsupportedMediaTypeError`              | `415`            | Built-in envelope        | No                    |
-| Thrown `Response`                        | As thrown        | As returned              | No                    |
-| Anything else                            | `500` (or yours) | Your `.onError()` output | **Yes**               |
+| Error                                    | Status           | Body                  | Reaches `onError`? |
+| :--------------------------------------- | :--------------- | :-------------------- | :----------------- |
+| `ValidationError` (params/query/body)    | `422`            | `{ "errors": [...] }` | No                 |
+| `ResponseValidationError` (`.returns()`) | `500`            | Built-in envelope     | No                 |
+| `UnsupportedMediaTypeError`              | `415`            | Built-in envelope     | No                 |
+| Thrown `Response`                        | As thrown        | As returned           | No                 |
+| Anything else                            | `500` (or yours) | Your `onError` output | **Yes**            |
 
-`.onError((error, req) => Response)` and `.notFound(({ req }) => Response)` are set once, on the
-application definition:
+`onError(error, req)` and `notFound({ req, ctx })` are set once in `src/server.ts` (with `ctx` typed from `context`):
 
-```ts title="src/trelon.ts"
-import { defineTrelon } from "@trelon/router";
+```ts title="src/server.ts"
 import { internalServerError, notFound } from "@trelon/router/reply";
+import { defineTrelonServer } from "@trelon/router/server";
 
+import { routeManifest } from "./.trelon/routes.gen.js";
 import { context } from "./context.js";
 
 export class ReportNotFoundError extends Error {}
 
-export default defineTrelon()
-  .context(context)
-  .onError((error, req) => {
+export default defineTrelonServer(routeManifest, {
+  context,
+  onError: (error, req) => {
     if (error instanceof ReportNotFoundError) return notFound({ message: error.message });
     console.error(`[${req.method} ${req.path}]`, error);
     return internalServerError({
@@ -181,8 +181,9 @@ export default defineTrelon()
             ? error.message
             : String(error),
     });
-  })
-  .notFound(({ req }) => notFound({ message: `No route for ${req.method} ${req.path}` }));
+  },
+  notFound: ({ req }) => notFound({ message: `No route for ${req.method} ${req.path}` }),
+});
 ```
 
 `error` is typed `unknown`; narrow it with `instanceof` before reading `.message`.

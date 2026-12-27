@@ -8,17 +8,32 @@ export const HOSTS: Record<Exclude<HostId, "none">, HostDefinition> = {
     runtime: "node",
     dependencies: ["express"],
     devDependencies: ["@types/express"],
-    template: `import express from "express";
+    template: `import { defineTrelonServer } from "@trelon/router/server";
+import { toFetchHandler } from "@trelon/router/server/serve/node";
+import express from "express";
 
-const app = express();
+import { routeManifest } from "./.trelon/routes.gen.js";
+import { context } from "./context.js";
 
-app.use(express.json());
+const api = defineTrelonServer(routeManifest, { context, basePath: "/api" });
+const host = express();
 
-app.get("/host-info", (_request, response) => {
+host.use(express.json());
+host.get("/host-info", (_request, response) => {
   response.json({ framework: "Express", status: "online" });
 });
 
-export default app;
+const hostFetch = toFetchHandler(host);
+
+export default {
+  fetch(request: Request) {
+    const pathname = new URL(request.url).pathname;
+    if (pathname === "/api" || pathname.startsWith("/api/")) {
+      return api.fetch(request);
+    }
+    return hostFetch(request);
+  },
+};
 `,
   },
   fastify: {
@@ -27,16 +42,32 @@ export default app;
     runtime: "node",
     dependencies: ["fastify"],
     devDependencies: [],
-    template: `import Fastify from "fastify";
+    template: `import { defineTrelonServer } from "@trelon/router/server";
+import { toFetchHandler } from "@trelon/router/server/serve/node";
+import Fastify from "fastify";
 
-const app = Fastify();
+import { routeManifest } from "./.trelon/routes.gen.js";
+import { context } from "./context.js";
 
-app.get("/host-info", async () => ({ framework: "Fastify", status: "online" }));
+const api = defineTrelonServer(routeManifest, { context, basePath: "/api" });
+const host = Fastify();
 
-// Plugins and routes must be loaded before Trelon can call into Fastify's router.
-await app.ready();
+host.get("/host-info", async () => ({ framework: "Fastify", status: "online" }));
 
-export default app.routing;
+// Plugins and routes must be loaded before dispatching into Fastify's router.
+await host.ready();
+
+const hostFetch = toFetchHandler(host.routing);
+
+export default {
+  fetch(request: Request) {
+    const pathname = new URL(request.url).pathname;
+    if (pathname === "/api" || pathname.startsWith("/api/")) {
+      return api.fetch(request);
+    }
+    return hostFetch(request);
+  },
+};
 `,
   },
   hono: {
@@ -45,13 +76,20 @@ export default app.routing;
     runtime: "fetch",
     dependencies: ["hono"],
     devDependencies: [],
-    template: `import { Hono } from "hono";
+    template: `import { defineTrelonServer } from "@trelon/router/server";
+import { Hono } from "hono";
 
-const app = new Hono();
+import { routeManifest } from "./.trelon/routes.gen.js";
+import { context } from "./context.js";
 
-app.get("/host-info", (context) => context.json({ framework: "Hono", status: "online" }));
+const api = defineTrelonServer(routeManifest, { context, basePath: "/api" });
+const host = new Hono();
 
-export default app;
+host.get("/host-info", (c) => c.json({ framework: "Hono", status: "online" }));
+host.all("/api", (c) => api.fetch(c.req.raw));
+host.all("/api/*", (c) => api.fetch(c.req.raw));
+
+export default host;
 `,
   },
   elysia: {
@@ -60,11 +98,18 @@ export default app;
     runtime: "fetch",
     dependencies: ["elysia"],
     devDependencies: [],
-    template: `import { Elysia } from "elysia";
+    template: `import { defineTrelonServer } from "@trelon/router/server";
+import { Elysia } from "elysia";
 
-const app = new Elysia().get("/host-info", () => ({ framework: "Elysia", status: "online" }));
+import { routeManifest } from "./.trelon/routes.gen.js";
+import { context } from "./context.js";
 
-export default app;
+const api = defineTrelonServer(routeManifest, { context, basePath: "/api" });
+
+export default new Elysia()
+  .get("/host-info", () => ({ framework: "Elysia", status: "online" }))
+  .all("/api", ({ request }) => api.fetch(request))
+  .all("/api/*", ({ request }) => api.fetch(request));
 `,
   },
 };

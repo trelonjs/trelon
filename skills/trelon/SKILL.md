@@ -15,7 +15,7 @@ Follow these steps in sequence. Each step ends on a checkable completion criteri
 
 1. **Scaffold or detect project**:
    - New project: `pnpm create trelon@latest <name> --framework none --preset node-server --validator zod -y`.
-   - Existing project: confirm `trelon.config.ts`, `${serverDir}/trelon.ts`, and the framework plugin entry exist.
+   - Existing project: confirm `trelon.config.ts`, `${serverDir}/server.ts`, and the framework plugin entry exist.
    - _Criterion_: `trelon.config.ts` resolves `serverDir` and `routesDir`.
 
 2. **Plan the route tree before writing files**: name resources, list the endpoints each one needs, and
@@ -24,7 +24,7 @@ Follow these steps in sequence. Each step ends on a checkable completion criteri
      [structure.md](references/structure.md).
 
 3. **Generate the route manifest**: run `pnpm exec trelon generate` (or start `pnpm dev`).
-   - _Criterion_: `${serverDir}/.trelon/routes.gen.ts` exists and exports `app` and `routeManifest`.
+   - _Criterion_: `${serverDir}/.trelon/routes.gen.ts` exists and exports pure `routeManifest` and `RouterRegister` types.
 
 4. **Write routes, layouts, and middleware**: verb endpoints (`.get.ts`, `.post.ts`), layouts (`$.ts`,
    `admin.ts`, `_group.ts`), extracted middleware in `middleware/`.
@@ -54,7 +54,7 @@ When the request matches a branch, read its reference.
 | Call routes from a frontend or test suite with typed RPC (`@trelon/client`), upload `FormData`                        | [references/client.md](references/client.md)                                     |
 | Wire routes into TanStack Query: `createQueryUtils`, `queryOptions`/`mutationOptions`, cache keys, invalidation, SSR  | [references/tanstack-query.md](references/tanstack-query.md)                     |
 | Document APIs with OpenAPI: enable the plugin in `trelon.config.ts`, annotate routes/layouts/middleware, serve Scalar | [references/openapi.md](references/openapi.md)                                   |
-| Expose routes as MCP tools: enable `@trelon/mcp/plugin`, annotate/hide routes, connect OpenCode or MCP clients        | [references/mcp.md](references/mcp.md)                                           |
+| Expose routes as MCP tools: mount `serveMcp()` in `server.ts`, annotate/hide routes, connect MCP clients              | [references/mcp.md](references/mcp.md)                                           |
 | Mount Trelon in Next.js, TanStack Start, React Router, Nuxt, SvelteKit, Vite SPA, Express, Fastify, Hono, Elysia      | [references/integrations.md](references/integrations.md)                         |
 | Build for production, configure Nitro presets (`node-server`, `cloudflare-module`, `vercel`), write start scripts     | [references/deployment.md](references/deployment.md)                             |
 | Configure a database ORM (Drizzle, Prisma, Kysely), logger (Pino, Winston), or validator (Zod, Valibot, ArkType)      | [references/addons.md](references/addons.md)                                     |
@@ -93,10 +93,9 @@ When the request matches a branch, read its reference.
    - `state`: cascaded serializable values from `next({ key: value })`.
    - `...services`: live helpers injected with `next.provide(...)` (for example `{ cookies }`).
 
-6. **Application definition and manifest**:
-   - Export `defineTrelon({ ... })` from `${serverDir}/trelon.ts`.
-   - The manifest is compiled into `${serverDir}/.trelon/routes.gen.ts`; import `app` from there in host
-     entries and tests. Do not instantiate `defineTrelon` manually.
+6. **Server entry and manifest**:
+   - Put `context` in `${serverDir}/context.ts` and export `defineTrelonServer(routeManifest, { context, basePath, plugins, notFound, onError })` as default from `${serverDir}/server.ts`.
+   - `${serverDir}/.trelon/routes.gen.ts` is a pure data and type manifest (no app instantiation, zero circular imports). Import `app` from `${serverDir}/server.js` in framework routes and tests.
 
 ## Documentation Map
 

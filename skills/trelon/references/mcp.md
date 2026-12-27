@@ -21,17 +21,21 @@ pnpm add @trelon/mcp @modelcontextprotocol/server
 On TypeScript 6+, ensure `"types": ["node"]` is in `tsconfig.json` `compilerOptions`
 (`@modelcontextprotocol/server`'s `.d.mts` references `Buffer`).
 
-Add `@trelon/mcp/plugin` to `trelon.config.ts`. It writes `mcp.gen.ts` into `outputDir` (`.trelon`
-under `serverDir`) and mounts the Streamable HTTP endpoint automatically at `/.mcp` (relative to
-`basePath`) — `trelon.ts` needs no changes.
+Mount `serveMcp()` from `@trelon/mcp/runtime` inside `src/server.ts`. It mounts the Streamable HTTP
+endpoint at `/.mcp` (relative to `basePath`) with full TypeScript types for `filter`, dynamic
+`headers`, and all other runtime options.
 
-```ts title="trelon.config.ts"
-import { defineConfig } from "@trelon/cli";
-import { mcp } from "@trelon/mcp/plugin";
+```ts title="src/server.ts"
+import { serveMcp } from "@trelon/mcp/runtime";
+import { defineTrelonServer } from "@trelon/router/server";
 
-export default defineConfig({
+import { routeManifest } from "./.trelon/routes.gen.js";
+import { context } from "./context.js";
+
+export default defineTrelonServer(routeManifest, {
+  context,
   plugins: [
-    mcp({
+    serveMcp({
       name: "My API",
       version: "1.0.0",
     }),
@@ -39,19 +43,16 @@ export default defineConfig({
 });
 ```
 
-Key options (`McpPluginOptions`):
+Key options (`ServeMcpOptions`):
 
-- `enabled` (default `true`): boolean or `() => boolean`; when `false`, deletes `mcp.gen.ts` and omits the endpoint. Restart required on changes.
 - `path` (default `"/.mcp"`): endpoint path relative to `basePath`.
 - `name` (default `"trelon-api"`), `version` (default `"1.0.0"`), `instructions`.
-- `forwardHeaders` (default `["authorization", "cookie", "accept-language"]`).
+- `filter`, `headers`, `forwardHeaders` (default `["authorization", "cookie", "accept-language"]`).
 - `legacy` (`"stateless" | "reject"`), `responseMode` (`"auto" | "sse" | "json"`).
-- Function-valued options (other than `enabled`) are rejected because `mcp.gen.ts` is generated source code — use `serveMcp()` directly for `filter` or dynamic `headers`.
 
 Subpath exports:
 
 - `@trelon/mcp` — `mcp.tool(...)`, `mcp.hide()`, `getMcpToolMeta()`, `MCP_META_KEY` (zero runtime dependency on `@modelcontextprotocol/server`).
-- `@trelon/mcp/plugin` — `mcp(options?)` `TrelonBuildPlugin` for `trelon.config.ts`.
 - `@trelon/mcp/runtime` — `serveMcp(options?)` runtime plugin and `McpRegistrar` for manual HTTP or stdio servers.
 
 ---
@@ -128,7 +129,8 @@ Use `@trelon/mcp/runtime` for `filter`, dynamic `headers`, or stdio/custom `McpS
 import { McpServer } from "@modelcontextprotocol/server";
 import { McpRegistrar } from "@trelon/mcp/runtime";
 
-import { app, routeManifest } from "./.trelon/routes.gen.js";
+import { routeManifest } from "./.trelon/routes.gen.js";
+import app from "./server.js";
 
 const registrar = new McpRegistrar(routeManifest, {
   dispatch: (request) => app.fetch(request),
@@ -143,7 +145,7 @@ await registrar.register(server);
 
 ## 5. Verify
 
-1. `pnpm exec trelon generate` (or `pnpm dev`) writes `mcp.gen.ts` and mounts `mcpRuntimePlugin` in `routes.gen.ts`.
+1. Start `pnpm dev` (or build and run `node dist/server/serve.mjs` / `node .output/server/index.mjs`).
 2. Connect with MCP Inspector (`npx @modelcontextprotocol/inspector`, Streamable HTTP → `http://localhost:<port>/.mcp`) or `@modelcontextprotocol/client`'s `StreamableHTTPClientTransport`.
 3. Confirm `tools/list` shows expected names, descriptions, and annotations (with `mcp.hide()` routes absent), and test both a public call and a protected call with/without `Authorization`.
 

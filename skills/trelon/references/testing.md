@@ -129,18 +129,17 @@ Build the app with a substituted definition and the **real** route manifest, so 
 are the production ones.
 
 ```ts title="tests/orders.test.ts"
-import { createContext, defineTrelon } from "@trelon/router";
-import { createTrelonApp } from "@trelon/router/server";
+import { createContext } from "@trelon/router";
+import { defineTrelonServer } from "@trelon/router/server";
 import { expect, it, vi } from "vitest";
 
 import { routeManifest } from "../src/.trelon/routes.gen.js";
 
 const findOrder = vi.fn();
 
-const app = createTrelonApp(
-  routeManifest,
-  defineTrelon().context(createContext({ boot: () => ({ db: { findOrder } }) })),
-);
+const app = defineTrelonServer(routeManifest, {
+  context: createContext({ boot: () => ({ db: { findOrder } }) }),
+});
 
 it("returns the order from the injected db", async () => {
   findOrder.mockResolvedValue({ id: "ord_1", total: 4200 });
@@ -153,7 +152,7 @@ it("returns the order from the injected db", async () => {
 });
 ```
 
-Override at the definition. `vi.mock("@trelon/router")` or mocking `context.ts` leaves the real
+Override at `defineTrelonServer`. `vi.mock("@trelon/router")` or mocking `context.ts` leaves the real
 `createContext()` wiring untested and hides mistakes in the boot function. If a stub needs many methods,
 the handler is doing too much — extract a service instead.
 
@@ -169,7 +168,7 @@ Services injected per request are better tested through the middleware that prov
 ```ts title="tests/profile.test.ts"
 import { expect, it } from "vitest";
 
-import { app } from "../src/.trelon/routes.gen.js";
+import app from "../src/server.js";
 
 it("matches the declared 200 contract", async () => {
   const res = await app.request("/profile");
@@ -184,7 +183,7 @@ it("matches the declared 200 contract", async () => {
 Runtime validation is on by default outside production for every route with `.returns()`. That means a
 payload that drifts fails the test with a `500 ResponseValidationError` instead of your assertion — which
 obscures the real failure. Either assert the shape directly (above), or disable it in the test
-definition: `defineTrelon({ response: { validate: false } })`.
+options: `defineTrelonServer(routeManifest, { response: { validate: false } })`.
 
 ---
 

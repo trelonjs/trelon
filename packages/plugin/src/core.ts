@@ -1,0 +1,60 @@
+import { existsSync } from "node:fs";
+
+import { createManifestSession, shouldRegenerateFile, type TrelonPaths } from "@trelon/cli";
+import { resolve } from "pathe";
+import { createUnplugin } from "unplugin";
+
+export interface TrelonPluginOptions {
+  /** Override project root directory. */
+  cwd?: string | undefined;
+  /** Path to `trelon.config.*`. */
+  config?: string | undefined;
+  /** Override the server entry file path (defaults to `trelon.config`'s `server`, i.e. `src/server.ts`). */
+  server?: string | undefined;
+  /** Explicit route prefix for Nitro `standalone: false` handler mounting or overriding `createTrelonEntry` basePath. */
+  basePath?: string | undefined;
+  /** When Nitro is present, replace its router/app runtime with Trelon + Hono (`true`, default) or mount as a Nitro handler (`false`). */
+  standalone?: boolean | undefined;
+}
+
+export function resolveServerFile(
+  paths: TrelonPaths,
+  cwd: string,
+  options: TrelonPluginOptions,
+): string {
+  return options.server ? resolve(cwd, options.server) : paths.serverFile;
+}
+
+export function assertServerEntry(serverFile: string): void {
+  if (existsSync(serverFile)) return;
+  throw new Error(
+    `[trelon] Server entry not found: ${serverFile}\n` +
+      `Create ${serverFile} exporting a Fetch handler:\n\n` +
+      `  import { defineTrelonServer } from "@trelon/router/server";\n` +
+      `  import { routeManifest } from "./.trelon/routes.gen.js";\n\n` +
+      `  export default defineTrelonServer(routeManifest);\n`,
+  );
+}
+
+/** Shared unplugin for manifest generation in non-Vite bundlers (Rollup, Rolldown, Webpack, Rspack, esbuild, Next). */
+export const trelonUnplugin = createUnplugin((options: TrelonPluginOptions | undefined = {}) => {
+  const session = createManifestSession({ cwd: options.cwd, configPath: options.config });
+
+  return {
+    name: "trelon:plugin",
+
+    async buildStart() {
+      await session.generate({ scaffold: false, fix: false, watch: false });
+    },
+
+    async watchChange(file) {
+      const { paths } = await session.load();
+      if (!shouldRegenerateFile(file, paths)) return;
+      await session.generate({ scaffold: true, fix: true, watch: true });
+    },
+
+    async buildEnd() {
+      await session.dispose();
+    },
+  };
+});

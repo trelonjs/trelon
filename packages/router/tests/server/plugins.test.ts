@@ -2,20 +2,15 @@ import { describe, expect, it } from "vitest";
 
 import { t } from "../../src/index.js";
 import { ok } from "../../src/reply.js";
-import { createTrelonApp } from "../../src/server/index.js";
+import { defineTrelonServer } from "../../src/server/index.js";
 
-describe("createTrelonApp runtime plugins", () => {
+describe("defineTrelonServer runtime plugins", () => {
   it("mounts plugins with normalized basePath before customNotFound and outside root layout", async () => {
-    const trelon = t.app({
-      basePath: "/api/",
-      notFound: ({ req }) => new Response(`Custom 404: ${req.path}`, { status: 404 }),
-    });
-
     const rootLayout = t.layout("/*").use(async () => {
       throw new Error("Root layout should not run on runtime plugin routes");
     });
 
-    const app = createTrelonApp(
+    const app = defineTrelonServer(
       {
         layouts: { "/*": rootLayout },
         routes: {
@@ -25,8 +20,9 @@ describe("createTrelonApp runtime plugins", () => {
         },
         routeLayouts: { "/ping": { GET: ["/*"] } },
       },
-      trelon,
       {
+        basePath: "/api/",
+        notFound: ({ req }) => new Response(`Custom 404: ${req.path}`, { status: 404 }),
         plugins: [
           {
             name: "test-openapi",
@@ -53,7 +49,7 @@ describe("createTrelonApp runtime plugins", () => {
   });
 
   it("mounts plugin endpoints before catch-all manifest routes", async () => {
-    const app = createTrelonApp(
+    const app = defineTrelonServer(
       {
         routes: {
           "/*": {
@@ -61,7 +57,6 @@ describe("createTrelonApp runtime plugins", () => {
           },
         },
       },
-      undefined,
       {
         plugins: [
           {

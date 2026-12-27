@@ -1,8 +1,8 @@
 import { describe, it, expect } from "vitest";
 
-import { createContext, defineTrelon, t } from "../../src/index.js";
+import { createContext, t } from "../../src/index.js";
 import { forbidden, json, unauthorized } from "../../src/reply.js";
-import { createTrelonApp } from "../../src/server/index.js";
+import { defineTrelonServer } from "../../src/server/index.js";
 
 describe("Composed Onion Pipeline Integration", () => {
   it("executes root layout, directory layout, pathless layout, route middlewares, and route handler in onion order with state inheritance", async () => {
@@ -55,7 +55,7 @@ describe("Composed Onion Pipeline Integration", () => {
         });
       });
 
-    const app = createTrelonApp({
+    const app = defineTrelonServer({
       layouts: {
         "/*": rootLayout,
         "/admin/*": adminLayout,
@@ -122,7 +122,7 @@ describe("Composed Onion Pipeline Integration", () => {
         return json({ ok: true });
       });
 
-    const app = createTrelonApp({
+    const app = defineTrelonServer({
       layouts: {
         "/_auth/*": authLayout,
       },
@@ -155,7 +155,7 @@ describe("Composed Onion Pipeline Integration", () => {
         throw new Error("Pipeline exploded at endpoint");
       });
 
-    const app = createTrelonApp({
+    const app = defineTrelonServer({
       routes: {
         "/fail": {
           GET: failingRoute,
@@ -187,7 +187,7 @@ describe("Composed Onion Pipeline Integration", () => {
       return json({ ok: true });
     });
 
-    const app = createTrelonApp({
+    const app = defineTrelonServer({
       routes: {
         "/inspect/:category/:itemId": {
           GET: route,
@@ -219,7 +219,7 @@ describe("Composed Onion Pipeline Integration", () => {
       })
       .handler(async () => json({ ok: true }));
 
-    const app = createTrelonApp({
+    const app = defineTrelonServer({
       routes: {
         "/mw-fail": {
           GET: route,
@@ -256,7 +256,7 @@ describe("Composed Onion Pipeline Integration", () => {
 
     const route = t.get("/nested-short-circuit").handler(async () => json({ ok: true }));
 
-    const app = createTrelonApp({
+    const app = defineTrelonServer({
       layouts: {
         "/*": rootLayout,
         "/inner/*": innerLayout,
@@ -279,7 +279,7 @@ describe("Composed Onion Pipeline Integration", () => {
   it("bubbles boot failure to Hono app.onError() on request", async () => {
     let caughtError: Error | null = null;
 
-    const app = createTrelonApp(
+    const app = defineTrelonServer(
       {
         routes: {
           "/boot-fail": {
@@ -287,13 +287,13 @@ describe("Composed Onion Pipeline Integration", () => {
           },
         },
       },
-      defineTrelon().context(
-        createContext({
+      {
+        context: createContext({
           boot: async () => {
             throw new Error("Failed to connect to database");
           },
         }),
-      ),
+      },
     );
 
     app.onError((err, c) => {
@@ -328,7 +328,7 @@ describe("Composed Onion Pipeline Integration", () => {
       return json({ ok: true });
     });
 
-    const app = createTrelonApp({
+    const app = defineTrelonServer({
       routes: {
         "/headers-test": {
           GET: route,
@@ -355,7 +355,7 @@ describe("Composed Onion Pipeline Integration", () => {
   it("preserves an own __proto__ service as a data property in layerArgs", async () => {
     const provided = JSON.parse('{"__proto__":{"tag":"svc"}}') as Record<string, unknown>;
     const mw = t.middleware((_cx, next) => next.provide(provided));
-    const app = createTrelonApp({
+    const app = defineTrelonServer({
       routes: {
         "/proto-svc": {
           GET: t

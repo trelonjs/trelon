@@ -10,23 +10,16 @@ time, then delete the legacy entry. No big-bang cutover, no downtime.
 
 ## 1. Host Pass-Through
 
-Rename nothing; instead, export your existing app as the default export from the host entry the plugin
-looks for:
-
-| Runtime   | File                 | Hosts                       |
-| :-------- | :------------------- | :-------------------------- |
-| Node HTTP | `src/server.node.ts` | Express, Fastify            |
-| Web Fetch | `src/server.ts`      | Hono, Elysia, plain `fetch` |
+Compose your existing app directly inside `src/server.ts` alongside `defineTrelonServer`:
 
 ```text
-Request ──► Trelon routes ── match ──► Trelon handler
+Request ──► src/server.ts ── /api/* ──► Trelon handler
                   │
-                  └── no match ──► Host app ──► legacy handler / host 404
+                  └── other paths ──► Host app ──► legacy handler / host 404
 ```
 
-Export your existing app as the default export from `src/server.node.ts` (Express/Fastify) or
-`src/server.ts` (Hono/Elysia/Fetch). See [integrations.md](integrations.md#7-host-pass-through) for
-the Express and Fastify snippets (including `await app.ready(); export default app.routing`).
+See [integrations.md](integrations.md#7-host-pass-through) for Hono, Express, and Fastify snippets
+(using `toFetchHandler()` from `@trelon/router/server/serve/node` for Node hosts).
 
 Scaffold this directly with `pnpm create trelon@latest my-app --host express -y`
 (`express | fastify | hono | elysia`).
@@ -38,25 +31,24 @@ Scaffold this directly with `pnpm create trelon@latest my-app --host express -y`
 1. Leave every legacy route untouched.
 2. Build all **new** endpoints under `routes/` so they get file-based URLs, schema validation, and client
    inference from day one.
-3. Move existing endpoints one at a time, URL by URL. Trelon wins on any path it defines; the rest falls
-   through, so a half-migrated app is a working app.
-4. Delete the host entry when the last legacy route is gone, and uninstall the legacy framework.
+3. Move existing endpoints one at a time, URL by URL.
+4. Remove the host wrapper when the last legacy route is gone, and uninstall the legacy framework.
 
 ---
 
 ## 3. Concept Mapping
 
-| Express / Fastify            | Trelon                                                                          |
-| :--------------------------- | :------------------------------------------------------------------------------ |
-| `app.use("/admin", auth)`    | `src/routes/admin.ts` → `t.layout("/admin/*")`                                  |
-| `req.user = user`            | `return next({ user })` → `state.user`                                          |
-| `req.params.id`              | `.params(schema)` → `req.params.id`                                             |
-| `req.query.page`             | `.query(schema)` → `req.query.page`                                             |
-| `req.body`                   | `.body(schema)` → `req.body`                                                    |
-| `res.status(201).json(data)` | `return created(data)`                                                          |
-| `res.status(404).json({…})`  | `return notFound({…})`                                                          |
-| `app.use(errorHandler)`      | `defineTrelon().onError(...)`, plus layout `try/catch` for validation envelopes |
-| `app.get("/users/:id", h)`   | `src/routes/users/$id.get.ts`                                                   |
+| Express / Fastify            | Trelon                                                                                   |
+| :--------------------------- | :--------------------------------------------------------------------------------------- |
+| `app.use("/admin", auth)`    | `src/routes/admin.ts` → `t.layout("/admin/*")`                                           |
+| `req.user = user`            | `return next({ user })` → `state.user`                                                   |
+| `req.params.id`              | `.params(schema)` → `req.params.id`                                                      |
+| `req.query.page`             | `.query(schema)` → `req.query.page`                                                      |
+| `req.body`                   | `.body(schema)` → `req.body`                                                             |
+| `res.status(201).json(data)` | `return created(data)`                                                                   |
+| `res.status(404).json({…})`  | `return notFound({…})`                                                                   |
+| `app.use(errorHandler)`      | `defineTrelonServer(routeManifest, { onError })`, plus layout `try/catch` for validation |
+| `app.get("/users/:id", h)`   | `src/routes/users/$id.get.ts`                                                            |
 
 ---
 

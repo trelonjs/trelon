@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 
 import { join } from "pathe";
@@ -111,19 +111,19 @@ describe("manifest codegen", () => {
     expect(gen2.manifestWritten).toBe(false);
   });
 
-  it("emits unified routes.gen.ts extracting AppContext from src/trelon.ts and compiles inverted app", () => {
+  it("emits pure routes.gen.ts extracting AppContext from src/context.ts", () => {
     const routesDir = join(tempDir, "src", "routes");
     mkdirSync(routesDir, { recursive: true });
     mkdirSync(join(tempDir, "src"), { recursive: true });
 
-    // Write src/trelon.ts
+    // Write src/context.ts
     writeFileSync(
-      join(tempDir, "src", "trelon.ts"),
-      `import { defineTrelon, createContext } from "@trelon/router";
-export default defineTrelon().context(createContext({
+      join(tempDir, "src", "context.ts"),
+      `import { createContext } from "@trelon/router";
+export const context = createContext({
   boot: async () => ({ db: "db-pool" }),
   request: () => ({ requestId: "req-1" }),
-}));
+});
 `,
     );
 
@@ -155,8 +155,8 @@ export default defineTrelon().context(createContext({
     mkdirSync(join(tempDir, "src"), { recursive: true });
 
     writeFileSync(
-      join(tempDir, "src", "trelon.ts"),
-      'import { defineTrelon } from "@trelon/router";\nexport default defineTrelon();',
+      join(tempDir, "src", "context.ts"),
+      'import { createContext } from "@trelon/router";\nexport const context = createContext({});',
     );
     writeFileSync(
       join(routesDir, "hello.get.ts"),
@@ -171,25 +171,25 @@ export default defineTrelon().context(createContext({
 
     // 1. extension: true (default -> .js)
     const genDefault = generateManifest(scanResult, resolveConfig({ extension: true }), tempDir);
-    expect(genDefault.content).toContain('import trelon from "../trelon.js";');
+    expect(genDefault.content).toContain('import type { context } from "../context.js";');
     expect(genDefault.content).toContain('import layout_0 from "../routes/$.js";');
     expect(genDefault.content).toContain('import route_0 from "../routes/hello.get.js";');
 
     // 2. extension: false (no extension)
     const genNoExt = generateManifest(scanResult, resolveConfig({ extension: false }), tempDir);
-    expect(genNoExt.content).toContain('import trelon from "../trelon";');
+    expect(genNoExt.content).toContain('import type { context } from "../context";');
     expect(genNoExt.content).toContain('import layout_0 from "../routes/$";');
     expect(genNoExt.content).toContain('import route_0 from "../routes/hello.get";');
 
     // 3. extension: "mjs"
     const genMjs = generateManifest(scanResult, resolveConfig({ extension: "mjs" }), tempDir);
-    expect(genMjs.content).toContain('import trelon from "../trelon.mjs";');
+    expect(genMjs.content).toContain('import type { context } from "../context.mjs";');
     expect(genMjs.content).toContain('import layout_0 from "../routes/$.mjs";');
     expect(genMjs.content).toContain('import route_0 from "../routes/hello.get.mjs";');
 
     // 4. extension: ".ts"
     const genTs = generateManifest(scanResult, resolveConfig({ extension: ".ts" }), tempDir);
-    expect(genTs.content).toContain('import trelon from "../trelon.ts";');
+    expect(genTs.content).toContain('import type { context } from "../context.ts";');
     expect(genTs.content).toContain('import layout_0 from "../routes/$.ts";');
     expect(genTs.content).toContain('import route_0 from "../routes/hello.get.ts";');
   });
@@ -334,7 +334,7 @@ export default defineTrelon().context(createContext({
     expectCompact(manifestCode, "RoutePath: keyof typeof routeLayouts;");
   });
 
-  it("scaffolds a minimal trelon.ts when the app file is missing and imports it", () => {
+  it("emits empty AppContext when context.ts is absent without auto-scaffolding", () => {
     const routesDir = join(tempDir, "src", "routes");
     mkdirSync(routesDir, { recursive: true });
     writeFileSync(
@@ -344,13 +344,11 @@ export default defineTrelon().context(createContext({
 
     const result = executeGenerate({ cwd: tempDir, config: resolveConfig() });
 
-    const appFile = join(tempDir, "src", "trelon.ts");
-    expect(readFileSync(appFile, "utf-8")).toContain("defineTrelon()");
-    expect(result?.generateResult.content).toContain('import trelon from "../trelon.js";');
-
-    writeFileSync(appFile, "export default 'custom';");
-    executeGenerate({ cwd: tempDir, config: resolveConfig() });
-    expect(readFileSync(appFile, "utf-8")).toBe("export default 'custom';");
+    expect(existsSync(join(tempDir, "src", "trelon.ts"))).toBe(false);
+    expect(existsSync(join(tempDir, "src", "context.ts"))).toBe(false);
+    expect(result?.generateResult.content).toContain("AppContext: {};");
+    expect(result?.generateResult.content).not.toContain("createTrelonApp");
+    expect(result?.generateResult.content).not.toContain("defineTrelonServer");
   });
 
   it("warns and leaves the manifest alone when the routes directory is missing", () => {

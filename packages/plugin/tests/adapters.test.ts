@@ -33,15 +33,35 @@ describe("bundler subpath adapters", () => {
   });
 
   it("vite plugin carries the Nitro hook, and the nitro module exposes setup", () => {
-    expect(typeof viteTrelon().nitro.setup).toBe("function");
+    const manifestPlugin = viteTrelon()[0] as any;
+    expect(typeof manifestPlugin.nitro.setup).toBe("function");
     expect(typeof nitroTrelon().setup).toBe("function");
   });
 
-  it("nitro setup executes configured TrelonPlugins in build mode", async () => {
+  it("nitro setup fails loudly when server.ts is missing", async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), "trelon-nitro-missing-"));
+    try {
+      mkdirSync(join(tempDir, "src", "routes"), { recursive: true });
+      const nitroMock: any = {
+        options: { rootDir: tempDir, dev: false },
+        hooks: { hook: () => {} },
+      };
+
+      await expect(nitroTrelon().setup(nitroMock)).rejects.toThrow(/Server entry not found/);
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it("nitro setup executes configured TrelonBuildPlugins in build mode", async () => {
     const tempDir = mkdtempSync(join(tmpdir(), "trelon-nitro-plugin-"));
     try {
       const routesDir = join(tempDir, "src", "routes");
       mkdirSync(routesDir, { recursive: true });
+      writeFileSync(
+        join(tempDir, "src", "server.ts"),
+        'export default { fetch: () => new Response("ok") };\n',
+      );
       writeFileSync(
         join(routesDir, "ping.get.ts"),
         'import { t } from "@trelon/router";\nexport default t.get("/ping").handler(() => new Response("ok"));\n',
@@ -54,12 +74,6 @@ export default {
   plugins: [
     {
       name: "nitro-test-plugin",
-      buildStart() {
-        return {
-          imports: ['import nitroRuntime from "./nitro-runtime.js";'],
-          runtimePlugins: ["nitroRuntime"],
-        };
-      },
       generate(ctx: any) {
         writeFileSync(join(ctx.paths.outputDir, "nitro-plugin.json"), '{"ok":true}');
       },
@@ -86,7 +100,8 @@ export default {
 
       expect(existsSync(join(tempDir, "src", ".trelon", "nitro-plugin.json"))).toBe(true);
       const manifest = readFileSync(join(tempDir, "src", ".trelon", "routes.gen.ts"), "utf-8");
-      expect(manifest).toContain("{ plugins: [nitroRuntime] }");
+      expect(manifest).toContain('"/ping"');
+      expect(manifest).not.toContain("createTrelonApp");
       expect(typeof closeHook).toBe("function");
       await closeHook!();
       expect(existsSync(join(tempDir, "src", ".trelon", "nitro-ended.txt"))).toBe(true);

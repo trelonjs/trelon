@@ -57,3 +57,11 @@ export function serveOpenApi(
     },
   };
 }
+
+/**
+ * Returns a factory that configures `serveOpenApi()` with typed runtime options inside `server.ts`.
+ */
+export function defineOpenApiPlugin(document: unknown | OpenApiDocumentLoader) {
+  return (options: ServeOpenApiOptions = {}): TrelonRuntimePlugin =>
+    serveOpenApi(document, options);
+}

@@ -37,38 +37,37 @@ describe("create-trelon host frameworks", () => {
     }));
   };
 
-  it("writes no host entry by default", async () => {
-    const { exists, result } = await scaffold();
+  it("writes standard defineTrelonServer entry by default", async () => {
+    const { read, exists, result } = await scaffold();
 
     expect(result.host).toBe("none");
-    expect(exists("src/server.ts")).toBe(false);
+    expect(read("src/server.ts")).toContain("defineTrelonServer");
     expect(exists("src/server.node.ts")).toBe(false);
   });
 
-  describe.each<[RealHost, string, string, string[], string[]]>([
-    ["express", "server.node.ts", "export default app;", ["express"], ["@types/express"]],
-    ["fastify", "server.node.ts", "export default app.routing;", ["fastify"], []],
-    ["hono", "server.ts", "export default app;", ["hono"], []],
-    ["elysia", "server.ts", "export default app;", ["elysia"], []],
-  ])("%s", (host, fileName, defaultExport, dependencies, devDependencies) => {
-    it(`writes ${fileName} that Trelon detects, and adds its packages`, async () => {
+  describe.each<[RealHost, string, string[], string[]]>([
+    ["express", "toFetchHandler(host)", ["express"], ["@types/express"]],
+    ["fastify", "toFetchHandler(host.routing)", ["fastify"], []],
+    ["hono", "export default host;", ["hono"], []],
+    ["elysia", "new Elysia()", ["elysia"], []],
+  ])("%s", (host, marker, dependencies, devDependencies) => {
+    it("composes the host directly inside src/server.ts and adds its packages", async () => {
       const { read, exists, result } = await scaffold({ host });
 
       expect(result.host).toBe(host);
-      expect(read(`src/${fileName}`)).toContain(defaultExport);
-      expect(read(`src/${fileName}`)).toContain("/host-info");
-      expect(exists(`src/${fileName === "server.ts" ? "server.node.ts" : "server.ts"}`)).toBe(
-        false,
-      );
+      expect(read("src/server.ts")).toContain(marker);
+      expect(read("src/server.ts")).toContain("defineTrelonServer");
+      expect(read("src/server.ts")).toContain("/host-info");
+      expect(exists("src/server.node.ts")).toBe(false);
       expect(result.dependencies).toEqual(expect.arrayContaining(dependencies));
       expect(result.devDependencies).toEqual(expect.arrayContaining(devDependencies));
     });
   });
 
-  it("awaits Fastify readiness before exporting its router", async () => {
+  it("awaits Fastify readiness before creating hostFetch", async () => {
     const { read } = await scaffold({ host: "fastify" });
 
-    expect(read("src/server.node.ts")).toMatch(/await app\.ready\(\);[\s\S]*app\.routing/);
+    expect(read("src/server.ts")).toMatch(/await host\.ready\(\);[\s\S]*host\.routing/);
   });
 
   it("places the host entry in the server directory of a Vite SPA", async () => {
@@ -112,6 +111,7 @@ describe("create-trelon host frameworks", () => {
     const targetDir = join(tempDir, "cli-app");
     await run([targetDir, "--host", "fastify", "--yes", "--skip-install", "--no-skill"]);
 
-    expect(existsSync(join(targetDir, "src/server.node.ts"))).toBe(true);
+    expect(existsSync(join(targetDir, "src/server.ts"))).toBe(true);
+    expect(readFileSync(join(targetDir, "src/server.ts"), "utf-8")).toContain("Fastify()");
   });
 });

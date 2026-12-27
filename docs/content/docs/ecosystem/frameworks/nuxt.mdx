@@ -30,19 +30,23 @@ export default defineNuxtConfig({
 });
 ```
 
-2. **Set `basePath("/api")` in `api/trelon.ts`:**
+2. **Create `api/server.ts` with `basePath: "/api"`:**
 
-```ts title="api/trelon.ts"
-import { defineTrelon } from "@trelon/router";
-import { context } from "./context.js";
+```ts title="api/server.ts"
+import { defineTrelonServer } from "@trelon/router/server";
+import { routeManifest } from "./.trelon/routes.gen";
+import { context } from "./context";
 
-export default defineTrelon().basePath("/api").context(context);
+export default defineTrelonServer(routeManifest, {
+  context,
+  basePath: "/api",
+});
 ```
 
 3. **Mount the Nitro catch-all handlers:**
 
 ```ts title="server/api/[...slug].ts"
-import { app } from "../../api/.trelon/routes.gen";
+import app from "../../api/server";
 
 export default defineEventHandler((event) => app.fetch(toWebRequest(event)));
 ```

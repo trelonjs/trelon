@@ -1,7 +1,21 @@
-export default {
-  fetch(request: Request) {
-    if (request.url.includes("/host")) {
-      return new Response("Hello, world!");
-    }
-  },
-};
+import { serveMcp } from "@trelon/mcp/runtime";
+import { defineTrelonServer } from "@trelon/router/server";
+
+import openapiPlugin from "./.trelon/openapi.gen.js";
+import { routeManifest } from "./.trelon/routes.gen.js";
+import { context } from "./context.js";
+
+const app = defineTrelonServer(routeManifest, {
+  context,
+  plugins: [
+    openapiPlugin(),
+    serveMcp({
+      name: "Trelon Basic App",
+      version: "0.0.1",
+    }),
+  ],
+});
+
+app.get("/host", (c) => c.text("Hello, world!"));
+
+export default app;

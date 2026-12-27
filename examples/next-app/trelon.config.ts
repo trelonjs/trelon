@@ -4,6 +4,7 @@ export default defineConfig({
   serverDir: "src/server",
   routesDir: "routes",
   outputDir: ".trelon",
-  app: "trelon.ts",
+  context: "context.ts",
+  server: "server.ts",
   extension: false,
 });

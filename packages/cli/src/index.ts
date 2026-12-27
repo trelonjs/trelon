@@ -5,7 +5,6 @@ export {
   resolvePaths,
   type PluginGenerateContext,
   type PluginStartContext,
-  type PluginStartResult,
   type ResolvedTrelonConfig,
   type TrelonConfig,
   type TrelonConfigExport,

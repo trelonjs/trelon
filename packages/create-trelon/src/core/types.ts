@@ -82,7 +82,7 @@ export interface ResolvedScaffold extends ScaffoldContext {
   /** Absent when the framework deploys through its own adapter, so no Nitro is installed. */
   preset: DeployPreset | undefined;
   host: HostId;
-  /** Project-relative directory that holds `trelon.ts`, `routes/`, and add-on files. */
+  /** Project-relative directory that holds `server.ts`, `context.ts`, `routes/`, and add-on files. */
   serverDir: string;
 }
 

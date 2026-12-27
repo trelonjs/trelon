@@ -4,7 +4,7 @@ import type { Context } from "hono";
 
 import { UnsupportedMediaTypeError } from "../shared/media.js";
 import { ResponseValidationError, ValidationError } from "../shared/schema.js";
-import type { MiddlewareHandler, TrelonDefinition, TrelonRequest } from "../types.js";
+import type { MiddlewareHandler, TrelonRequest } from "../types.js";
 import { createBootManager } from "./boot.js";
 import { resolveMiddlewares } from "./layout.js";
 import { createPipeline, EMPTY_SERVICES, EMPTY_STATE } from "./pipeline.js";
@@ -15,7 +15,8 @@ import {
   createTrelonRequest,
   isStaticRoutePath,
 } from "./request.js";
-import type { CreateTrelonAppOptions, RouteManifest, TrelonApp } from "./types.js";
+import { TRELON_BASE_PATH } from "./serve.js";
+import type { DefineTrelonServerOptions, RouteManifest, TrelonApp } from "./types.js";
 import { validationErrorResponse } from "./validation.js";
 
 function catchResponse(err: unknown): Response {
@@ -33,17 +34,15 @@ function withMiddlewareRequest(handler: MiddlewareHandler, mountPath: string): M
   };
 }
 
-export function createTrelonApp(
-  manifest: RouteManifest,
-  trelon?: TrelonDefinition<any>,
-  appOptions?: CreateTrelonAppOptions,
-): TrelonApp {
-  const options = trelon?.options;
-  const basePath = normalizeBasePath(options?.basePath);
+export function defineTrelonServer<
+  TBoot extends Record<string, unknown> = {},
+  TRequest extends Record<string, unknown> = {},
+>(manifest: RouteManifest, options: DefineTrelonServerOptions<TBoot, TRequest> = {}): TrelonApp {
+  const basePath = normalizeBasePath(options.basePath);
   const app = new Hono();
-  const contextDef = options?.context;
-  const customNotFound = options?.notFound;
-  const customOnError = options?.onError;
+  const contextDef = options.context;
+  const customNotFound = options.notFound;
+  const customOnError = options.onError;
   const bootManager = createBootManager(contextDef);
 
   const hasContext = Boolean(contextDef);
@@ -110,9 +109,9 @@ export function createTrelonApp(
     return c.text((err as Error)?.message || "Internal Server Error", 500);
   });
 
-  if (appOptions?.plugins) {
-    for (const plugin of appOptions.plugins) {
-      plugin.mount(app, { basePath, trelon, manifest });
+  if (options.plugins) {
+    for (const plugin of options.plugins) {
+      plugin.mount(app, { basePath, manifest });
     }
   }
 
@@ -136,7 +135,7 @@ export function createTrelonApp(
         middlewares,
         routeDefinition.handler,
         routeDefinition.schemas,
-        options?.response,
+        options.response,
         catchResponse,
       );
 
@@ -183,7 +182,7 @@ export function createTrelonApp(
     const notFoundHandler = async (c: Context) => {
       const req = createTrelonRequest(c);
       const ctx = resolveContextSync(c) ?? (await resolveContext(c, req));
-      return await customNotFound({ req, ctx });
+      return await customNotFound({ req, ctx: ctx as never });
     };
 
     if (basePath) {
@@ -192,6 +191,10 @@ export function createTrelonApp(
     } else {
       app.notFound(notFoundHandler);
     }
+  }
+
+  if (basePath) {
+    (app as unknown as Record<symbol, unknown>)[TRELON_BASE_PATH] = basePath;
   }
 
   return app;

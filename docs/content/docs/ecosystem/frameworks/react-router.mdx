@@ -30,20 +30,24 @@ export default defineConfig({
 });
 ```
 
-2. **Set `basePath("/api")` in `app/server/trelon.ts`:**
+2. **Create `app/server/server.ts` with `basePath: "/api"`:**
 
-```ts title="app/server/trelon.ts"
-import { defineTrelon } from "@trelon/router";
-import { context } from "./context.js";
+```ts title="app/server/server.ts"
+import { defineTrelonServer } from "@trelon/router/server";
+import { routeManifest } from "./.trelon/routes.gen";
+import { context } from "./context";
 
-export default defineTrelon().basePath("/api").context(context);
+export default defineTrelonServer(routeManifest, {
+  context,
+  basePath: "/api",
+});
 ```
 
 3. **Mount the splat route in `app/routes/api.ts` and register it in `app/routes.ts`:**
 
 ```ts title="app/routes/api.ts"
 import type { Route } from "./+types/api";
-import { app } from "../server/.trelon/routes.gen";
+import app from "../server/server";
 
 export const loader = ({ request }: Route.LoaderArgs) => app.fetch(request);
 export const action = ({ request }: Route.ActionArgs) => app.fetch(request);

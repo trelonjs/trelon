@@ -30,12 +30,13 @@ export const context = createContext({
 });
 ```
 
-```ts title="src/trelon.ts"
-import { defineTrelon } from "@trelon/router";
+```ts title="src/server.ts"
+import { defineTrelonServer } from "@trelon/router/server";
 
+import { routeManifest } from "./.trelon/routes.gen.js";
 import { context } from "./context.js";
 
-export default defineTrelon().context(context);
+export default defineTrelonServer(routeManifest, { context });
 ```
 
 Read it as `ctx` in any layout, middleware, or handler. Reserved names are `req`, `ctx`, `state`, and

@@ -1,6 +1,6 @@
 ---
 title: "@trelon/router"
-description: "Complete API reference for @trelon/router: defineTrelon, createTrelonApp, createContext, fluent RouteBuilder chaining, reply helpers, stream helpers, and core types."
+description: "Complete API reference for @trelon/router: defineTrelonServer, createContext, fluent RouteBuilder chaining, reply helpers, stream helpers, and core types."
 icon: Code
 ---
 
@@ -14,49 +14,53 @@ The `@trelon/router` package is the core routing and context engine of the Trelo
 
 ## Core Functions
 
-### `defineTrelon(options?)` / `t.app()`
+### `defineTrelonServer(manifest, options?)`
 
-The application definition. Returns an uninstantiated `TrelonBuilder` — it describes configuration and imports no routes. `t.app` is the same function.
+Lives in `@trelon/router/server`. Takes the pure generated `routeManifest` and server options (`basePath`, `context`, `response`, `plugins`, `notFound`, `onError`) and returns a runnable Hono app (`TrelonApp`). `notFound`'s `{ req, ctx }` is automatically typed from `options.context`.
 
 ```ts
-function defineTrelon<TContext = {}>(options?: TrelonAppOptions<TContext>): TrelonBuilder<TContext>;
+import { defineTrelonServer } from "@trelon/router/server";
+
+function defineTrelonServer<
+  TBoot extends Record<string, unknown> = {},
+  TRequest extends Record<string, unknown> = {},
+>(manifest: RouteManifest, options?: DefineTrelonServerOptions<TBoot, TRequest>): TrelonApp;
 ```
 
-`TrelonBuilder` methods are chainable and immutable — each returns a new builder, widening types where needed (for example `context()`):
+```ts title="src/server.ts"
+import { defineTrelonServer } from "@trelon/router/server";
 
-| Method     | Type                                                      | Description                                                                              |
-| :--------- | :-------------------------------------------------------- | :--------------------------------------------------------------------------------------- |
-| `basePath` | `(path: string) => TrelonBuilder<TContext>`               | URL prefix for every route. Use this, never plugin options.                              |
-| `context`  | `(def: ContextDefinition) => TrelonBuilder<TBoot & TReq>` | Binds `boot` and `request` context, widening the ambient `RouterRegister["AppContext"]`. |
-| `response` | `(options: ResponseOptions) => TrelonBuilder<TContext>`   | Merges response-validation options.                                                      |
-| `onError`  | `(fn: OnErrorHandler) => TrelonBuilder<TContext>`         | Global handler for unhandled errors. Receives `(err, req)`.                              |
-| `notFound` | `(fn: NotFoundHandler) => TrelonBuilder<TContext>`        | Handler for unmatched routes. Receives `{ req, ctx }`.                                   |
-
-```ts title="src/trelon.ts"
-import { defineTrelon } from "@trelon/router";
-
+import { routeManifest } from "./.trelon/routes.gen.js";
 import { context } from "./context.js";
 
-export default defineTrelon()
-  .basePath("/api")
-  .context(context)
-  .onError((error, req) => {
+export default defineTrelonServer(routeManifest, {
+  basePath: "/api",
+  context,
+  onError: (error, req) => {
     console.error(`[${req.method} ${req.path}]`, error);
     return new Response("Internal Server Error", { status: 500 });
-  });
+  },
+  notFound: ({ req, ctx }) =>
+    Response.json({ message: `Not Found: ${req.path}`, requestId: ctx.requestId }, { status: 404 }),
+});
 ```
 
-#### `TrelonAppOptions`
+#### `DefineTrelonServerOptions`
 
 <TypeTable
   type={{
     basePath: {
-      description: "URL prefix for every route, layout, and 404 under this app.",
+      description: "URL prefix for every route, layout, and scoped 404 under this app.",
       type: "string",
     },
     context: {
       description: "Boot and per-request context definition, normally built with createContext().",
-      type: "ContextDefinition<TBoot, TReq>",
+      type: "ContextDefinition<TBoot, TRequest>",
+    },
+    plugins: {
+      description:
+        "Runtime plugins such as openapiPlugin(...) or serveMcp(...), mounted under basePath.",
+      type: "readonly TrelonRuntimePlugin[]",
     },
     onError: {
       description:
@@ -64,8 +68,9 @@ export default defineTrelon()
       type: "(err: unknown, req: TrelonRequest) => Response | Promise<Response>",
     },
     notFound: {
-      description: "Handler for paths that match no route.",
-      type: "(cx: { req: TrelonRequest; ctx: TContext }) => Response | Promise<Response>",
+      description:
+        "Handler for paths that match no route. `ctx` is inferred from `options.context`.",
+      type: "(cx: { req: TrelonRequest; ctx: Simplify<TBoot & TRequest> }) => Response | Promise<Response>",
     },
     "response.validate": {
       description:
@@ -75,54 +80,21 @@ export default defineTrelon()
   }}
 />
 
-<Callout type="info" title="Cookies are middleware, not defineTrelon options">
+<Callout type="info" title="Cookies are middleware, not server options">
   Mount `cookie({ secret, ... })` from `@trelon/router/middleware/cookie` on a layout. See
   [Response](/docs/guides/responses/response).
 </Callout>
 
----
-
-### `createTrelonApp(manifest, trelon?, appOptions?)`
-
-The compiler, not the definition. It takes a generated route manifest, an optional
-`TrelonDefinition`, and optional runtime plugin options, and returns a runnable Hono app. You
-rarely call this yourself — the generated `src/.trelon/routes.gen.ts` already does — but it is
-the supported way to build an app against a substituted definition in tests.
-
-```ts
-import { createTrelonApp } from "@trelon/router/server";
-
-function createTrelonApp(
-  manifest: RouteManifest,
-  trelon?: TrelonDefinition,
-  appOptions?: CreateTrelonAppOptions,
-): TrelonApp;
-// TrelonApp is a Hono instance
-```
-
-| Parameter    | Type                     | Description                                                                  |
-| :----------- | :----------------------- | :--------------------------------------------------------------------------- |
-| `manifest`   | `RouteManifest`          | The generated route table, exported from `routes.gen.ts` as `routeManifest`. |
-| `trelon`     | `TrelonDefinition`       | Optional application definition. Omit to run with defaults.                  |
-| `appOptions` | `CreateTrelonAppOptions` | Optional runtime options (`{ plugins?: readonly TrelonRuntimePlugin[] }`).   |
-
 ```ts title="tests/orders.test.ts"
-import { createContext, defineTrelon } from "@trelon/router";
-import { createTrelonApp } from "@trelon/router/server";
+import { createContext } from "@trelon/router";
+import { defineTrelonServer } from "@trelon/router/server";
 
 import { routeManifest } from "../src/.trelon/routes.gen.js";
 
-const app = createTrelonApp(
-  routeManifest,
-  defineTrelon().context(createContext({ boot: () => ({ db: stubDb }) })),
-);
+const app = defineTrelonServer(routeManifest, {
+  context: createContext({ boot: () => ({ db: stubDb }) }),
+});
 ```
-
-> **`createTrelonApp` lives in `@trelon/router/server`**
->
-> Import it from the `/server` subpath: route files import builders and reply helpers from the
-> `@trelon/router` root, while the generated entry imports the server bundle. The two are a pair:
-> `defineTrelon` declares, and `createTrelonApp` compiles. See [Architecture](/docs/how-it-works/architecture) for the split.
 
 ---
 
@@ -232,7 +204,6 @@ Imported as `import { t } from "@trelon/router"`. `t` provides builder factory f
 | `layout`     | `(layoutId: string) => LayoutBuilder`                                               | Creates a layout middleware builder for root or scoped route directories. |
 | `middleware` | `MiddlewareFn`                                                                      | Namespace reference to the `middleware()` function.                       |
 | `hono`       | `(fn: (c, next) => Promise<Response> \| Response, refine?) => MiddlewareDefinition` | Adapts Hono/web-standard middleware.                                      |
-| `app`        | `defineTrelon`                                                                      | Alias of `defineTrelon` for building the application definition.          |
 
 ### `t.any()` vs. `t.all()`
 

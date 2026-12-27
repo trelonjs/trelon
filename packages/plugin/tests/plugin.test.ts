@@ -1,17 +1,11 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 
 import { join } from "pathe";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import {
-  nitroHandlerSource,
-  nitroStandaloneAppSource,
-  relativeHostImport,
-  serveShimSource,
-} from "../src/entries.js";
-import { detectHostServer } from "../src/host.js";
-import { detectFullStack, trelonPlugin } from "../src/plugin.js";
+import { assertServerEntry, trelonUnplugin } from "../src/core.js";
+import { nitroHandlerSource, nitroStandaloneAppSource, serveShimSource } from "../src/entries.js";
 
 const ROUTE_SOURCE = (path: string) =>
   `import { t } from "@trelon/router";\nexport default t.get("${path}").handler(() => Response.json({ ok: true }));`;
@@ -32,241 +26,114 @@ describe("@trelon/plugin core", () => {
     rmSync(tempDir, { recursive: true, force: true });
   });
 
-  const createPlugin = (options: Record<string, unknown> = {}, framework = "rollup") => {
-    const raw = trelonPlugin.raw({ cwd: tempDir, ...options }, { framework } as any);
+  const createPlugin = (options: Record<string, unknown> = {}) => {
+    const raw = trelonUnplugin.raw({ cwd: tempDir, ...options }, { framework: "rollup" } as any);
     return (Array.isArray(raw) ? raw[0] : raw) as any;
   };
   const buildStart = (plugin: any) => plugin.buildStart.call({});
   const watchChange = (plugin: any, file: string) => plugin.watchChange.call({}, file, {});
-  const viteConfig = (plugin: any, config: any, command = "build") =>
-    plugin.vite.config(config, { command, mode: "production" });
 
-  it("buildStart generates the manifest", async () => {
+  it("buildStart generates a pure manifest without createTrelonApp or serve shim", async () => {
     writeFileSync(join(routesDir, "users.get.ts"), ROUTE_SOURCE("/users"));
 
     await buildStart(createPlugin());
 
-    expect(readFileSync(join(outputDir, "routes.gen.ts"), "utf-8")).toContain('"/users"');
+    const manifest = readFileSync(join(outputDir, "routes.gen.ts"), "utf-8");
+    expect(manifest).toContain('"/users"');
+    expect(manifest).not.toContain("createTrelonApp");
+    expect(manifest).not.toContain("defineTrelonServer");
   });
 
   describe("watchChange", () => {
-    it("regenerates when a route is added", async () => {
+    it("regenerates and auto-fixes mismatched route paths while ignoring output and -prefixed files", async () => {
       const plugin = createPlugin();
       await buildStart(plugin);
 
       const added = join(routesDir, "posts.get.ts");
       writeFileSync(added, ROUTE_SOURCE("/posts"));
       await watchChange(plugin, added);
-
       expect(readFileSync(join(outputDir, "routes.gen.ts"), "utf-8")).toContain('"/posts"');
-    });
-
-    it("auto-fixes mismatched route paths during watchChange", async () => {
-      const plugin = createPlugin();
-      await buildStart(plugin);
 
       const renamed = join(routesDir, "articles.get.ts");
       writeFileSync(renamed, ROUTE_SOURCE("/old-articles"));
       await watchChange(plugin, renamed);
-
       expect(readFileSync(renamed, "utf-8")).toContain('t.get("/articles")');
       expect(readFileSync(join(outputDir, "routes.gen.ts"), "utf-8")).toContain('"/articles"');
-    });
 
-    it("ignores files inside the output directory", async () => {
-      const plugin = createPlugin();
-      await buildStart(plugin);
       const manifest = join(outputDir, "routes.gen.ts");
       const before = readFileSync(manifest, "utf-8");
-
       writeFileSync(join(routesDir, "late.get.ts"), ROUTE_SOURCE("/late"));
       await watchChange(plugin, manifest);
-
       expect(readFileSync(manifest, "utf-8")).toBe(before);
-    });
 
-    it("ignores -prefixed files inside routesDir", async () => {
-      const plugin = createPlugin();
-      await buildStart(plugin);
-      const manifest = join(outputDir, "routes.gen.ts");
-      const before = readFileSync(manifest, "utf-8");
-
-      writeFileSync(join(routesDir, "late.get.ts"), ROUTE_SOURCE("/late"));
       const ignored = join(routesDir, "-shared", "helper.ts");
       mkdirSync(join(routesDir, "-shared"), { recursive: true });
       writeFileSync(ignored, "export const helper = true;\n");
       await watchChange(plugin, ignored);
-
       expect(readFileSync(manifest, "utf-8")).toBe(before);
     });
   });
 
-  it("emits the serve shim honoring the configured import extension", async () => {
-    const shim = join(outputDir, "serve.ts");
+  it("assertServerEntry fails loudly with actionable guidance when missing", () => {
+    const missing = join(tempDir, "src", "server.ts");
+    expect(() => assertServerEntry(missing)).toThrow(/defineTrelonServer/);
 
-    await buildStart(createPlugin());
-    expect(readFileSync(shim, "utf-8")).toContain(
-      'import { app as trelonApp } from "./routes.gen.js";',
-    );
-
-    writeFileSync(join(tempDir, "trelon.config.ts"), "export default { extension: false };");
-    await buildStart(createPlugin());
-    expect(readFileSync(shim, "utf-8")).toContain(
-      'import { app as trelonApp } from "./routes.gen";',
-    );
-  });
-
-  describe("server mode", () => {
-    it.each([
-      "tanstack-react-start:config",
-      "nitro:init",
-      "react-router",
-      "@remix-run/dev",
-      "astro:server",
-      "vite-plugin-sveltekit-compile",
-    ])("detectFullStack recognizes %s", (name) => {
-      expect(detectFullStack({ plugins: [[{ name }]] })).toBe(true);
-    });
-
-    it("detectFullStack can ignore Nitro to find a wrapping framework", () => {
-      expect(detectFullStack({ plugins: [{ name: "nitro:init" }] }, true)).toBe(false);
-      expect(detectFullStack({ plugins: [{ name: "tanstack-start" }] }, true)).toBe(true);
-      expect(detectFullStack({ nitro: {} })).toBe(true);
-      expect(detectFullStack({ nitro: {} }, true)).toBe(false);
-      expect(detectFullStack(undefined)).toBe(false);
-    });
-
-    it.each([
-      ["the serve option", { serve: false }, undefined, []],
-      ["a full-stack framework plugin", {}, undefined, [{ name: "nitro:init" }]],
-      ["trelon.config", {}, "export default { serve: false };", []],
-    ])(
-      "emits no shim and no build config when disabled by %s",
-      async (_name, options, configSource, plugins) => {
-        if (configSource) writeFileSync(join(tempDir, "trelon.config.ts"), configSource);
-        const plugin = createPlugin(options, "vite");
-
-        expect(await viteConfig(plugin, { plugins })).toBeUndefined();
-        await buildStart(plugin);
-
-        expect(existsSync(join(outputDir, "serve.ts"))).toBe(false);
-        expect(existsSync(join(outputDir, "routes.gen.ts"))).toBe(true);
-      },
-    );
-
-    it("detects a framework whose plugins are still a promise when the config hook runs", async () => {
-      // `sveltekit()` returns `Promise<Plugin[]>`, so its plugin names are not visible synchronously.
-      const plugin = createPlugin({}, "vite");
-      const plugins = [Promise.resolve([{ name: "vite-plugin-sveltekit-compile" }])];
-
-      expect(await viteConfig(plugin, { plugins })).toBeUndefined();
-      await buildStart(plugin);
-
-      expect(existsSync(join(outputDir, "serve.ts"))).toBe(false);
-    });
-
-    it("lets serve: true override full-stack detection", async () => {
-      const plugin = createPlugin({ serve: true }, "vite");
-
-      const result = await viteConfig(plugin, { plugins: [{ name: "nitro:init" }] });
-      await buildStart(plugin);
-
-      expect(result.build.ssr).toBe(join(outputDir, "serve.ts"));
-      expect(existsSync(join(outputDir, "serve.ts"))).toBe(true);
-    });
-  });
-
-  describe("host server detection", () => {
-    const serverDir = () => join(tempDir, "src");
-    const write = (name: string, dir = serverDir()) => {
-      const file = join(dir, name);
-      writeFileSync(file, "export default () => {};");
-      return file;
-    };
-
-    it("returns null without a host entry", () => {
-      expect(detectHostServer(serverDir())).toBeNull();
-    });
-
-    it.each([
-      ["server.node.ts", "node"],
-      ["server.cjs", "fetch"],
-      ["server.ts", "fetch"],
-    ])("detects %s as a %s host", (fileName, type) => {
-      const path = write(fileName);
-      expect(detectHostServer(serverDir())).toEqual({ type, path });
-    });
-
-    it("prefers a node host over a fetch host", () => {
-      write("server.ts");
-      const path = write("server.node.ts");
-      expect(detectHostServer(serverDir())).toEqual({ type: "node", path });
-    });
-
-    it("honors an explicit entry and infers its type from the name", () => {
-      const nodePath = write("custom.node.ts", tempDir);
-      const fetchPath = write("custom-fetch.ts", tempDir);
-
-      expect(detectHostServer(serverDir(), tempDir, "custom.node.ts")).toEqual({
-        type: "node",
-        path: nodePath,
-      });
-      expect(detectHostServer(serverDir(), tempDir, fetchPath)).toEqual({
-        type: "fetch",
-        path: fetchPath,
-      });
-    });
+    writeFileSync(missing, "export default { fetch: () => new Response('ok') };\n");
+    expect(() => assertServerEntry(missing)).not.toThrow();
   });
 
   describe("generated entries", () => {
-    const manifest = "./routes.gen.js";
+    const serverImport = "../server.js";
 
-    it("serve shim without a host just serves the app", () => {
-      const code = serveShimSource(manifest);
+    it("serve shim wraps user server.ts with srvx serve()", () => {
+      const code = serveShimSource(serverImport);
 
       expect(code).toContain('import { FastResponse, serve } from "@trelon/router/server/serve";');
-      expect(code).toContain("serve(trelonApp);");
+      expect(code).toContain('import trelonApp from "../server.js";');
+      expect(code).toContain("serve({ fetch });");
+      expect(code).not.toContain("process.argv[1]");
       expect(code).not.toContain("mount");
     });
 
-    it("serve shim mounts a node host through the runtime helper", () => {
-      const host = relativeHostImport(
-        { type: "node", path: join(tempDir, "src", "server.node.ts") },
-        outputDir,
-        ".js",
-      );
-      const code = serveShimSource(manifest, host);
+    it("serve shim wires static client, spa fallback, and ssr entry via createTrelonEntry", () => {
+      const code = serveShimSource(serverImport, {
+        staticClient: true,
+        spaHtml: true,
+        basePath: "/api",
+      });
+      expect(code).toContain("staticMiddleware");
+      expect(code).toContain("createTrelonEntry");
+      expect(code).toContain('basePath: "/api"');
+      expect(code).toContain("spaHtml");
 
-      expect(code).toContain('import { mountNodeHost } from "@trelon/router/server/serve/node";');
-      expect(code).toContain('import hostEntry from "../server.node.js";');
-      expect(code).toContain("mountNodeHost(trelonApp, hostEntry);");
-    });
-
-    it("serve shim mounts a fetch host without importing node-only code", () => {
-      const host = relativeHostImport(
-        { type: "fetch", path: join(tempDir, "src", "server.ts") },
-        outputDir,
-        ".js",
-      );
-      const code = serveShimSource(manifest, host);
-
-      expect(code).toContain("mountFetchHost(trelonApp, hostEntry);");
-      expect(code).not.toContain("serve/node");
+      const ssrCode = serveShimSource(serverImport, {
+        staticClient: true,
+        ssrEntry: "./_ssr/server.js",
+      });
+      expect(ssrCode).toContain('import ssrEntry from "./_ssr/server.js";');
+      expect(ssrCode).toContain("ssr: ssrEntry");
     });
 
     it.each([
       ["standalone app", nitroStandaloneAppSource],
       ["handler", nitroHandlerSource],
-    ])("nitro %s normalizes Windows-style paths and mounts the host", (_name, render) => {
-      const code = render("C:\\Users\\alice\\project\\src\\.trelon\\routes.gen.ts", {
-        type: "fetch",
-        specifier: "C:\\Users\\alice\\project\\src\\server.ts",
-      });
-
-      expect(code).toContain('from "C:/Users/alice/project/src/.trelon/routes.gen.ts"');
-      expect(code).toContain('import hostEntry from "C:/Users/alice/project/src/server.ts";');
-      expect(code).toContain("mountFetchHost(trelonApp, hostEntry);");
+    ])("nitro %s normalizes Windows-style paths and imports user server.ts", (_name, render) => {
+      const code = render("C:\\Users\\alice\\project\\src\\server.ts");
+      expect(code).toContain('import trelonApp from "C:/Users/alice/project/src/server.ts";');
       expect(code).not.toContain("\\");
+    });
+
+    it("nitro standalone uses zero h3/rou3 imports for static assets, SSR, and SPA HTML", () => {
+      const code = nitroStandaloneAppSource("/app/src/server.ts", {
+        staticAssets: true,
+        ssr: true,
+        spaHtml: true,
+      });
+      expect(code).toContain('from "#nitro/virtual/public-assets"');
+      expect(code).toContain('from "#nitro/virtual/services"');
+      expect(code).toContain('from "#trelon/virtual/spa-html"');
+      expect(code).not.toContain("h3");
+      expect(code).not.toContain("rou3");
     });
   });
 });

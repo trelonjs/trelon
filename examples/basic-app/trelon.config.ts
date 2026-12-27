@@ -1,12 +1,12 @@
 import { defineConfig } from "@trelon/cli";
-import { mcp } from "@trelon/mcp/plugin";
 import { openapi } from "@trelon/openapi/plugin";
 
 export default defineConfig({
   serverDir: "src",
   routesDir: "routes",
   outputDir: ".trelon",
-  app: "trelon.ts",
+  context: "context.ts",
+  server: "server.ts",
   plugins: [
     openapi({
       title: "Trelon Basic App API",
@@ -17,10 +17,6 @@ export default defineConfig({
           scheme: "bearer",
         },
       },
-    }),
-    mcp({
-      name: "Trelon Basic App",
-      version: "0.0.1",
     }),
   ],
 });

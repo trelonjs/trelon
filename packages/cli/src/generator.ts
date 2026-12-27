@@ -2,10 +2,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
 import { dirname } from "pathe";
 
-import type { PluginStartResult, ResolvedTrelonConfig } from "./config-shared.js";
+import type { ResolvedTrelonConfig } from "./config-shared.js";
 import { resolvePaths } from "./config-shared.js";
 import { renderManifest } from "./render.js";
-import { APP_STUB } from "./scaffold.js";
 import type { ScanResult } from "./scan-types.js";
 import { scanRoutes } from "./scanner.js";
 
@@ -26,7 +25,6 @@ export function generateManifest(
   scanResult: ScanResult,
   config: ResolvedTrelonConfig,
   cwd: string = process.cwd(),
-  pluginResults?: readonly PluginStartResult[],
 ): GenerateResult {
   const { diagnostics } = scanResult;
   if (diagnostics.length > 0) {
@@ -34,8 +32,8 @@ export function generateManifest(
     throw new Error(`Build failed with ${diagnostics.length} diagnostic error(s):\n${errors}`);
   }
 
-  const content = renderManifest(scanResult, config, cwd, pluginResults);
-  const { manifestFile } = resolvePaths(config, cwd);
+  const { contextFile, manifestFile } = resolvePaths(config, cwd);
+  const content = renderManifest(scanResult, config, cwd, existsSync(contextFile));
   return {
     manifestPath: manifestFile,
     manifestWritten: writeIfChanged(manifestFile, content),
@@ -50,8 +48,6 @@ export interface ExecuteGenerateOptions {
   scaffold?: boolean | undefined;
   /** Auto-fix mismatched route/layout paths and HTTP verbs. */
   fix?: boolean | undefined;
-  /** Static manifest contributions collected from `TrelonBuildPlugin.buildStart()`. */
-  pluginResults?: readonly PluginStartResult[] | undefined;
   /** Whether generation is running in dev/watch mode. */
   watch?: boolean | undefined;
 }
@@ -66,9 +62,9 @@ export interface ExecuteGenerateResult {
  * is missing so callers never overwrite an existing manifest with an empty one.
  */
 export function executeGenerate(options: ExecuteGenerateOptions): ExecuteGenerateResult | null {
-  const { config, scaffold, fix, pluginResults } = options;
+  const { config, scaffold, fix } = options;
   const cwd = options.cwd ?? process.cwd();
-  const { routesDir, appFile } = resolvePaths(config, cwd);
+  const { routesDir } = resolvePaths(config, cwd);
 
   if (!existsSync(routesDir)) {
     console.warn(
@@ -77,27 +73,20 @@ export function executeGenerate(options: ExecuteGenerateOptions): ExecuteGenerat
     return null;
   }
 
-  if (!existsSync(appFile)) {
-    mkdirSync(dirname(appFile), { recursive: true });
-    writeFileSync(appFile, APP_STUB, "utf-8");
-  }
-
   const scanResult = scanRoutes({ routesDir, cwd, scaffold, fix });
   return {
     scanResult,
-    generateResult: generateManifest(scanResult, config, cwd, pluginResults),
+    generateResult: generateManifest(scanResult, config, cwd),
   };
 }
 
 /**
  * Runs configured `TrelonBuildPlugin.buildStart()` hooks once per session before the first
- * `routes.gen.ts` is emitted, returning static manifest contributions.
+ * `routes.gen.ts` is emitted.
  */
-export async function executeStartPlugins(
-  options: ExecuteGenerateOptions,
-): Promise<PluginStartResult[]> {
+export async function executeStartPlugins(options: ExecuteGenerateOptions): Promise<void> {
   const { config } = options;
-  if (config.plugins.length === 0) return [];
+  if (config.plugins.length === 0) return;
 
   const cwd = options.cwd ?? process.cwd();
   const paths = resolvePaths(config, cwd);
@@ -109,10 +98,6 @@ export async function executeStartPlugins(
   );
   const rejected = settled.find((r): r is PromiseRejectedResult => r.status === "rejected");
   if (rejected) throw rejected.reason;
-
-  return settled
-    .map((r) => (r as PromiseFulfilledResult<PluginStartResult | void>).value)
-    .filter((r): r is PluginStartResult => Boolean(r));
 }
 
 /**

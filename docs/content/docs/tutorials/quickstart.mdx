@@ -112,7 +112,7 @@ In this tutorial, you will scaffold a new standalone Trelon API, start the Vite 
 
 <Files>
   <Folder name="src" defaultOpen>
-    <File name="trelon.ts" />
+    <File name="server.ts" />
     <File name="context.ts" />
     <Folder name="routes" defaultOpen>
       <File name="$.ts" route="/*" />
@@ -128,10 +128,10 @@ In this tutorial, you will scaffold a new standalone Trelon API, start the Vite 
   <File name="trelon.config.ts" />
 </Files>
 
-- **`src/trelon.ts`** — Application definition (`defineTrelon()`), where context and global error handlers are attached.
+- **`src/server.ts`** — Server entry (`defineTrelonServer()`), where context, runtime plugins, `basePath`, `onError`, and `notFound` are configured.
 - **`src/context.ts`** — Boot singletons and per-request context (`createContext()`).
 - **`src/routes/`** — Filesystem routes (`.get.ts`, `.post.ts`, …) and the root layout (`$.ts`).
-- **`src/.trelon/routes.gen.ts`** — Generated runtime entry and the types behind your client. Never edit it; it is rebuilt on every dev start.
+- **`src/.trelon/routes.gen.ts`** — Generated route manifest and the types behind your client. Never edit it; it is rebuilt on every dev start.
 - **Config files** — `trelon.config.ts` points the CLI at `src/` (see [@trelon/cli](/docs/reference/cli)); the rest is the standard Vite + TypeScript setup.
 
 ---

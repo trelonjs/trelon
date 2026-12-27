@@ -1,8 +1,8 @@
 import { describe, it, expect } from "vitest";
 
-import { createContext, defineTrelon, t } from "../../src/index.js";
+import { createContext, t } from "../../src/index.js";
 import { json } from "../../src/reply.js";
-import { createTrelonApp } from "../../src/server/index.js";
+import { defineTrelonServer } from "../../src/server/index.js";
 
 describe("createContext & context resolution", () => {
   it("evaluates boot singleton once and resolves request context per request", async () => {
@@ -31,13 +31,13 @@ describe("createContext & context resolution", () => {
       });
     });
 
-    const app = createTrelonApp(
+    const app = defineTrelonServer(
       {
         routes: {
           "/test": { GET: route },
         },
       },
-      defineTrelon().context(context),
+      { context },
     );
 
     const res1 = await app.request("/test", {
@@ -64,32 +64,28 @@ describe("createContext & context resolution", () => {
     expect(requestCalls).toBe(2);
   });
 
-  it("preserves boot and request state/services for custom notFound handlers", async () => {
-    const syncApp = createTrelonApp(
+  it("preserves boot and request state/services for typed custom notFound handlers", async () => {
+    const syncApp = defineTrelonServer(
       { routes: {} },
-      defineTrelon()
-        .context(createContext({ boot: () => ({ state: "boot-state", services: "boot-svc" }) }))
-        .notFound(({ ctx }) =>
-          json({ state: (ctx as any).state, services: (ctx as any).services }, { status: 404 }),
-        ),
+      {
+        context: createContext({ boot: () => ({ state: "boot-state", services: "boot-svc" }) }),
+        notFound: ({ ctx }) => json({ state: ctx.state, services: ctx.services }, { status: 404 }),
+      },
     );
 
     const syncRes = await syncApp.request("/missing");
     expect(syncRes.status).toBe(404);
     expect(await syncRes.json()).toEqual({ state: "boot-state", services: "boot-svc" });
 
-    const asyncApp = createTrelonApp(
+    const asyncApp = defineTrelonServer(
       { routes: {} },
-      defineTrelon()
-        .context(
-          createContext({
-            boot: async () => ({ state: "boot-state", services: "boot-svc" }),
-            request: async () => ({ state: "req-state" }),
-          }),
-        )
-        .notFound(({ ctx }) =>
-          json({ state: (ctx as any).state, services: (ctx as any).services }, { status: 404 }),
-        ),
+      {
+        context: createContext({
+          boot: async () => ({ state: "boot-state", services: "boot-svc" }),
+          request: async () => ({ state: "req-state" }),
+        }),
+        notFound: ({ ctx }) => json({ state: ctx.state, services: ctx.services }, { status: 404 }),
+      },
     );
 
     const asyncRes = await asyncApp.request("/missing");

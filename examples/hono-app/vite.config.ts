@@ -3,5 +3,5 @@ import { nitro } from "nitro/vite";
 import { defineConfig } from "vite";
 
 export default defineConfig({
-  plugins: [trelon({ standalone: false }), nitro()],
+  plugins: [trelon(), nitro()],
 });

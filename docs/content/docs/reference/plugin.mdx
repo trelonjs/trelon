@@ -7,9 +7,9 @@ icon: Plug
 import { TypeTable } from "@/components/type-table";
 import { Callout } from "fumadocs-ui/components/callout";
 
-`@trelon/plugin` scans `routesDir`, generates `routes.gen.ts` with HMR in development, and compiles server/host entries during production builds.
+`@trelon/plugin` scans `routesDir`, generates pure `routes.gen.ts` with HMR in development, and bundles your `src/server.ts` entry in Vite and Nitro production builds (failing loudly if `src/server.ts` is missing).
 
-Path layout (`serverDir`, `routesDir`, `outputDir`, `app`) lives in [trelon.config.ts](/docs/reference/cli). URL prefixes use `defineTrelon().basePath(...)`.
+Path layout (`serverDir`, `routesDir`, `outputDir`, `context`, `server`) lives in [trelon.config.ts](/docs/reference/cli). URL prefixes use `defineTrelonServer(routeManifest, { basePath })`.
 
 ---
 
@@ -39,7 +39,7 @@ import { defineConfig } from "vite";
 import { trelon } from "@trelon/plugin/vite";
 
 export default defineConfig({
-  plugins: [trelon({ serve: true })],
+  plugins: [trelon()],
 });
 ```
 
@@ -47,15 +47,21 @@ export default defineConfig({
   type={{
     server: {
       description:
-        "Enable dev server middleware and standalone `dist/serve.mjs` output where supported.",
-      type: "boolean",
-      default: "auto-detected",
-    },
-    serverEntry: {
-      description:
-        "Optional host entry path. Auto-detects server.ts / server.node.ts when omitted.",
+        "Override the server entry file path (defaults to `trelon.config`'s `server`, i.e. `src/server.ts`).",
       type: "string",
       default: "undefined",
+    },
+    basePath: {
+      description:
+        "Explicit route prefix for Nitro `standalone: false` handler mounting or overriding `createTrelonEntry` basePath.",
+      type: "string",
+      default: "undefined",
+    },
+    standalone: {
+      description:
+        "With Nitro: replace Nitro's h3/rou3 runtime with Trelon + Hono (`true`, default) or mount `src/server.ts` as a Nitro handler (`false`).",
+      type: "boolean",
+      default: "true",
     },
     config: {
       description: "Path to trelon.config.ts (or .js/.mjs/.cjs).",
@@ -66,12 +72,6 @@ export default defineConfig({
       description: "Project root for resolving config and paths.",
       type: "string",
       default: "process.cwd()",
-    },
-    standalone: {
-      description:
-        "With Nitro: whether Trelon owns the app pipeline (true) or registers as a handler (false).",
-      type: "boolean",
-      default: "auto-detected",
     },
   }}
 />

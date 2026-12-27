@@ -28,7 +28,12 @@ const STARTER_SCAN: ScanResult = {
 
 describe("staticRoutesGenTemplate", () => {
   it("matches @trelon/cli renderManifest for the starter scan", () => {
-    const rendered = renderManifest(STARTER_SCAN, resolveConfig({ serverDir: "src" }), "/proj");
+    const rendered = renderManifest(
+      STARTER_SCAN,
+      resolveConfig({ serverDir: "src" }),
+      "/proj",
+      true,
+    );
     expect(staticRoutesGenTemplate()).toBe(rendered);
   });
 });

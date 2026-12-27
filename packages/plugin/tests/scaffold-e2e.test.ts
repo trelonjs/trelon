@@ -114,10 +114,10 @@ describe(
 
       expect(existsSync(join(projectDir, "trelon.config.ts"))).toBe(true);
       expect(existsSync(join(projectDir, "vite.config.ts"))).toBe(true);
-      expect(existsSync(join(projectDir, "src", "server.ts"))).toBe(false);
+      expect(existsSync(join(projectDir, "src", "server.ts"))).toBe(true);
       expect(existsSync(join(projectDir, "src", "routes", "index.get.ts"))).toBe(true);
       expect(existsSync(join(projectDir, "src", "routes", "$.ts"))).toBe(true);
-      expect(existsSync(join(projectDir, "src", "trelon.ts"))).toBe(true);
+      expect(existsSync(join(projectDir, "src", "trelon.ts"))).toBe(false);
       expect(existsSync(join(projectDir, "src", "context.ts"))).toBe(true);
       expect(existsSync(join(projectDir, ".gitignore"))).toBe(true);
       expect(readFileSync(join(projectDir, "vite.config.ts"), "utf-8")).toContain(

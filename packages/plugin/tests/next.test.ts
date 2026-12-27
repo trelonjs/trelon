@@ -113,7 +113,7 @@ describe("@trelon/plugin next adapter", () => {
     consoleError.mockRestore();
   });
 
-  it("executes configured TrelonPlugins during config load", async () => {
+  it("executes configured TrelonBuildPlugins during config load", async () => {
     const artifact = join(tempDir, "src", "server", ".trelon", "plugin-ran.txt");
     writeFileSync(
       join(tempDir, "trelon.config.ts"),
@@ -124,12 +124,6 @@ export default {
   plugins: [
     {
       name: "test-plugin",
-      buildStart() {
-        return {
-          imports: ['import testRuntime from "./test-runtime.js";'],
-          runtimePlugins: ["testRuntime"],
-        };
-      },
       generate(ctx: any) {
         writeFileSync(join(ctx.paths.outputDir, "plugin-ran.txt"), "ok");
       },
@@ -141,9 +135,7 @@ export default {
 
     createTrelon({ cwd: tempDir })();
     await vi.waitFor(() => expect(existsSync(artifact)).toBe(true), { timeout: 5000 });
-    await vi.waitFor(() =>
-      expect(readFileSync(manifestFile, "utf-8")).toContain("{ plugins: [testRuntime] }"),
-    );
+    expect(readFileSync(manifestFile, "utf-8")).not.toContain("createTrelonApp");
   });
 
   it("isolates sessions when invoked with a different cwd or config path in the same process", async () => {

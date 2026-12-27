@@ -7,21 +7,19 @@ icon: ArrowRightLeft
 import { Tab, Tabs } from "fumadocs-ui/components/tabs";
 import { Callout } from "fumadocs-ui/components/callout";
 
-You don't need a big-bang rewrite to adopt Trelon. With **host pass-through**, Trelon sits in front of your existing server: matched file routes run through Trelon, and unmatched requests fall straight through to your legacy Express, Fastify, Hono, or Elysia app.
+You don't need a big-bang rewrite to adopt Trelon. Compose your existing Express, Fastify, Hono, or Elysia app directly inside `src/server.ts`: requests under `/api` dispatch to Trelon, and everything else falls through to your legacy host app.
 
 ```text
 [Incoming Request]
        │
-       ▼
-[Trelon File Routes] ── Match? ──► [Execute Trelon Handler]
-       │ (No match)
-       ▼
-[Host App (Express / Fastify / Hono)] ──► [Legacy Route or 404]
+       ├── /api or /api/* ──► [Trelon File Routes]
+       │
+       └── everything else ──► [Host App (Express / Fastify / Hono / Elysia)]
 ```
 
 ---
 
-## 1. Scaffold or Create a Host Entry
+## 1. Scaffold or Compose in `src/server.ts`
 
 Scaffold directly with `--host`:
 
@@ -30,66 +28,108 @@ pnpm create trelon@latest my-app --host express -y
 # Supported: express | fastify | hono | elysia
 ```
 
-Or add the host file manually:
-
-- **`src/server.node.ts`** for Node HTTP hosts (**Express**, **Fastify**)
-- **`src/server.ts`** for Web Fetch hosts (**Hono**, **Elysia**, **Web Standard Fetch**)
+Or compose your host app manually in `src/server.ts`:
 
 <Tabs items={["Express", "Fastify", "Hono", "Elysia"]} groupId="host-framework" persist>
   <Tab value="Express">
-    ```ts title="src/server.node.ts"
+    ```ts title="src/server.ts"
+    import { defineTrelonServer } from "@trelon/router/server";
+    import { toFetchHandler } from "@trelon/router/server/serve/node";
     import express from "express";
 
-    const app = express();
-    app.use(express.json());
+    import { routeManifest } from "./.trelon/routes.gen.js";
+    import { context } from "./context.js";
 
-    app.get("/legacy/health", (_req, res) => {
-      res.json({ host: "express" });
+    const api = defineTrelonServer(routeManifest, { context, basePath: "/api" });
+    const host = express();
+
+    host.use(express.json());
+    host.get("/host-info", (_request, response) => {
+      response.json({ framework: "Express", status: "online" });
     });
 
-    export default app;
+    const hostFetch = toFetchHandler(host);
+
+    export default {
+      fetch(request: Request) {
+        const pathname = new URL(request.url).pathname;
+        if (pathname === "/api" || pathname.startsWith("/api/")) {
+          return api.fetch(request);
+        }
+        return hostFetch(request);
+      },
+    };
     ```
 
   </Tab>
   <Tab value="Fastify">
-    ```ts title="src/server.node.ts"
+    ```ts title="src/server.ts"
+    import { defineTrelonServer } from "@trelon/router/server";
+    import { toFetchHandler } from "@trelon/router/server/serve/node";
     import Fastify from "fastify";
 
-    const app = Fastify();
+    import { routeManifest } from "./.trelon/routes.gen.js";
+    import { context } from "./context.js";
 
-    app.get("/legacy/health", async () => {
-      return { host: "fastify" };
-    });
+    const api = defineTrelonServer(routeManifest, { context, basePath: "/api" });
+    const host = Fastify();
 
-    export default app;
+    host.get("/host-info", async () => ({ framework: "Fastify", status: "online" }));
+
+    // Plugins and routes must be loaded before dispatching into Fastify's router.
+    await host.ready();
+
+    const hostFetch = toFetchHandler(host.routing);
+
+    export default {
+      fetch(request: Request) {
+        const pathname = new URL(request.url).pathname;
+        if (pathname === "/api" || pathname.startsWith("/api/")) {
+          return api.fetch(request);
+        }
+        return hostFetch(request);
+      },
+    };
     ```
 
   </Tab>
   <Tab value="Hono">
     ```ts title="src/server.ts"
+    import { defineTrelonServer } from "@trelon/router/server";
     import { Hono } from "hono";
 
-    const app = new Hono();
+    import { routeManifest } from "./.trelon/routes.gen.js";
+    import { context } from "./context.js";
 
-    app.get("/legacy/health", (c) => c.json({ host: "hono" }));
+    const api = defineTrelonServer(routeManifest, { context, basePath: "/api" });
+    const host = new Hono();
 
-    export default app;
+    host.get("/host-info", (c) => c.json({ framework: "Hono", status: "online" }));
+    host.all("/api", (c) => api.fetch(c.req.raw));
+    host.all("/api/*", (c) => api.fetch(c.req.raw));
+
+    export default host;
     ```
 
   </Tab>
   <Tab value="Elysia">
     ```ts title="src/server.ts"
+    import { defineTrelonServer } from "@trelon/router/server";
     import { Elysia } from "elysia";
 
-    const app = new Elysia().get("/legacy/health", () => ({ host: "elysia" }));
+    import { routeManifest } from "./.trelon/routes.gen.js";
+    import { context } from "./context.js";
 
-    export default app;
+    const api = defineTrelonServer(routeManifest, { context, basePath: "/api" });
+
+    export default new Elysia()
+      .get("/host-info", () => ({ framework: "Elysia", status: "online" }))
+      .all("/api", ({ request }) => api.fetch(request))
+      .all("/api/*", ({ request }) => api.fetch(request));
     ```
 
   </Tab>
 </Tabs>
-
-`@trelon/plugin` detects either file automatically and forwards unmatched requests to your host app.
 
 <Callout type="warn" title="Node Hosts and Edge Presets">
   Express and Fastify rely on Node.js HTTP APIs and cannot be combined with edge presets like
@@ -101,15 +141,15 @@ Or add the host file manually:
 
 ## 2. Incremental Migration Playbook
 
-1. **Keep legacy routes untouched** in `src/server.node.ts` / `src/server.ts`.
+1. **Keep legacy routes untouched** inside your host app in `src/server.ts`.
 2. **Build all new endpoints in `src/routes/`** so they immediately get filesystem routing, Zod/Valibot validation, and `@trelon/client` inference.
 3. **Migrate route-by-route:** Translate `app.use("/admin", authMw)` into `src/routes/admin.ts` (`t.layout("/admin/*")`), and move `app.get("/users/:id", ...)` into `src/routes/users/$id.get.ts`.
-4. **Delete the host file** once the last legacy route is migrated. Your app is now a pure standalone Trelon server.
+4. **Remove the host wrapper** once the last legacy route is migrated, leaving `export default defineTrelonServer(routeManifest, { context });`.
 
-| Express / Fastify Concept    | Trelon Equivalent                                          |
-| :--------------------------- | :--------------------------------------------------------- |
-| `app.use("/admin", auth)`    | `src/routes/admin.ts` (`t.layout("/admin/*")`)             |
-| `req.user = user`            | `return next({ user })` -> `state.user`                    |
-| `req.params.id` / `req.body` | `.params(...)` / `.body(...)` -> `req.params` / `req.body` |
-| `res.status(201).json(data)` | `return created(data)` from `@trelon/router/reply`         |
-| `app.use(errorHandler)`      | `defineTrelon().onError(...)` + middleware `try/catch`     |
+| Express / Fastify Concept    | Trelon Equivalent                                               |
+| :--------------------------- | :-------------------------------------------------------------- |
+| `app.use("/admin", auth)`    | `src/routes/admin.ts` (`t.layout("/admin/*")`)                  |
+| `req.user = user`            | `return next({ user })` -> `state.user`                         |
+| `req.params.id` / `req.body` | `.params(...)` / `.body(...)` -> `req.params` / `req.body`      |
+| `res.status(201).json(data)` | `return created(data)` from `@trelon/router/reply`              |
+| `app.use(errorHandler)`      | `defineTrelonServer(..., { onError })` + middleware `try/catch` |

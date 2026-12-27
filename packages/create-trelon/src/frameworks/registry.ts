@@ -33,7 +33,7 @@ function viteConfigPatch(
 
 const spaLayer = (scaffold: ResolvedScaffold) => ({
   files: {},
-  config: viteConfigPatch(scaffold, { standalone: false }),
+  config: viteConfigPatch(scaffold),
 });
 
 function defineFramework(
@@ -65,7 +65,7 @@ export const VITE_TEMPLATES: readonly FrameworkTemplate[] = [
   { id: "preact", label: "Preact" },
 ];
 
-const NEXT_API_ROUTE = `import { app } from "@/server/.trelon/routes.gen";
+const NEXT_API_ROUTE = `import app from "@/server/server";
 
 const handle = (request: Request) => app.fetch(request);
 
@@ -78,36 +78,14 @@ export const OPTIONS = handle;
 export const HEAD = handle;
 `;
 
-const TANSTACK_START_API_ROUTE = `// @ts-nocheck
-import { createFileRoute } from "@tanstack/react-router";
-
-import { app } from "../../server/.trelon/routes.gen";
-
-const handle = ({ request }: { request: Request }) => app.fetch(request);
-
-export const Route = createFileRoute("/api/$")({
-  server: {
-    handlers: {
-      GET: handle,
-      POST: handle,
-      PUT: handle,
-      PATCH: handle,
-      DELETE: handle,
-      OPTIONS: handle,
-      HEAD: handle,
-    },
-  },
-});
-`;
-
-const NUXT_API_ROUTE = `import { app } from "../../api/.trelon/routes.gen";
+const NUXT_API_ROUTE = `import app from "../../api/server";
 
 export default defineEventHandler((event) => app.fetch(toWebRequest(event)));
 `;
 
 const REACT_ROUTER_API_ROUTE = `import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 
-import { app } from "../server/.trelon/routes.gen";
+import app from "../server/server";
 
 const handle = ({ request }: LoaderFunctionArgs | ActionFunctionArgs) => app.fetch(request);
 
@@ -117,7 +95,7 @@ export const action = handle;
 
 const SVELTEKIT_API_ROUTE = `import type { RequestHandler } from "./$types";
 
-import { app } from "../../../server/.trelon/routes.gen";
+import app from "../../../server/server";
 
 export const fallback: RequestHandler = ({ request }) => app.fetch(request);
 `;
@@ -207,7 +185,7 @@ export const FRAMEWORKS: Record<FrameworkId, FrameworkDefinition> = {
       ],
     }),
     layer: (scaffold) => ({
-      files: { "src/routes/api/$.tsx": TANSTACK_START_API_ROUTE },
+      files: {},
       config: viteConfigPatch(scaffold),
     }),
   }),

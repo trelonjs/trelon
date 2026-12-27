@@ -1,12 +1,4 @@
-import { formatRelativeImport, writeIfChanged } from "@trelon/cli";
-
-import type { HostServerInfo, HostType } from "./host.js";
-
-/** A host server as the generated entry imports it. */
-export interface HostImport {
-  type: HostType;
-  specifier: string;
-}
+import { writeIfChanged } from "@trelon/cli";
 
 // pathe.normalize would drop the leading "./" that keeps an import relative.
 const toPosix = (path: string) => path.replaceAll("\\", "/");
@@ -14,80 +6,188 @@ const toPosix = (path: string) => path.replaceAll("\\", "/");
 const SERVE_MODULE = "@trelon/router/server/serve";
 const NODE_SERVE_MODULE = "@trelon/router/server/serve/node";
 
-interface EntryParts {
-  routesImport: string;
-  host?: HostImport | undefined;
-  serveImports?: string[];
-  body: string;
-}
-
-/** Shared skeleton: import serve helpers (merged per module), app, optional host, then run `body`. */
-function renderEntry({ routesImport, host, serveImports = [], body }: EntryParts): string {
-  const mergedServe =
-    host?.type === "fetch" ? [...serveImports, "mountFetchHost"] : [...serveImports];
-  const importLines: string[] = [];
-
-  if (mergedServe.length > 0) {
-    importLines.push(`import { ${mergedServe.join(", ")} } from "${SERVE_MODULE}";`);
+const NITRO_STATIC_READER = `const serveStatic = async (req) => {
+  if (req.method !== "GET" && req.method !== "HEAD") return;
+  let id = new URL(req.url).pathname;
+  if (id.length > 1 && id.endsWith("/")) id = id.slice(0, -1);
+  if (id.includes("%")) {
+    try { id = decodeURIComponent(id); } catch { return new Response("Bad Request", { status: 400 }); }
   }
-  importLines.push(`import { app as trelonApp } from "${toPosix(routesImport)}";`);
+  const indexId = id === "/" ? "/index.html" : \`\${id}/index.html\`;
+  if (!hasAsset(id) && !hasAsset(indexId) && !isPublicAssetURL(id)) return;
+  const assetId = getAsset(id) ? id : getAsset(indexId) ? indexId : undefined;
+  const asset = assetId ? getAsset(assetId) : undefined;
+  if (!asset) {
+    return isPublicAssetURL(id)
+      ? new Response("Not Found", { status: 404, headers: { "cache-control": "no-store" } })
+      : undefined;
+  }
+  const headers = new Headers();
+  if (asset.type) headers.set("content-type", asset.type);
+  if (asset.etag) headers.set("etag", asset.etag);
+  if (asset.mtime) headers.set("last-modified", asset.mtime);
+  if (asset.encoding) headers.set("content-encoding", asset.encoding);
+  const meta = getPublicAssetMeta(assetId);
+  if (meta?.maxAge) headers.set("cache-control", \`public, max-age=\${meta.maxAge}, immutable\`);
+  if (asset.etag && req.headers.get("if-none-match") === asset.etag) {
+    return new Response(null, { status: 304, headers });
+  }
+  const data = await readAsset(assetId);
+  if (data == null) return undefined;
+  return new Response(req.method === "HEAD" ? null : data, { status: 200, headers });
+};`;
 
-  if (host) {
-    if (host.type === "node") {
-      importLines.push(`import { mountNodeHost } from "${NODE_SERVE_MODULE}";`);
-    }
-    importLines.push(`import hostEntry from "${toPosix(host.specifier)}";`);
+function renderEntry(
+  serverImport: string,
+  body: string,
+  serveImports: string[] = [],
+  nodeServeImports: string[] = [],
+  extraImports: string[] = [],
+): string {
+  const imports = [
+    ...extraImports,
+    ...(serveImports.length
+      ? [`import { ${serveImports.join(", ")} } from "${SERVE_MODULE}";`]
+      : []),
+    ...(nodeServeImports.length
+      ? [`import { ${nodeServeImports.join(", ")} } from "${NODE_SERVE_MODULE}";`]
+      : []),
+    `import trelonApp from "${toPosix(serverImport)}";`,
+  ];
+  return `// @ts-nocheck\n${imports.join("\n")}\n\n${body}\n`;
+}
+
+export interface ServeShimOptions {
+  staticClient?: boolean | undefined;
+  ssrEntry?: string | undefined;
+  spaHtml?: boolean | undefined;
+  basePath?: string | undefined;
+}
+
+export function serveShimSource(serverImport: string, options: ServeShimOptions = {}): string {
+  const { staticClient, ssrEntry, spaHtml, basePath } = options;
+  const hasSpaHtml = Boolean(staticClient && !ssrEntry && spaHtml);
+  const hasFallback = Boolean(staticClient || ssrEntry || hasSpaHtml);
+
+  const setup = [
+    "globalThis.Response = FastResponse;",
+    ...(staticClient
+      ? [
+          'const staticHandler = staticMiddleware({ dir: fileURLToPath(new URL("../client", import.meta.url)) });',
+          "const serveStatic = (req) => staticHandler(req, () => undefined);",
+        ]
+      : []),
+    ...(hasSpaHtml
+      ? [
+          "let cachedSpaHtml;",
+          'const spaHtml = () => (cachedSpaHtml ??= readFileSync(new URL("../client/index.html", import.meta.url), "utf8"));',
+        ]
+      : []),
+  ];
+
+  const entryProps = [
+    "app: trelonApp",
+    ...(basePath && hasFallback ? [`basePath: ${JSON.stringify(basePath)}`] : []),
+    ...(staticClient ? ["serveStatic"] : []),
+    ...(ssrEntry ? ["ssr: ssrEntry"] : []),
+    ...(hasSpaHtml ? ["spaHtml"] : []),
+  ];
+
+  const extraImports = [
+    ...(hasSpaHtml ? ['import { readFileSync } from "node:fs";'] : []),
+    ...(staticClient ? ['import { fileURLToPath } from "node:url";'] : []),
+    ...(ssrEntry ? [`import ssrEntry from "${toPosix(ssrEntry)}";`] : []),
+  ];
+
+  const body = hasFallback
+    ? [
+        ...setup,
+        `const entry = createTrelonEntry({ ${entryProps.join(", ")} });`,
+        "export const fetch = (req) => entry.fetch(req);",
+        "export default entry;",
+        "serve({ fetch });",
+      ].join("\n")
+    : [
+        ...setup,
+        "export const fetch = (req) => trelonApp.fetch(req);",
+        "export default { fetch };",
+        "serve({ fetch });",
+      ].join("\n");
+
+  return renderEntry(
+    serverImport,
+    body,
+    hasFallback ? ["FastResponse", "createTrelonEntry", "serve"] : ["FastResponse", "serve"],
+    staticClient ? ["staticMiddleware"] : [],
+    extraImports,
+  );
+}
+
+export interface NitroStandaloneOptions {
+  basePath?: string | undefined;
+  staticAssets?: boolean | undefined;
+  ssr?: boolean | undefined;
+  spaHtml?: boolean | undefined;
+}
+
+export function nitroStandaloneAppSource(
+  serverImport: string,
+  options: NitroStandaloneOptions = {},
+): string {
+  const { basePath, staticAssets, ssr, spaHtml } = options;
+  const hasFallback = Boolean(staticAssets || ssr || spaHtml);
+  if (!hasFallback) {
+    return renderEntry(
+      serverImport,
+      [
+        "globalThis.Response = FastResponse;",
+        "export const handler = (req, ...args) => trelonApp.fetch(req, ...args);",
+        "export function createNitroApp() {\n  return { fetch: handler, captureError: (error) => console.error(error), hooks: undefined };\n}",
+        "export function initNitroPlugins(app) {\n  return app;\n}",
+        "export const app = trelonApp;",
+        "export default app;",
+      ].join("\n"),
+      ["FastResponse"],
+    );
   }
 
-  const mountCall = host
-    ? `${host.type === "node" ? "mountNodeHost" : "mountFetchHost"}(trelonApp, hostEntry);\n\n`
-    : "";
+  const entryProps = [
+    "app: trelonApp",
+    ...(basePath ? [`basePath: ${JSON.stringify(basePath)}`] : []),
+    ...(staticAssets ? ["serveStatic"] : []),
+    ...(ssr ? ["ssr: services.ssr"] : []),
+    ...(spaHtml ? ["spaHtml: () => spaHtmlSource"] : []),
+  ];
+  const body = [
+    "globalThis.Response = FastResponse;",
+    ...(staticAssets ? [NITRO_STATIC_READER] : []),
+    `const entry = createTrelonEntry({ ${entryProps.join(", ")} });`,
+    "export const handler = (req) => entry.fetch(req);",
+    "export function createNitroApp() {\n  return { fetch: handler, captureError: (error) => console.error(error), hooks: undefined };\n}",
+    "export function initNitroPlugins(app) {\n  return app;\n}",
+    "export const app = trelonApp;",
+    "export default app;",
+  ].join("\n");
 
-  return `// @ts-nocheck\n${importLines.join("\n")}\n\n${mountCall}${body}\n`;
+  return renderEntry(
+    serverImport,
+    body,
+    ["FastResponse", "createTrelonEntry"],
+    [],
+    [
+      ...(staticAssets
+        ? [
+            'import { getAsset, getPublicAssetMeta, hasAsset, isPublicAssetURL, readAsset } from "#nitro/virtual/public-assets";',
+          ]
+        : []),
+      ...(ssr ? ['import { services } from "#nitro/virtual/services";'] : []),
+      ...(spaHtml ? ['import spaHtmlSource from "#trelon/virtual/spa-html";'] : []),
+    ],
+  );
 }
 
-export function serveShimSource(routesImport: string, host?: HostImport): string {
-  return renderEntry({
-    routesImport,
-    host,
-    serveImports: ["FastResponse", "serve"],
-    body: "globalThis.Response = FastResponse;\n\nexport { trelonApp as app };\nserve(trelonApp);",
-  });
-}
-
-export function nitroStandaloneAppSource(routesImport: string, host?: HostImport): string {
-  return renderEntry({
-    routesImport,
-    host,
-    serveImports: ["FastResponse"],
-    body: `globalThis.Response = FastResponse;
-
-export const handler = (req, ...args) => trelonApp.fetch(req, ...args);
-
-export function createNitroApp() {
-  return {
-    fetch: handler,
-    captureError: (error) => console.error(error),
-    hooks: undefined,
-  };
-}
-
-export function initNitroPlugins(app) {
-  return app;
-}
-
-export const app = trelonApp;
-export default app;`,
-  });
-}
-
-export function nitroHandlerSource(routesImport: string, host?: HostImport): string {
-  return renderEntry({
-    routesImport,
-    host,
-    body: "export default (event) => trelonApp.fetch(event.req);",
-  });
-}
+export const nitroHandlerSource = (serverImport: string): string =>
+  renderEntry(serverImport, "export default (event) => trelonApp.fetch(event.req);");
 
 export const NITRO_ROUTING_STUB_SOURCE = [
   "export const findRouteRules = () => ({});",
@@ -96,21 +196,10 @@ export const NITRO_ROUTING_STUB_SOURCE = [
   "export const findRoutedMiddleware = () => [];",
 ].join("\n");
 
-/** Host imports inside the output directory are relative so the shim stays relocatable. */
-export function relativeHostImport(
-  host: HostServerInfo | null,
-  fromDir: string,
-  importExt: string,
-): HostImport | undefined {
-  return host
-    ? { type: host.type, specifier: formatRelativeImport(fromDir, host.path, importExt) }
-    : undefined;
-}
-
-export function absoluteHostImport(host: HostServerInfo | null): HostImport | undefined {
-  return host ? { type: host.type, specifier: host.path } : undefined;
-}
-
-export function emitServeShim(shimPath: string, routesImport: string, host?: HostImport): void {
-  writeIfChanged(shimPath, serveShimSource(routesImport, host));
+export function emitServeShim(
+  shimPath: string,
+  serverImport: string,
+  options: ServeShimOptions = {},
+): void {
+  writeIfChanged(shimPath, serveShimSource(serverImport, options));
 }

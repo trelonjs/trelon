@@ -54,7 +54,7 @@ my-api/
 ├── vite.config.ts           # trelon() and, with Nitro, nitro()
 ├── tsconfig.json
 └── src/
-    ├── trelon.ts             # export default defineTrelon()
+    ├── server.ts            # export default defineTrelonServer(routeManifest, { context })
     ├── context.ts           # createContext({ boot, request })
     ├── routes/
     │   ├── index.get.ts
@@ -78,15 +78,15 @@ export default defineConfig({
   serverDir: "src", // relative to the project root
   routesDir: "routes", // relative to serverDir
   outputDir: ".trelon", // relative to serverDir
-  app: "trelon.ts", // relative to serverDir
+  context: "context.ts", // relative to serverDir
+  server: "server.ts", // relative to serverDir
   // extension: true, // true (".js"), false (Next.js/extensionless), or a custom string
-  // serve: true, // emit dist/serve.mjs when running standalone
 });
 ```
 
 The CLI and every bundler plugin read this one file, so route discovery behaves identically in dev,
 build, and CI. Change paths here — never in plugin options. URL prefixes belong in
-`defineTrelon().basePath(...)`.
+`defineTrelonServer(routeManifest, { basePath: "/api" })`.
 
 ```ts title="vite.config.ts"
 import { trelon } from "@trelon/plugin/vite";
@@ -143,7 +143,7 @@ typechecking, and do it in a `pretypecheck` hook so nobody can forget:
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "start": "node dist/serve.mjs",
+    "start": "node dist/server/serve.mjs",
     "pretypecheck": "trelon generate",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "trelon generate && vitest run"
@@ -167,7 +167,7 @@ Add `@trelon/client` when a frontend in the same repo calls the API, and `nitro`
 platform build. `hono` arrives as a dependency of `@trelon/router`; do not install it directly.
 
 Then create, in order: `trelon.config.ts`, `vite.config.ts`, `tsconfig.json` (with `.trelon` included),
-`src/context.ts`, `src/trelon.ts`, and a first route.
+`src/context.ts`, `src/server.ts`, and a first route.
 
 ---
 

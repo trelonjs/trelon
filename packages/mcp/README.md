@@ -12,15 +12,19 @@ pnpm add @trelon/mcp @modelcontextprotocol/server
 
 ## Usage
 
-Enable the plugin in `trelon.config.ts` to mount an MCP Streamable HTTP endpoint at `/.mcp` (under your app's `basePath`):
+Mount `serveMcp()` directly in `src/server.ts` to expose an MCP Streamable HTTP endpoint at `/.mcp` (under your app's `basePath`):
 
 ```ts
-import { defineConfig } from "@trelon/cli";
-import { mcp } from "@trelon/mcp/plugin";
+import { serveMcp } from "@trelon/mcp/runtime";
+import { defineTrelonServer } from "@trelon/router/server";
 
-export default defineConfig({
+import { routeManifest } from "./.trelon/routes.gen.js";
+import { context } from "./context.js";
+
+export default defineTrelonServer(routeManifest, {
+  context,
   plugins: [
-    mcp({
+    serveMcp({
       name: "my-api",
       version: "1.0.0",
     }),
@@ -54,7 +58,6 @@ export default t
 Subpath exports:
 
 - `@trelon/mcp` — `mcp.tool(...)`, `mcp.hide()`, `getMcpToolMeta()`, `MCP_META_KEY`, and metadata types
-- `@trelon/mcp/plugin` — `mcp(options?)` `TrelonBuildPlugin` for `trelon.config.ts`
 - `@trelon/mcp/runtime` — `serveMcp(options?)` runtime plugin and `McpRegistrar` for custom HTTP or stdio servers
 
 ## License

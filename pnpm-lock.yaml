@@ -568,9 +568,6 @@ importers:
       '@standard-schema/spec':
         specifier: 'catalog:'
         version: 1.1.0
-      pathe:
-        specifier: ^2.0.3
-        version: 2.0.3
     devDependencies:
       '@arethetypeswrong/cli':
         specifier: 'catalog:'
@@ -581,9 +578,6 @@ importers:
       '@modelcontextprotocol/server':
         specifier: ^2.6.0
         version: 2.6.0
-      '@trelon/cli':
-        specifier: workspace:*
-        version: link:../cli
       '@trelon/router':
         specifier: workspace:*
         version: link:../router

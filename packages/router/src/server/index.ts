@@ -1,6 +1,6 @@
-export { createTrelonApp } from "./app.js";
+export { defineTrelonServer } from "./app.js";
 export type {
-  CreateTrelonAppOptions,
+  DefineTrelonServerOptions,
   RouteManifest,
   TrelonApp,
   TrelonRuntimePlugin,

@@ -36,9 +36,11 @@ export default defineConfig({
   serverDir: "src",
   routesDir: "routes",
   outputDir: ".trelon",
-  app: "trelon.ts",
+  context: "context.ts",
+  server: "server.ts",
   plugins: [
     openapi({
+      pathPrefix: "/api",
       title: "Trelon Basic App API",
       version: "0.0.1",
       securitySchemes: {
@@ -58,9 +60,21 @@ export default defineConfig({
   type={{
     enabled: {
       description:
-        "Enable/disable both OpenAPI generation and the runtime endpoints. Accepts a boolean or a function evaluated at generate time.",
+        "Enable/disable OpenAPI artifact generation. Accepts a boolean or a function evaluated at generate time.",
       type: "boolean | (() => boolean)",
       default: "true",
+    },
+    pathPrefix: {
+      description:
+        "Route prefix baked into generated OpenAPI paths unless every server URL already ends with it.",
+      type: "string",
+      default: "undefined",
+    },
+    hasOnError: {
+      description:
+        "Emit a default 500 error response when your `src/server.ts` configures a custom `onError` handler.",
+      type: "boolean",
+      default: "false",
     },
     title: {
       description: "Shorthand for `info.title`.",
@@ -85,7 +99,7 @@ export default defineConfig({
     },
     servers: {
       description:
-        "OpenAPI `servers` array. If every server URL already ends with your `basePath`, the paths are not prefixed a second time.",
+        "OpenAPI `servers` array. If every server URL already ends with `pathPrefix`, paths are not prefixed a second time.",
       type: "OpenAPIV3_1.ServerObject[]",
       default: "undefined",
     },
@@ -99,21 +113,6 @@ export default defineConfig({
       type: "OpenAPIV3_1.SecurityRequirementObject[]",
       default: "undefined",
     },
-    specPath: {
-      description: "OpenAPI JSON spec endpoint path, relative to `basePath`.",
-      type: "string",
-      default: '"/.openapi.json"',
-    },
-    docsPath: {
-      description: "Scalar API reference endpoint path, relative to `basePath`.",
-      type: "string",
-      default: '"/.openapi"',
-    },
-    scalar: {
-      description: "Scalar UI configuration. Function-valued options are rejected.",
-      type: "ScalarOptions",
-      default: "undefined",
-    },
     tsconfigPath: {
       description:
         "Optional tsconfig used for response type inference. Defaults to the project's tsconfig resolution.",
@@ -124,8 +123,8 @@ export default defineConfig({
 />
 
 <Callout type="info" title="Disabling in production">
-  `enabled` defaults to `true`. To omit `openapi.json`, `openapi.gen.ts`, and the runtime endpoints
-  from production builds, pass `enabled: process.env.NODE_ENV !== "production"` (or a function).
+  `enabled` defaults to `true`. To omit `openapi.json` and `openapi.gen.ts` from production builds,
+  pass `enabled: process.env.NODE_ENV !== "production"` (or a function).
 </Callout>
 
 ---
@@ -137,7 +136,7 @@ The plugin writes two files into `outputDir` (`.trelon` by default):
 | Artifact         | Purpose                                                                                                                            |
 | :--------------- | :--------------------------------------------------------------------------------------------------------------------------------- |
 | `openapi.json`   | The OpenAPI 3.1 document. Paths and schemas are deterministically sorted. Returns `503` if requested before first generation ends. |
-| `openapi.gen.ts` | Generated serving module mounted automatically — no changes to `trelon.ts` are needed. Do not edit it.                             |
+| `openapi.gen.ts` | Generated `defineOpenApiPlugin()` factory imported and called in `src/server.ts`. Do not edit it directly.                         |
 
 Config changes (such as toggling `enabled`) require a restart. See [Architecture](/docs/how-it-works/architecture#3-plugin-lifecycle--codegen) for how plugin generation stays out of the manifest hot path.
 
@@ -379,7 +378,7 @@ inferred content:
    and `content` only when missing) and adds new ones. It does not replace `content` already
    produced by `.returns()` or TypeScript analysis (except for `422`, where providing `schema` or
    `content` suppresses the automatic `ValidationError` envelope).
-5. **Automatic 500** — emitted with a plain description when `defineTrelon()` configures `onError`.
+5. **Automatic 500** — emitted with a plain description when `hasOnError: true` is passed.
 6. **Fallback 200** — OpenAPI 3.1 requires at least one response, so a bare `{ description: "OK" }`
    is emitted when nothing else is known.
 
@@ -429,15 +428,26 @@ The runtime plugin serves two GET endpoints under your `basePath`:
 | `/.openapi.json` | The OpenAPI document as JSON.                  |
 | `/.openapi`      | The Scalar API reference UI for that document. |
 
-Both paths are configurable via `specPath` and `docsPath`. The Scalar page title defaults to
-`"API Reference"` and accepts any `ApiReferenceConfiguration` field through `options.scalar`
-except `url`, which is pinned to the spec endpoint:
+Both paths are configurable by passing `ServeOpenApiOptions` to the generated `openapiPlugin()`
+factory inside `src/server.ts`. The Scalar page title defaults to `"API Reference"` and accepts
+any `ApiReferenceConfiguration` field through `options.scalar` (including functions) except `url`,
+which is pinned to the spec endpoint:
 
-```ts
-openapi({
-  specPath: "/docs.json",
-  docsPath: "/docs",
-  scalar: { theme: "purple" },
+```ts title="src/server.ts"
+import { defineTrelonServer } from "@trelon/router/server";
+
+import openapiPlugin from "./.trelon/openapi.gen.js";
+import { routeManifest } from "./.trelon/routes.gen.js";
+
+export default defineTrelonServer(routeManifest, {
+  basePath: "/api",
+  plugins: [
+    openapiPlugin({
+      specPath: "/docs.json",
+      docsPath: "/docs",
+      scalar: { theme: "purple" },
+    }),
+  ],
 });
 ```
 
@@ -489,7 +499,8 @@ import { generateOpenApi } from "@trelon/openapi/plugin";
 
 const { document, tsProgram } = await generateOpenApi({
   manifest: routeManifest,
-  trelon: trelonDefinition,
+  pathPrefix: "/api",
+  hasOnError: true,
   routesGenPath: "src/.trelon/routes.gen.ts",
   cwd: process.cwd(),
   info: { title: "My API", version: "1.0.0" },
@@ -510,10 +521,15 @@ where `tsProgram` is present only when both `routesGenPath` and `cwd` are provid
       type: "RouteManifest",
       default: "—",
     },
-    trelon: {
-      description: "The `defineTrelon()` definition, used for `basePath` and `onError` detection.",
-      type: "TrelonDefinition",
+    pathPrefix: {
+      description: "Route prefix baked into generated OpenAPI paths.",
+      type: "string",
       default: "undefined",
+    },
+    hasOnError: {
+      description: "Emit a default 500 error response when your server configures `onError`.",
+      type: "boolean",
+      default: "false",
     },
     routesGenPath: {
       description:

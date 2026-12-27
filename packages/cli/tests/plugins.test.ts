@@ -19,10 +19,6 @@ function makeTempProject(): string {
   tempDirs.push(dir);
   mkdirSync(join(dir, "src/routes"), { recursive: true });
   writeFileSync(
-    join(dir, "src/trelon.ts"),
-    'import { t } from "@trelon/router"; export default t.app();\n',
-  );
-  writeFileSync(
     join(dir, "src/routes/index.get.ts"),
     'import { t } from "@trelon/router"; export default t.get("/").handler(() => new Response("ok"));\n',
   );
@@ -36,7 +32,7 @@ afterEach(() => {
 });
 
 describe("TrelonBuildPlugin execution", () => {
-  it("runs buildStart before routes.gen.ts and runs generate after without rewriting routes.gen.ts", async () => {
+  it("runs buildStart before routes.gen.ts and runs generate after without mutating routes.gen.ts", async () => {
     const cwd = makeTempProject();
     const order: string[] = [];
     let seenRouteCount = 0;
@@ -47,10 +43,6 @@ describe("TrelonBuildPlugin execution", () => {
           name: "mock-openapi",
           buildStart() {
             order.push("buildStart");
-            return {
-              imports: ['import openapiPlugin from "./openapi.gen.js";'],
-              runtimePlugins: ["openapiPlugin"],
-            };
           },
           generate(ctx) {
             order.push("generate");
@@ -61,13 +53,12 @@ describe("TrelonBuildPlugin execution", () => {
       ],
     });
 
-    const startResults = await executeStartPlugins({ cwd, config });
-    const base = executeGenerate({ cwd, config, pluginResults: startResults });
+    await executeStartPlugins({ cwd, config });
+    const base = executeGenerate({ cwd, config });
     expect(base).not.toBeNull();
-    expect(base!.generateResult.content).toContain('import openapiPlugin from "./openapi.gen.js";');
-    expect(base!.generateResult.content).toContain(
-      "createTrelonApp(routeManifest, trelon, { plugins: [openapiPlugin] });",
-    );
+    expect(base!.generateResult.content).not.toContain("createTrelonApp");
+    expect(base!.generateResult.content).not.toContain("defineTrelonServer");
+    expect(base!.generateResult.content).toContain("export const routeManifest");
 
     await executeGeneratePlugins({ cwd, config }, base!);
     expect(order).toEqual(["buildStart", "generate"]);
@@ -77,7 +68,7 @@ describe("TrelonBuildPlugin execution", () => {
     );
   });
 
-  it("calls buildStart once per runner session, preserves wiring on re-scans, and calls buildEnd on dispose", async () => {
+  it("calls buildStart once per runner session, re-runs generate on re-scans, and calls buildEnd on dispose", async () => {
     const cwd = makeTempProject();
     let startCalls = 0;
     let generateCalls = 0;
@@ -89,10 +80,6 @@ describe("TrelonBuildPlugin execution", () => {
           name: "mock-openapi",
           buildStart() {
             startCalls++;
-            return {
-              imports: ['import openApiRuntimePlugin from "./openapi.gen.js";'],
-              runtimePlugins: ["openApiRuntimePlugin"],
-            };
           },
           generate() {
             generateCalls++;
@@ -106,10 +93,7 @@ describe("TrelonBuildPlugin execution", () => {
 
     const session = createManifestSession({ cwd, config, watch: true, pluginDebounceMs: 20 });
 
-    const first = await session.generate();
-    expect(first!.generateResult.content).toContain(
-      "createTrelonApp(routeManifest, trelon, { plugins: [openApiRuntimePlugin] });",
-    );
+    await session.generate();
     await vi.waitFor(() => expect(generateCalls).toBe(1));
     expect(startCalls).toBe(1);
 
@@ -119,33 +103,12 @@ describe("TrelonBuildPlugin execution", () => {
     );
 
     const second = await session.generate();
-    expect(second!.generateResult.content).toContain(
-      "createTrelonApp(routeManifest, trelon, { plugins: [openApiRuntimePlugin] });",
-    );
     expect(second!.generateResult.content).toContain('"/health"');
     expect(startCalls).toBe(1);
 
     await vi.waitFor(() => expect(generateCalls).toBe(2));
     await session.dispose();
     expect(endCalls).toBe(1);
-  });
-
-  it("omits runtimePlugins when buildStart returns nothing", async () => {
-    const cwd = makeTempProject();
-    const config = resolveConfig({
-      plugins: [
-        {
-          name: "disabled",
-          buildStart() {},
-          generate() {},
-        },
-      ],
-    });
-
-    const session = createManifestSession({ cwd, config, watch: false });
-    const result = await session.generate();
-    expect(result!.generateResult.content).toContain("createTrelonApp(routeManifest, trelon);");
-    await session.dispose();
   });
 
   it("recovers cleanly when a plugin throws during watch mode instead of poisoning the queue", async () => {
@@ -158,12 +121,6 @@ describe("TrelonBuildPlugin execution", () => {
       plugins: [
         {
           name: "flaky",
-          buildStart() {
-            return {
-              imports: ['import okPlugin from "./ok.js";'],
-              runtimePlugins: ["okPlugin"],
-            };
-          },
           generate() {
             if (shouldFail) throw new Error("syntax error mid-edit");
             succeeded++;
@@ -187,9 +144,6 @@ describe("TrelonBuildPlugin execution", () => {
     shouldFail = false;
     await session.generate();
     await vi.waitFor(() => expect(succeeded).toBe(1));
-
-    const manifestPath = join(cwd, "src/.trelon/routes.gen.ts");
-    expect(readFileSync(manifestPath, "utf-8")).toContain("{ plugins: [okPlugin] }");
     await session.dispose();
   });
 

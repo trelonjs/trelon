@@ -1,35 +1,24 @@
 // oxlint-disable no-await-in-loop
 import { describe, expect, it, vi } from "vitest";
 
-import {
-  createContext,
-  defineTrelon,
-  t,
-  UnsupportedMediaTypeError,
-  ValidationError,
-} from "../../src/index.js";
-import { createTrelonApp } from "../../src/server/index.js";
+import { createContext, t, UnsupportedMediaTypeError, ValidationError } from "../../src/index.js";
+import { defineTrelonServer } from "../../src/server/index.js";
 
-describe("createTrelonApp with defineTrelon and error boundaries", () => {
-  it("mounts routes with basePath and provides context to notFound handler", async () => {
-    const notFoundSpy = vi.fn(({ req, ctx }: { req: any; ctx: any }) => {
+describe("defineTrelonServer options and error boundaries", () => {
+  it("mounts routes with basePath and provides typed context to notFound handler", async () => {
+    const context = createContext({
+      boot: async () => ({ db: "pg-pool" }),
+      request: (req) => ({ requestId: req.headers.get("x-request-id") ?? "default-id" }),
+    });
+
+    const notFoundSpy = vi.fn(({ req, ctx }: { req: { path: string }; ctx: { db: string } }) => {
       return Response.json(
         { error: "Custom Not Found", path: req.path, db: ctx.db },
         { status: 404 },
       );
     });
 
-    const trelonDef = defineTrelon()
-      .basePath("/api/v1")
-      .context(
-        createContext({
-          boot: async () => ({ db: "pg-pool" }),
-          request: (req) => ({ requestId: req.headers.get("x-request-id") ?? "default-id" }),
-        }),
-      )
-      .notFound(notFoundSpy);
-
-    const app = createTrelonApp(
+    const app = defineTrelonServer(
       {
         routes: {
           "/users": {
@@ -39,7 +28,11 @@ describe("createTrelonApp with defineTrelon and error boundaries", () => {
           },
         },
       },
-      trelonDef,
+      {
+        basePath: "/api/v1",
+        context,
+        notFound: ({ req, ctx }) => notFoundSpy({ req, ctx: { db: ctx.db } }),
+      },
     );
 
     // Matches /api/v1/users
@@ -67,9 +60,7 @@ describe("createTrelonApp with defineTrelon and error boundaries", () => {
       return Response.json({ unhandled: true }, { status: 500 });
     });
 
-    const trelonDef = defineTrelon().onError(onErrorSpy);
-
-    const app = createTrelonApp(
+    const app = defineTrelonServer(
       {
         routes: {
           "/validation-error": {
@@ -111,7 +102,7 @@ describe("createTrelonApp with defineTrelon and error boundaries", () => {
           },
         },
       },
-      trelonDef,
+      { onError: onErrorSpy },
     );
 
     // 1. ValidationError -> 422, onError NOT called
@@ -151,8 +142,8 @@ describe("createTrelonApp with defineTrelon and error boundaries", () => {
     expect(onErrorSpy.mock.calls[0]![1].path).toBe("/crash");
   });
 
-  it("falls back gracefully when trelon definition is omitted", async () => {
-    const app = createTrelonApp({
+  it("falls back gracefully when options are omitted", async () => {
+    const app = defineTrelonServer({
       routes: {
         "/ping": {
           GET: t.get("/ping").handler(async () => Response.json({ pong: true })),
@@ -170,7 +161,7 @@ describe("createTrelonApp with defineTrelon and error boundaries", () => {
 
   it("mounts routes cleanly with different basePath formats (trailing slash, missing leading slash)", async () => {
     for (const prefix of ["/api/v1", "/api/v1/", "api/v1"]) {
-      const app = createTrelonApp(
+      const app = defineTrelonServer(
         {
           routes: {
             "/ping": {
@@ -178,7 +169,7 @@ describe("createTrelonApp with defineTrelon and error boundaries", () => {
             },
           },
         },
-        defineTrelon().basePath(prefix),
+        { basePath: prefix },
       );
 
       const res = await app.request("/api/v1/ping");
@@ -188,7 +179,7 @@ describe("createTrelonApp with defineTrelon and error boundaries", () => {
   });
 
   it("keeps root Hono instance base-less so host fallback can handle requests outside basePath", async () => {
-    const app = createTrelonApp(
+    const app = defineTrelonServer(
       {
         routes: {
           "/": {
@@ -199,7 +190,7 @@ describe("createTrelonApp with defineTrelon and error boundaries", () => {
           },
         },
       },
-      defineTrelon().basePath("/api"),
+      { basePath: "/api" },
     );
 
     // Host app mounted as fallback via app.all("*")
@@ -238,7 +229,7 @@ describe("createTrelonApp with defineTrelon and error boundaries", () => {
       return Response.json({ error: `Trelon Not Found: ${req.path}` }, { status: 404 });
     });
 
-    const app = createTrelonApp(
+    const app = defineTrelonServer(
       {
         routes: {
           "/hello": {
@@ -246,7 +237,7 @@ describe("createTrelonApp with defineTrelon and error boundaries", () => {
           },
         },
       },
-      defineTrelon().basePath("/api").notFound(notFoundSpy),
+      { basePath: "/api", notFound: notFoundSpy },
     );
 
     // Host app mounted as fallback via app.all("*")

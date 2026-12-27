@@ -1,5 +1,5 @@
-import { createContext, defineTrelon } from "@trelon/router";
-import { createTrelonApp } from "@trelon/router/server";
+import { createContext } from "@trelon/router";
+import { defineTrelonServer, type DefineTrelonServerOptions } from "@trelon/router/server";
 import { describe, expect, it } from "vitest";
 
 import { routeManifest } from "../src/.trelon/routes.gen.js";
@@ -11,11 +11,12 @@ import { context } from "../src/context.js";
  * These assertions mirror claims made in docs/content/docs. If a documented status code, envelope,
  * or ordering guarantee changes, this test fails and points at the page that needs updating.
  */
-function buildApp(overrides?: Parameters<typeof defineTrelon>[0]) {
-  return createTrelonApp(
-    routeManifest,
-    defineTrelon({ response: { validate: false }, ...overrides }).context(context),
-  );
+function buildApp(overrides?: DefineTrelonServerOptions) {
+  return defineTrelonServer(routeManifest, {
+    context,
+    response: { validate: false },
+    ...overrides,
+  });
 }
 
 const postReport = (app: ReturnType<typeof buildApp>, token?: string) =>
@@ -91,13 +92,11 @@ describe("Validation and body modes", () => {
 
 describe("Response contracts", () => {
   it("validates outgoing bodies only outside production", async () => {
-    const definition = () =>
-      defineTrelon({ response: { validate: true } }).context(
-        createContext({ request: () => ({ requestId: "r" }) }),
-      );
-
     // The runtime hard-gates validation off under NODE_ENV=production regardless of the flag.
-    const app = createTrelonApp(routeManifest, definition());
+    const app = defineTrelonServer(routeManifest, {
+      context: createContext({ request: () => ({ requestId: "r" }) }),
+      response: { validate: true },
+    });
     const res = await app.fetch(new Request("http://localhost/users"));
 
     expect(res.status).toBe(200);
