@@ -103,14 +103,14 @@ describe("playground VFS & hidden generated files", () => {
 
   it("excludes generated files from listVisible() and userSnapshot()", () => {
     const store = new Vfs();
-    store.write("/trelon.ts", "export default {};", "ui");
+    store.write("/server.ts", "export default {};", "ui");
     store.write("/routes/index.get.ts", "export default {};", "ui");
     store.write("/.trelon/routes.gen.ts", "// generated", "codegen");
 
     expect(store.list()).toContain("/.trelon/routes.gen.ts");
-    expect(store.listVisible()).toEqual(["/routes/index.get.ts", "/trelon.ts"]);
+    expect(store.listVisible()).toEqual(["/routes/index.get.ts", "/server.ts"]);
     expect(store.userSnapshot()).toEqual({
-      "/trelon.ts": "export default {};",
+      "/server.ts": "export default {};",
       "/routes/index.get.ts": "export default {};",
     });
   });
@@ -204,7 +204,7 @@ describe("playground scaffolding, sanitization, and tree model", () => {
   });
 
   it("derives file metadata for routes, layouts, and app config", () => {
-    expect(getFileMeta("/trelon.ts")).toEqual({ kind: "config" });
+    expect(getFileMeta("/server.ts")).toEqual({ kind: "config" });
     expect(getFileMeta("/routes/users/$id.get.ts")).toEqual({
       kind: "route",
       method: "GET",
@@ -214,11 +214,11 @@ describe("playground scaffolding, sanitization, and tree model", () => {
   });
 
   it("builds a folder-first tree including empty folders without .gitkeep files", () => {
-    const tree = buildFileTree(["/trelon.ts", "/routes/index.get.ts"], ["/middlewares"]);
+    const tree = buildFileTree(["/server.ts", "/routes/index.get.ts"], ["/middlewares"]);
     expect(tree.children.map((node) => `${node.isFolder ? "d" : "f"}:${node.name}`)).toEqual([
       "d:middlewares",
       "d:routes",
-      "f:trelon.ts",
+      "f:server.ts",
     ]);
   });
 });

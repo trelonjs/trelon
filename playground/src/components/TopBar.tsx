@@ -321,7 +321,7 @@ export function TopBar({
         open={confirmReset}
         onOpenChange={setConfirmReset}
         title="Reset playground project?"
-        description="This will restore the default starter routes, layout, and trelon.ts configuration. Your current edits will be replaced."
+        description="This will restore the default starter routes, layout, and server.ts / context.ts configuration. Your current edits will be replaced."
         confirmLabel="Reset project"
         destructive
         onConfirm={onReset}

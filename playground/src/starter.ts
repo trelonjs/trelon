@@ -7,13 +7,17 @@ import { routeStub } from "@trelon/cli/codegen";
  */
 export function starterProject(): Record<string, string> {
   return {
-    "/trelon.ts": `import { createContext, defineTrelon } from "@trelon/router";
+    "/context.ts": `import { createContext } from "@trelon/router";
 
-const context = createContext({
+export const context = createContext({
   request: () => ({ requestId: crypto.randomUUID() }),
 });
+`,
+    "/server.ts": `import { defineTrelonServer } from "@trelon/router/server";
+import { routeManifest } from "./.trelon/routes.gen";
+import { context } from "./context";
 
-export default defineTrelon().context(context);
+export default defineTrelonServer(routeManifest, { context });
 `,
     "/routes/index.get.ts": routeStub("GET", "/"),
     "/routes/users/$id.get.ts": `import { t } from "@trelon/router";

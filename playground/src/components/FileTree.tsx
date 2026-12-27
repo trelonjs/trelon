@@ -336,7 +336,7 @@ export function FileTree({ active, onOpen, onRenamePath }: FileTreeProps): React
     }
     const nonEmpty = targets.some((target) => (vfs.read(target) ?? "").trim() !== "");
     const breakApp = targets.some((target) => {
-      if (target === "/trelon.ts") return true;
+      if (target === "/server.ts" || target === "/context.ts") return true;
       if (!isFolder && target.startsWith("/routes/")) {
         return parseFilePath(target.slice("/routes/".length)) !== null;
       }
