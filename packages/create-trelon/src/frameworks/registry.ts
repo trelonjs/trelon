@@ -100,6 +100,19 @@ import app from "../../../server/server";
 export const fallback: RequestHandler = ({ request }) => app.fetch(request);
 `;
 
+const TANSTACK_START_API_ROUTE = `import { createFileRoute } from "@tanstack/react-router";
+
+import app from "../../server/server";
+
+export const Route = createFileRoute("/api/$")({
+  server: {
+    handlers: {
+      ANY: ({ request }) => app.fetch(request),
+    },
+  },
+});
+`;
+
 export const FRAMEWORKS: Record<FrameworkId, FrameworkDefinition> = {
   none: defineFramework({
     id: "none",
@@ -185,7 +198,7 @@ export const FRAMEWORKS: Record<FrameworkId, FrameworkDefinition> = {
       ],
     }),
     layer: (scaffold) => ({
-      files: {},
+      files: { "src/routes/api/$.tsx": TANSTACK_START_API_ROUTE },
       config: viteConfigPatch(scaffold),
     }),
   }),

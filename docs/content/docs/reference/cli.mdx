@@ -27,7 +27,6 @@ export default defineConfig({
   serverDir: "src",
   routesDir: "routes",
   outputDir: ".trelon",
-  context: "context.ts",
   server: "server.ts",
 });
 ```
@@ -41,12 +40,11 @@ export default defineConfig({
 | `serverDir` | `string`              | `"src"`        | Directory that contains your server code. The generated manifest is written inside it so `tsconfig.json` picks up its types automatically. |
 | `routesDir` | `string`              | `"routes"`     | Route directory, relative to `serverDir`. Files here map to HTTP endpoints and layouts.                                                    |
 | `outputDir` | `string`              | `".trelon"`    | Where `routes.gen.ts` is written, relative to `serverDir`. Add it to `.gitignore`; it is rebuilt on every dev start.                       |
-| `context`   | `string`              | `"context.ts"` | Boot/request context file, relative to `serverDir`. When present, `routes.gen.ts` derives `AppContext` via `import type { context }`.      |
-| `server`    | `string`              | `"server.ts"`  | Server entry file, relative to `serverDir`. Default-exports a Fetch handler (typically `defineTrelonServer(routeManifest, { ... })`).      |
+| `server`    | `string`              | `"server.ts"`  | Server entry file, relative to `serverDir`. Default-exports a Fetch handler (typically `defineTrelon(routeManifest, { ... })`).            |
 | `extension` | `boolean \| string`   | `true` (`.js`) | Import suffix in generated code: `true` → `.js`, `false` → none, a string → custom suffix.                                                 |
 | `plugins`   | `TrelonBuildPlugin[]` | `[]`           | Generation plugins (for example `@trelon/openapi/plugin`) run by the CLI and the bundler plugins.                                          |
 
-Path options (`routesDir`, `outputDir`, `context`, `server`) are resolved relative to `serverDir`; `serverDir` itself is relative to the project root.
+Path options (`routesDir`, `outputDir`, `server`) are resolved relative to `serverDir`; `serverDir` itself is relative to the project root.
 
 ---
 

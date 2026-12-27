@@ -33,7 +33,7 @@ describe("shouldRegenerateFile", () => {
     ["/work/app/src/routes/-notes.ts", false],
     ["/work/app/src/routes/-shared/helper.ts", false],
     ["/work/app/src/routes", true],
-    ["/work/app/src/context.ts", true],
+    ["/work/app/src/context.ts", false],
     ["/work/app/src/.trelon/routes.gen.ts", false],
     ["/work/app/src/db.ts", false],
     ["/work/app/src/routes-other/x.ts", false],
@@ -88,20 +88,14 @@ describe("shouldRegenerateFile", () => {
 describe("createManifestSession", () => {
   let tempDir: string;
   let routesDir: string;
-  let contextFile: string;
   let manifestFile: string;
 
   beforeEach(() => {
     tempDir = mkdtempSync(join(tmpdir(), "trelon-session-test-"));
     routesDir = join(tempDir, "src", "routes");
-    contextFile = join(tempDir, "src", "context.ts");
     manifestFile = join(tempDir, "src", ".trelon", "routes.gen.ts");
     mkdirSync(routesDir, { recursive: true });
     writeFileSync(join(routesDir, "index.get.ts"), routeSource("/"));
-    writeFileSync(
-      contextFile,
-      'import { createContext } from "@trelon/router";\nexport const context = createContext({});\n',
-    );
   });
 
   afterEach(() => {
@@ -109,7 +103,7 @@ describe("createManifestSession", () => {
     vi.restoreAllMocks();
   });
 
-  it("coalesces burst file events, ignores -prefixed files, and reacts to contextFile changes", async () => {
+  it("coalesces burst file events and ignores -prefixed files", async () => {
     const onChange = vi.fn();
     const onAfterRun = vi.fn();
     const session = createManifestSession({ cwd: tempDir, watch: true, watchDebounceMs: 60 });
@@ -134,12 +128,6 @@ describe("createManifestSession", () => {
       expect(manifest).toContain('"/b"');
       expect(manifest).toContain('"/c"');
       expect(onAfterRun.mock.calls[0]?.[1]).toBeGreaterThanOrEqual(0);
-
-      writeFileSync(
-        contextFile,
-        'import { createContext } from "@trelon/router";\nexport const context = createContext({ boot: () => ({ ok: true }) });\n',
-      );
-      await vi.waitFor(() => expect(onAfterRun).toHaveBeenCalledTimes(2), { timeout: 5000 });
     } finally {
       await session.dispose();
     }

@@ -1,28 +1,27 @@
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { InMemoryTransport, McpServer, type ServerContext } from "@modelcontextprotocol/server";
-import { createContext, t } from "@trelon/router";
+import { createContext, t, type ContextDefinition } from "@trelon/router";
 import { noContent, notFound, ok } from "@trelon/router/reply";
-import { defineTrelonServer, type RouteManifest } from "@trelon/router/server";
+import { defineTrelon, type RouteManifest } from "@trelon/router/server";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import { getMcpToolMeta, mcp as mcpMeta } from "../src/index.js";
 import { McpRegistrar, serveMcp, type McpFilter, type McpHeadersOption } from "../src/runtime.js";
 
-async function connectInMemory(
+async function connectInMemory<
+  TBoot extends Record<string, unknown> = {},
+  TRequest extends Record<string, unknown> = {},
+>(
   manifest: RouteManifest,
   options?: {
     basePath?: string;
-    context?: Parameters<typeof defineTrelonServer>[1] extends infer O
-      ? O extends { context?: infer C }
-        ? C
-        : never
-      : never;
+    context?: ContextDefinition<TBoot, TRequest>;
     filter?: McpFilter;
     headers?: McpHeadersOption;
   },
 ) {
-  const app = defineTrelonServer(manifest, {
+  const app = defineTrelon(manifest, {
     basePath: options?.basePath,
     context: options?.context,
   });
@@ -892,7 +891,7 @@ describe("McpRegistrar schemas, dispatch, and responses", () => {
     };
 
     const dispatched: string[] = [];
-    const app = defineTrelonServer(manifest);
+    const app = defineTrelon(manifest);
     const registrar = new McpRegistrar(manifest, {
       dispatch: (req) => {
         dispatched.push(new URL(req.url).pathname);
@@ -967,7 +966,7 @@ describe("serveMcp runtime plugin", () => {
       },
     };
 
-    const app = defineTrelonServer(manifest, {
+    const app = defineTrelon(manifest, {
       basePath: "/api",
       notFound: () => new Response("custom-404", { status: 404 }),
       plugins: [serveMcp({ name: "demo-mcp", version: "2.0.0" })],
@@ -997,7 +996,7 @@ describe("serveMcp runtime plugin", () => {
 
   it("throws when mounted without a route manifest", () => {
     const plugin = serveMcp();
-    const fakeApp = defineTrelonServer({ routes: {} });
+    const fakeApp = defineTrelon({ routes: {} });
     expect(() => plugin.mount(fakeApp, { basePath: "" })).toThrow(/Missing route manifest/);
   });
 
@@ -1016,7 +1015,7 @@ describe("serveMcp runtime plugin", () => {
       },
     };
 
-    const app = defineTrelonServer(manifest, {
+    const app = defineTrelon(manifest, {
       plugins: [serveMcp({ name: "shadow-test", version: "1.0.0", instructions: "Use carefully" })],
     });
 
@@ -1093,7 +1092,7 @@ describe("serveMcp runtime plugin", () => {
       },
     };
 
-    const app = defineTrelonServer(manifest, {
+    const app = defineTrelon(manifest, {
       plugins: [serveMcp({ name: "collision-test", version: "1.0.0" })],
     });
     const transport = new StreamableHTTPClientTransport(new URL("http://localhost/.mcp"), {

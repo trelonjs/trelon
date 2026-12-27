@@ -825,6 +825,7 @@ export interface ContextDefinition<
   TRequest extends Record<string, unknown> = {},
 > extends ContextOptions<TBoot, TRequest> {
   readonly kind: "context";
+  readonly $Infer: Simplify<TBoot & TRequest>;
 }
 
 export type NotFoundHandler<TContext = {}> = (args: {
@@ -862,6 +863,3 @@ export type InferHandlerReturn<TReturns> = [TReturns] extends [undefined]
     : InferReturnsResponse<TReturns> extends infer R extends Response
       ? R | Promise<R>
       : ValidRouteHandlerReturn;
-
-export type InferContext<T> =
-  T extends ContextDefinition<infer TBoot, infer TRequest> ? Simplify<TBoot & TRequest> : {};

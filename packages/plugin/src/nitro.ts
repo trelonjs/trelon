@@ -1,5 +1,5 @@
 import { trelonUnplugin, type TrelonPluginOptions } from "./core.js";
-import { setupTrelonNitro } from "./nitro-setup.js";
+import { setupTrelonNitro, type NitroInstance } from "./nitro-setup.js";
 
 /**
  * Trelon Nitro module.
@@ -10,7 +10,7 @@ import { setupTrelonNitro } from "./nitro-setup.js";
 export function trelon(options: TrelonPluginOptions = {}) {
   return {
     ...trelonUnplugin.rollup(options),
-    setup: (nitro: any) => setupTrelonNitro(nitro, options),
+    setup: (nitro: NitroInstance) => setupTrelonNitro(nitro, options),
   };
 }
 

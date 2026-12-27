@@ -10,7 +10,7 @@ time, then delete the legacy entry. No big-bang cutover, no downtime.
 
 ## 1. Host Pass-Through
 
-Compose your existing app directly inside `src/server.ts` alongside `defineTrelonServer`:
+Compose your existing app directly inside `src/server.ts` alongside `defineTrelon`:
 
 ```text
 Request ──► src/server.ts ── /api/* ──► Trelon handler
@@ -38,17 +38,17 @@ Scaffold this directly with `pnpm create trelon@latest my-app --host express -y`
 
 ## 3. Concept Mapping
 
-| Express / Fastify            | Trelon                                                                                   |
-| :--------------------------- | :--------------------------------------------------------------------------------------- |
-| `app.use("/admin", auth)`    | `src/routes/admin.ts` → `t.layout("/admin/*")`                                           |
-| `req.user = user`            | `return next({ user })` → `state.user`                                                   |
-| `req.params.id`              | `.params(schema)` → `req.params.id`                                                      |
-| `req.query.page`             | `.query(schema)` → `req.query.page`                                                      |
-| `req.body`                   | `.body(schema)` → `req.body`                                                             |
-| `res.status(201).json(data)` | `return created(data)`                                                                   |
-| `res.status(404).json({…})`  | `return notFound({…})`                                                                   |
-| `app.use(errorHandler)`      | `defineTrelonServer(routeManifest, { onError })`, plus layout `try/catch` for validation |
-| `app.get("/users/:id", h)`   | `src/routes/users/$id.get.ts`                                                            |
+| Express / Fastify            | Trelon                                                                             |
+| :--------------------------- | :--------------------------------------------------------------------------------- |
+| `app.use("/admin", auth)`    | `src/routes/admin.ts` → `t.layout("/admin/*")`                                     |
+| `req.user = user`            | `return next({ user })` → `state.user`                                             |
+| `req.params.id`              | `.params(schema)` → `req.params.id`                                                |
+| `req.query.page`             | `.query(schema)` → `req.query.page`                                                |
+| `req.body`                   | `.body(schema)` → `req.body`                                                       |
+| `res.status(201).json(data)` | `return created(data)`                                                             |
+| `res.status(404).json({…})`  | `return notFound({…})`                                                             |
+| `app.use(errorHandler)`      | `defineTrelon(routeManifest, { onError })`, plus layout `try/catch` for validation |
+| `app.get("/users/:id", h)`   | `src/routes/users/$id.get.ts`                                                      |
 
 ---
 

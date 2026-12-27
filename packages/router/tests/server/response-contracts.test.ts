@@ -7,7 +7,7 @@ import {
   type StandardSchemaV1,
 } from "../../src/index.js";
 import { json, ok } from "../../src/reply.js";
-import { defineTrelonServer } from "../../src/server/index.js";
+import { defineTrelon } from "../../src/server/index.js";
 
 function createTestSchema<T>(
   validateFn: (
@@ -63,7 +63,7 @@ describe("Response Contracts & Validation Pipeline", () => {
         return ok({ id: "u-123", name: "Alice" });
       });
 
-    const app = defineTrelonServer({
+    const app = defineTrelon({
       routes: {
         "/user": {
           GET: route,
@@ -90,7 +90,7 @@ describe("Response Contracts & Validation Pipeline", () => {
         return ok({ id: "u-123" } as any);
       });
 
-    const app = defineTrelonServer(
+    const app = defineTrelon(
       {
         routes: {
           "/user-invalid": {
@@ -139,7 +139,7 @@ describe("Response Contracts & Validation Pipeline", () => {
         return ok({ id: "u-123" } as any);
       });
 
-    const app = defineTrelonServer({
+    const app = defineTrelon({
       routes: {
         "/async-user-invalid": {
           GET: route,
@@ -171,7 +171,7 @@ describe("Response Contracts & Validation Pipeline", () => {
         });
       });
 
-    const app = defineTrelonServer({
+    const app = defineTrelon({
       routes: {
         "/raw-response": {
           GET: route,
@@ -199,7 +199,7 @@ describe("Response Contracts & Validation Pipeline", () => {
         return ok({ totallyBroken: true } as any);
       });
 
-    const app = defineTrelonServer(
+    const app = defineTrelon(
       {
         routes: {
           "/prod-bypass": {
@@ -226,7 +226,7 @@ describe("Response Contracts & Validation Pipeline", () => {
         return ok({ unvalidated: true } as any);
       });
 
-    const app = defineTrelonServer(
+    const app = defineTrelon(
       {
         routes: {
           "/explicit-disable": {
@@ -295,7 +295,7 @@ describe("Response Contracts & Validation Pipeline", () => {
         return ok({ success: true });
       });
 
-    const app = defineTrelonServer({
+    const app = defineTrelon({
       layouts: {
         "/*": rootLayout,
       },
@@ -347,7 +347,7 @@ describe("Response Contracts & Validation Pipeline", () => {
         return new Response("Service Unavailable", { status: 503 });
       }) as any);
 
-    const app = defineTrelonServer({
+    const app = defineTrelon({
       routes: {
         "/unmapped-status": {
           GET: route,

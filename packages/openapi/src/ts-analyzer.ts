@@ -102,6 +102,7 @@ export function unwrapTypedResponseMembers(
  */
 export function createTsAnalyzer(options: {
   routesGenPath: string;
+  serverFile?: string | undefined;
   cwd: string;
   tsconfigPath?: string | undefined;
   previousProgram?: ts.Program | undefined;
@@ -109,7 +110,9 @@ export function createTsAnalyzer(options: {
   const tsconfigPath = options.tsconfigPath
     ? resolve(options.cwd, options.tsconfigPath)
     : ts.findConfigFile(options.cwd, ts.sys.fileExists, "tsconfig.json");
-  let rootNames: string[] = [options.routesGenPath];
+  const serverRoot =
+    options.serverFile && ts.sys.fileExists(options.serverFile) ? [options.serverFile] : [];
+  let rootNames: string[] = [options.routesGenPath, ...serverRoot];
   let compilerOptions: ts.CompilerOptions = {
     target: ts.ScriptTarget.ES2022,
     module: ts.ModuleKind.ESNext,
@@ -123,9 +126,12 @@ export function createTsAnalyzer(options: {
     const configFile = ts.readConfigFile(tsconfigPath, ts.sys.readFile);
     const parsed = ts.parseJsonConfigFileContent(configFile.config, ts.sys, dirname(tsconfigPath));
     const ambientDeclarations = parsed.fileNames.filter(
-      (fileName) => fileName !== options.routesGenPath && fileName.endsWith(".d.ts"),
+      (fileName) =>
+        fileName !== options.routesGenPath &&
+        fileName !== options.serverFile &&
+        fileName.endsWith(".d.ts"),
     );
-    rootNames = [options.routesGenPath, ...ambientDeclarations];
+    rootNames = [options.routesGenPath, ...serverRoot, ...ambientDeclarations];
     compilerOptions = { ...parsed.options, noEmit: true };
   }
 

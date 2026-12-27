@@ -27,12 +27,12 @@ endpoint at `/.mcp` (relative to `basePath`) with full TypeScript types for `fil
 
 ```ts title="src/server.ts"
 import { serveMcp } from "@trelon/mcp/runtime";
-import { defineTrelonServer } from "@trelon/router/server";
+import { defineTrelon } from "@trelon/router/server";
 
 import { routeManifest } from "./.trelon/routes.gen.js";
 import { context } from "./context.js";
 
-export default defineTrelonServer(routeManifest, {
+export default defineTrelon(routeManifest, {
   context,
   plugins: [
     serveMcp({
@@ -145,7 +145,7 @@ await registrar.register(server);
 
 ## 5. Verify
 
-1. Start `pnpm dev` (or build and run `node dist/server/serve.mjs` / `node .output/server/index.mjs`).
+1. Start `pnpm dev` (or build and run `srvx --prod dist/server/index.mjs` / `node .output/server/index.mjs`).
 2. Connect with MCP Inspector (`npx @modelcontextprotocol/inspector`, Streamable HTTP → `http://localhost:<port>/.mcp`) or `@modelcontextprotocol/client`'s `StreamableHTTPClientTransport`.
 3. Confirm `tools/list` shows expected names, descriptions, and annotations (with `mcp.hide()` routes absent), and test both a public call and a protected call with/without `Authorization`.
 

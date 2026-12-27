@@ -153,23 +153,40 @@ const data = await res.json();
 // Result: Teams stay stuck on untyped legacy routers.`,
     solutionTitle: "Trelon (Host Pass-Through)",
     solutionBadge: "Adopt Route by Route",
-    solutionFilename: "src/server.node.ts",
-    solutionCode: `// src/server.node.ts: your existing Express app stays untouched
+    solutionFilename: "src/server.ts",
+    solutionCode: `// src/server.ts: your existing Express app stays untouched
+import type { IncomingMessage, ServerResponse } from "node:http";
+
+import { defineTrelon } from "@trelon/router/server";
 import express from "express";
+import { toFetchHandler } from "srvx/node";
 
-const app = express();
-app.use(express.json());
+import { routeManifest } from "./.trelon/routes.gen.js";
+import { context } from "./context.js";
 
-app.get("/legacy/health", (_req, res) => {
+const api = defineTrelon(routeManifest, { context, basePath: "/api" });
+const host = express();
+host.use(express.json());
+host.get("/legacy/health", (_req, res) => {
   res.json({ host: "express" });
 });
 
-export default app; // The plugin auto-detects this file.
+const hostFetch = toFetchHandler((request: IncomingMessage, response: ServerResponse) =>
+  host(request, response),
+);
+
+export default {
+  fetch(request: Request) {
+    const pathname = new URL(request.url).pathname;
+    if (pathname === "/api" || pathname.startsWith("/api/")) return api.fetch(request);
+    return hostFetch(request);
+  },
+};
 
 // New src/routes/*.ts endpoints run through Trelon first;
 // anything unmatched falls through to this Express app.
-// src/routes/users/$id.get.ts  ->  GET /users/:id  (Trelon)
-// GET /legacy/health           ->  Express         (pass-through)`,
+// src/routes/users/$id.get.ts  ->  GET /api/users/:id  (Trelon)
+// GET /legacy/health           ->  Express             (pass-through)`,
     takeaway:
       "Because Trelon compiles to standard Hono / Web Fetch, you can mount it in front of Express, Fastify, Hono, or Elysia and migrate one route at a time.",
   },

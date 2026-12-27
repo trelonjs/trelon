@@ -84,22 +84,3 @@ export async function loadTemplate(id: string): Promise<Template> {
   if (!response.ok) throw new Error(`Template "${id}" request failed (${response.status}).`);
   return parseTemplate(id, await response.json());
 }
-
-const ACTIVE_TEMPLATE_KEY = "trelon-playground-template";
-
-/** Id of the template the current project came from (`"basic"` until one is applied). */
-export function getActiveTemplateId(): string | null {
-  try {
-    return localStorage.getItem(ACTIVE_TEMPLATE_KEY);
-  } catch {
-    return null;
-  }
-}
-
-export function setActiveTemplateId(id: string): void {
-  try {
-    localStorage.setItem(ACTIVE_TEMPLATE_KEY, id);
-  } catch {
-    // storage blocked: the label simply resets on the next session
-  }
-}

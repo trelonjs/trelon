@@ -58,7 +58,9 @@ describe("create-trelon framework scaffolds", () => {
       expect(read(".gitignore")).toContain(".output");
 
       expect(read("trelon.config.ts")).toContain('serverDir: "src/server"');
+      expect(read("trelon.config.ts")).not.toContain("context:");
       expect(read("src/server/server.ts")).toContain('basePath: "/api"');
+      expect(read("src/server/server.ts")).toContain("AppContext: typeof context.$Infer;");
       expect(existsSync(join(targetDir, "src/server/routes/index.get.ts"))).toBe(true);
       expect(existsSync(join(targetDir, "src/server/.trelon/routes.gen.ts"))).toBe(true);
     });
@@ -116,7 +118,7 @@ describe("create-trelon framework scaffolds", () => {
   });
 
   describe("tanstack-start", () => {
-    it("deploys through the Node.js Nitro preset without requiring an api/$.tsx splat route", async () => {
+    it("deploys through the Node.js Nitro preset and mounts the api/$.tsx splat route", async () => {
       const { result, read, targetDir } = await scaffold("tanstack-start");
 
       expect(result.preset).toBe("node-server");
@@ -125,7 +127,9 @@ describe("create-trelon framework scaffolds", () => {
       expect(existsSync(join(targetDir, "nitro.config.ts"))).toBe(true);
       expect(result.devDependencies).toContain("nitro");
       expect(JSON.parse(read("package.json")).scripts.start).toBe("node .output/server/index.mjs");
-      expect(existsSync(join(targetDir, "src/routes/api/$.tsx"))).toBe(false);
+      const apiRoute = read("src/routes/api/$.tsx");
+      expect(apiRoute).toContain('import app from "../../server/server"');
+      expect(apiRoute).toContain("ANY: ({ request }) => app.fetch(request)");
       expect(read("src/server/server.ts")).toContain('basePath: "/api"');
     });
   });
@@ -147,10 +151,12 @@ describe("create-trelon framework scaffolds", () => {
       const { read } = await scaffold("nextjs", { db: "drizzle", logger: "pino" });
 
       expect(read("trelon.config.ts")).toContain("extension: false");
+      expect(read("trelon.config.ts")).not.toContain("context:");
       expect(read("src/server/server.ts")).toContain('from "./context"');
-      expect(read("src/server/.trelon/routes.gen.ts")).toContain(
-        'import type { context } from "../context"',
-      );
+      expect(read("src/server/server.ts")).toContain("AppContext: typeof context.$Infer;");
+      expect(read("src/server/.trelon/routes.gen.ts")).not.toContain("InferContext");
+      expect(read("src/server/.trelon/routes.gen.ts")).not.toContain('from "../context"');
+      expect(read("src/server/.trelon/routes.gen.ts")).toContain('from "../routes/index.get"');
       expect(read("src/server/context.ts")).toContain('from "./db/index"');
       expect(read("src/server/db/index.ts")).toContain('from "./schema"');
       expect(read("src/server/db/index.ts")).not.toMatch(/from "\.{1,2}\/[^"]*\.js"/);

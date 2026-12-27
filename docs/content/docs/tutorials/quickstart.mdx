@@ -128,7 +128,7 @@ In this tutorial, you will scaffold a new standalone Trelon API, start the Vite 
   <File name="trelon.config.ts" />
 </Files>
 
-- **`src/server.ts`** — Server entry (`defineTrelonServer()`), where context, runtime plugins, `basePath`, `onError`, and `notFound` are configured.
+- **`src/server.ts`** — Server entry (`defineTrelon()`), where context, runtime plugins, `basePath`, `onError`, and `notFound` are configured.
 - **`src/context.ts`** — Boot singletons and per-request context (`createContext()`).
 - **`src/routes/`** — Filesystem routes (`.get.ts`, `.post.ts`, …) and the root layout (`$.ts`).
 - **`src/.trelon/routes.gen.ts`** — Generated route manifest and the types behind your client. Never edit it; it is rebuilt on every dev start.

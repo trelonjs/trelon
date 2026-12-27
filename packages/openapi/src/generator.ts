@@ -29,6 +29,7 @@ export interface GenerateOpenApiOptions {
   readonly pathPrefix?: string | undefined;
   readonly hasOnError?: boolean | undefined;
   readonly routesGenPath?: string | undefined;
+  readonly serverFile?: string | undefined;
   readonly cwd?: string | undefined;
   readonly tsconfigPath?: string | undefined;
   readonly previousProgram?: ts.Program | undefined;
@@ -54,6 +55,7 @@ export async function generateOpenApi(
     options.routesGenPath && options.cwd
       ? createTsAnalyzer({
           routesGenPath: options.routesGenPath,
+          serverFile: options.serverFile,
           cwd: options.cwd,
           tsconfigPath: options.tsconfigPath,
           previousProgram: options.previousProgram,

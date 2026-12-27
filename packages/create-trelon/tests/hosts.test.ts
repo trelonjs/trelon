@@ -37,16 +37,21 @@ describe("create-trelon host frameworks", () => {
     }));
   };
 
-  it("writes standard defineTrelonServer entry by default", async () => {
+  it("writes standard defineTrelon entry by default", async () => {
     const { read, exists, result } = await scaffold();
 
     expect(result.host).toBe("none");
-    expect(read("src/server.ts")).toContain("defineTrelonServer");
+    expect(read("src/server.ts")).toContain("defineTrelon");
     expect(exists("src/server.node.ts")).toBe(false);
   });
 
   describe.each<[RealHost, string, string[], string[]]>([
-    ["express", "toFetchHandler(host)", ["express", "srvx"], ["@types/express"]],
+    [
+      "express",
+      "toFetchHandler((request: IncomingMessage, response: ServerResponse) => host(request, response))",
+      ["express", "srvx"],
+      ["@types/express"],
+    ],
     ["fastify", "toFetchHandler(host.routing)", ["fastify", "srvx"], []],
     ["hono", "export default host;", ["hono"], []],
     ["elysia", "new Elysia()", ["elysia"], []],
@@ -56,11 +61,23 @@ describe("create-trelon host frameworks", () => {
 
       expect(result.host).toBe(host);
       expect(read("src/server.ts")).toContain(marker);
-      expect(read("src/server.ts")).toContain("defineTrelonServer");
+      expect(read("src/server.ts")).toContain("defineTrelon");
       expect(read("src/server.ts")).toContain("/host-info");
+      expect(read("src/server.ts")).toContain('declare module "@trelon/router"');
+      expect(read("src/server.ts")).toContain("AppContext: typeof context.$Infer;");
       expect(exists("src/server.node.ts")).toBe(false);
       expect(result.dependencies).toEqual(expect.arrayContaining(dependencies));
       expect(result.devDependencies).toEqual(expect.arrayContaining(devDependencies));
+    });
+
+    it("generates an index test that calls /api via app.fetch", async () => {
+      const { read } = await scaffold({ host });
+      const testFile = read("tests/routes/index.get.test.ts");
+
+      expect(testFile).toContain('app.fetch(new Request("http://localhost/api"))');
+      expect(testFile).toContain('app.fetch(new Request("http://localhost/api/nope"))');
+      expect(testFile).toContain('message: "Welcome to Trelon! /api"');
+      expect(testFile).not.toContain("app.request(");
     });
   });
 

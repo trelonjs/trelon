@@ -33,11 +33,11 @@ export default withTrelon(nextConfig);
 2. **Create `src/server/server.ts` with `basePath: "/api"`:**
 
 ```ts title="src/server/server.ts"
-import { defineTrelonServer } from "@trelon/router/server";
+import { defineTrelon } from "@trelon/router/server";
 import { routeManifest } from "./.trelon/routes.gen";
 import { context } from "./context";
 
-export default defineTrelonServer(routeManifest, {
+export default defineTrelon(routeManifest, {
   context,
   basePath: "/api",
 });

@@ -2,9 +2,9 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { createContext, t, UnsupportedMediaTypeError, ValidationError } from "../../src/index.js";
-import { defineTrelonServer, TRELON_BASE_PATH } from "../../src/server/index.js";
+import { defineTrelon, TRELON_BASE_PATH } from "../../src/server/index.js";
 
-describe("defineTrelonServer options and error boundaries", () => {
+describe("defineTrelon options and error boundaries", () => {
   it("scopes routes and custom notFound to basePath with typed context while leaving outside paths to host fallback", async () => {
     const context = createContext({
       boot: async () => ({ db: "pg-pool" }),
@@ -15,7 +15,7 @@ describe("defineTrelonServer options and error boundaries", () => {
       Response.json({ error: "Custom Not Found", path: req.path, db: ctx.db }, { status: 404 }),
     );
 
-    const app = defineTrelonServer(
+    const app = defineTrelon(
       {
         routes: {
           "/": {
@@ -61,7 +61,7 @@ describe("defineTrelonServer options and error boundaries", () => {
   it("handles protocol errors without invoking custom onError", async () => {
     const onErrorSpy = vi.fn(() => Response.json({ unhandled: true }, { status: 500 }));
 
-    const app = defineTrelonServer(
+    const app = defineTrelon(
       {
         routes: {
           "/validation-error": {
@@ -136,7 +136,7 @@ describe("defineTrelonServer options and error boundaries", () => {
 
   it("normalizes trailing and missing leading slashes in basePath", async () => {
     for (const prefix of ["/api/v1", "/api/v1/", "api/v1"]) {
-      const app = defineTrelonServer(
+      const app = defineTrelon(
         { routes: { "/ping": { GET: t.get("/ping").handler(() => Response.json({ ok: true })) } } },
         { basePath: prefix },
       );

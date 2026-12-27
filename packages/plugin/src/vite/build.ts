@@ -1,16 +1,13 @@
-import { existsSync } from "node:fs";
-
-import { join, resolve } from "pathe";
+import { resolve } from "pathe";
 import type { Plugin, ViteBuilder } from "vite";
 
+import { assertServerEntry, resolveServerFile } from "../core.js";
 import {
   disposeSession,
-  emitShim,
-  hasEnvInput,
+  getSession,
+  hasClientEntry,
+  hasMetaFramework,
   hasNitroPlugin,
-  isHtmlInput,
-  isServerEnv,
-  toPosixRelative,
   type VitePluginContext,
 } from "./context.js";
 
@@ -19,55 +16,69 @@ export function trelonBuild(ctx: VitePluginContext): Plugin {
     name: "trelon:build",
     apply: (_config, env) => env.command === "build" && !env.isPreview,
 
+    config: {
+      order: "post",
+      async handler(userConfig) {
+        ctx.nitroMode = hasNitroPlugin(userConfig);
+        ctx.codegenOnly = ctx.options.mode === "codegen" || hasMetaFramework(userConfig);
+        ctx.clientEnabled = hasClientEntry(ctx.root, userConfig);
+        if (ctx.nitroMode || ctx.codegenOnly) return;
+
+        const { paths } = await getSession(ctx).load();
+        const serverFile = resolveServerFile(paths, ctx.root, ctx.options);
+        assertServerEntry(serverFile);
+
+        const serverBuild = {
+          outDir: resolve(ctx.root, ctx.buildOutDir, "server"),
+          emptyOutDir: true,
+          ssr: serverFile,
+          rolldownOptions: {
+            output: { entryFileNames: "index.mjs" },
+          },
+        };
+
+        if (!ctx.clientEnabled) {
+          return {
+            builder: { sharedConfigBuild: true },
+            build: serverBuild,
+            environments: {
+              trelon: { consumer: "server", build: serverBuild },
+            },
+          };
+        }
+
+        return {
+          builder: { sharedConfigBuild: true },
+          environments: {
+            client: {
+              build: {
+                outDir: resolve(ctx.root, ctx.buildOutDir, "client"),
+                emptyOutDir: true,
+                manifest: true,
+              },
+            },
+            trelon: { consumer: "server", build: serverBuild },
+          },
+        };
+      },
+    },
+
     buildApp: {
       order: "post",
       async handler(builder: ViteBuilder) {
-        if (ctx.nitroMode || hasNitroPlugin(builder.config)) return;
+        if (ctx.nitroMode || ctx.codegenOnly) return;
+        ctx.usingBuildApp = true;
         try {
-          const remaining = ctx.apiOnly
-            ? []
-            : Object.entries(builder.environments)
-                .filter(([name, env]) => name !== "trelon" && !env.isBuilt)
-                .filter(
-                  ([name, env]) =>
-                    (name === "client" && ctx.clientEnabled) ||
-                    (hasEnvInput(env.config) &&
-                      !(isServerEnv(name, env.config) && isHtmlInput(env.config))),
-                );
-          const ordered = [
-            ...remaining.filter(([name, env]) => !isServerEnv(name, env.config)),
-            ...remaining.filter(([name, env]) => isServerEnv(name, env.config)),
-          ];
-          await ordered.reduce(
-            (chain, [, env]) =>
-              chain.then(async () => {
-                await builder.build(env);
-              }),
-            Promise.resolve(),
-          );
-
+          const clientEnv = builder.environments.client;
+          if (ctx.clientEnabled && clientEnv && !clientEnv.isBuilt) {
+            await builder.build(clientEnv);
+          }
           const trelonEnv = builder.environments.trelon;
           if (trelonEnv && !trelonEnv.isBuilt) {
-            const ssrEntryAbs =
-              ctx.builtServerEntries.get("ssr") ?? ctx.builtServerEntries.values().next().value;
-            const trelonOutDir = resolve(trelonEnv.config.root, trelonEnv.config.build.outDir);
-            ctx.ssrImport = ssrEntryAbs ? toPosixRelative(trelonOutDir, ssrEntryAbs) : undefined;
-            const clientEnv = builder.environments.client;
-            const hasBuiltClient = Boolean(clientEnv?.isBuilt);
-            const hasSpaHtml =
-              hasBuiltClient &&
-              !ctx.ssrImport &&
-              existsSync(
-                join(resolve(clientEnv!.config.root, clientEnv!.config.build.outDir), "index.html"),
-              );
-            await emitShim(ctx, {
-              staticClient: hasBuiltClient,
-              ssrEntry: ctx.ssrImport,
-              spaHtml: hasSpaHtml,
-            });
             await builder.build(trelonEnv);
           }
         } finally {
+          ctx.usingBuildApp = false;
           await disposeSession(ctx);
         }
       },

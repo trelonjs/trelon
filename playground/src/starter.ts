@@ -13,11 +13,17 @@ export const context = createContext({
   request: () => ({ requestId: crypto.randomUUID() }),
 });
 `,
-    "/server.ts": `import { defineTrelonServer } from "@trelon/router/server";
+    "/server.ts": `import { defineTrelon } from "@trelon/router/server";
 import { routeManifest } from "./.trelon/routes.gen";
 import { context } from "./context";
 
-export default defineTrelonServer(routeManifest, { context });
+export default defineTrelon(routeManifest, { context });
+
+declare module "@trelon/router" {
+  interface RouterRegister {
+    AppContext: typeof context.$Infer;
+  }
+}
 `,
     "/routes/index.get.ts": routeStub("GET", "/"),
     "/routes/users/$id.get.ts": `import { t } from "@trelon/router";

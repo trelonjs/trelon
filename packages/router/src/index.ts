@@ -9,7 +9,6 @@ export type {
   ContextDefinition,
   HeaderKey,
   HttpMethod,
-  InferContext,
   LayoutDefinition,
   MiddlewareArgs,
   MiddlewareDefinition,

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { createManifestSession, resolveConfig } from "@trelon/cli";
 import { t } from "@trelon/router";
 import { ok } from "@trelon/router/reply";
-import { defineTrelonServer } from "@trelon/router/server";
+import { defineTrelon } from "@trelon/router/server";
 import { createJiti } from "jiti";
 import { join, resolve } from "pathe";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -288,7 +288,7 @@ describe("@trelon/openapi end-to-end", () => {
     const openApiFactoryMod = (await jiti.import(join(cwd, "src/.trelon/openapi.gen.ts"))) as {
       default: (opts?: { specPath?: string; docsPath?: string }) => any;
     };
-    const app = defineTrelonServer(manifestMod.routeManifest, {
+    const app = defineTrelon(manifestMod.routeManifest, {
       basePath: "/api",
       plugins: [openApiFactoryMod.default({ specPath: "/docs.json", docsPath: "/docs" })],
     });
@@ -335,7 +335,7 @@ describe("@trelon/openapi end-to-end", () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     let available = false;
 
-    const app = defineTrelonServer(
+    const app = defineTrelon(
       { routes: {} },
       {
         basePath: "/api",

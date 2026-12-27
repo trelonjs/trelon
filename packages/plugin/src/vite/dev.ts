@@ -1,15 +1,12 @@
-import type { IncomingMessage, ServerResponse } from "node:http";
-
-import { TRELON_BASE_PATH } from "@trelon/router/server";
-import { sendNodeResponse, toNodeHandler } from "srvx/node";
+import type { ServerHandler } from "srvx";
 import { isRunnableDevEnvironment, type Plugin, type ViteDevServer } from "vite";
 
 import { resolveServerFile } from "../core.js";
 import {
+  createFetchMiddleware,
   getSession,
-  hasClientEntry,
-  hasNitroPlugin,
-  matchesBasePath,
+  resolveAppBasePath,
+  type NodeMiddleware,
   type VitePluginContext,
 } from "./context.js";
 
@@ -17,49 +14,39 @@ import {
 const VITE_OWNED_URL =
   /^\/(?:@|__vite|__open-in-editor|node_modules\/)|[?&](?:import|raw|url|worker)\b/;
 
-type DevMiddleware = (req: IncomingMessage, res: ServerResponse, next: () => void) => Promise<void>;
+function isFetchApp(value: unknown): value is { fetch: ServerHandler } {
+  return (
+    value !== null &&
+    typeof value === "object" &&
+    "fetch" in value &&
+    typeof value.fetch === "function"
+  );
+}
 
 export function trelonDev(ctx: VitePluginContext): Plugin {
-  let devHandler: Promise<DevMiddleware | undefined> | undefined;
+  let devHandler: Promise<NodeMiddleware> | undefined;
   ctx.invalidateDevHandler = () => {
     devHandler = undefined;
   };
 
-  async function createDevHandler(server: ViteDevServer): Promise<DevMiddleware | undefined> {
+  async function createDevHandler(server: ViteDevServer): Promise<NodeMiddleware> {
     const { paths } = await getSession(ctx).load();
     const serverFile = resolveServerFile(paths, ctx.root, ctx.options);
-    const mod = await server.ssrLoadModule(serverFile);
-    const app = mod.default ?? mod;
-    if (typeof app?.fetch !== "function") {
+    const mod: unknown = await server.ssrLoadModule(serverFile);
+    const app: unknown = mod && typeof mod === "object" && "default" in mod ? mod.default : mod;
+
+    if (!isFetchApp(app)) {
       throw new Error(
         `[trelon] Server entry "${serverFile}" must export a default Fetch handler ({ fetch }).`,
       );
     }
 
-    const handle = toNodeHandler((request: Request) => app.fetch(request));
-    const appBasePath = app[TRELON_BASE_PATH];
-    const basePath =
-      ctx.options.basePath || (typeof appBasePath === "string" ? appBasePath : undefined);
-    const probeFallback = ctx.clientEnabled;
+    const basePath = resolveAppBasePath(app, ctx.options.basePath);
 
-    return async (req, res, next) => {
-      if (basePath && !matchesBasePath((req.url ?? "/").split("?")[0] ?? "/", basePath)) {
-        next();
-        return;
-      }
-      if (!probeFallback || (req.method !== "GET" && req.method !== "HEAD")) {
-        await handle(req, res);
-        return;
-      }
-      const response = await app.fetch(
-        new Request(`http://${req.headers.host ?? "localhost"}${req.url ?? "/"}`, {
-          method: req.method,
-          headers: req.headers as HeadersInit,
-        }),
-      );
-      if (response.status === 404) next();
-      else await sendNodeResponse(res, response);
-    };
+    return createFetchMiddleware((request) => app.fetch(request), {
+      basePath,
+      probeFallback: ctx.clientEnabled,
+    });
   }
 
   return {
@@ -67,9 +54,7 @@ export function trelonDev(ctx: VitePluginContext): Plugin {
     apply: (_config, env) => env.command === "serve" && !env.isPreview,
 
     configureServer(server) {
-      ctx.nitroMode = hasNitroPlugin(server.config);
-      ctx.clientEnabled = hasClientEntry(ctx.root, server.config);
-      if (ctx.nitroMode) return;
+      if (ctx.codegenOnly || ctx.nitroMode) return;
 
       server.middlewares.use(async (req, res, next) => {
         const ssrEnv = server.environments.ssr;
@@ -85,11 +70,10 @@ export function trelonDev(ctx: VitePluginContext): Plugin {
         try {
           devHandler ??= createDevHandler(server);
           const handle = await devHandler;
-          if (handle) await handle(req, res, next);
-          else next();
+          await handle(req, res, next);
         } catch (error) {
           devHandler = undefined;
-          server.ssrFixStacktrace(error as Error);
+          if (error instanceof Error) server.ssrFixStacktrace(error);
           next(error);
         }
       });

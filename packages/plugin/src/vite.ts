@@ -5,10 +5,8 @@ import type { TrelonPluginOptions } from "./core.js";
 import { trelonBuild } from "./vite/build.js";
 import type { VitePluginContext } from "./vite/context.js";
 import { trelonDev } from "./vite/dev.js";
-import { trelonEnv } from "./vite/env.js";
 import { trelonManifest } from "./vite/manifest.js";
 import { trelonPreview } from "./vite/preview.js";
-import { trelonSsrEntry } from "./vite/ssr-entry.js";
 
 export function trelon(options: TrelonPluginOptions = {}): Plugin[] {
   const ctx: VitePluginContext = {
@@ -16,21 +14,14 @@ export function trelon(options: TrelonPluginOptions = {}): Plugin[] {
     root: resolve(options.cwd ?? process.cwd()),
     viteCommand: "serve",
     buildGenerated: false,
+    usingBuildApp: false,
     nitroMode: false,
+    codegenOnly: options.mode === "codegen",
     clientEnabled: false,
-    apiOnly: true,
     buildOutDir: "dist",
-    builtServerEntries: new Map(),
   };
 
-  return [
-    trelonManifest(ctx),
-    trelonEnv(ctx),
-    trelonSsrEntry(ctx),
-    trelonBuild(ctx),
-    trelonDev(ctx),
-    trelonPreview(),
-  ];
+  return [trelonManifest(ctx), trelonBuild(ctx), trelonDev(ctx), trelonPreview(ctx)];
 }
 
 export default trelon;

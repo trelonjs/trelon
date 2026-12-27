@@ -33,13 +33,13 @@ export default defineConfig({
 ```
 
 ```ts title="src/server.ts"
-import { defineTrelonServer } from "@trelon/router/server";
+import { defineTrelon } from "@trelon/router/server";
 
 import openapiPlugin from "./.trelon/openapi.gen.js";
 import { routeManifest } from "./.trelon/routes.gen.js";
 import { context } from "./context.js";
 
-export default defineTrelonServer(routeManifest, {
+export default defineTrelon(routeManifest, {
   basePath: "/api",
   context,
   plugins: [openapiPlugin({ specPath: "/.openapi.json", docsPath: "/.openapi" })],

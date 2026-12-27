@@ -2,15 +2,15 @@ import { describe, expect, it } from "vitest";
 
 import { t } from "../../src/index.js";
 import { ok } from "../../src/reply.js";
-import { defineTrelonServer } from "../../src/server/index.js";
+import { defineTrelon } from "../../src/server/index.js";
 
-describe("defineTrelonServer runtime plugins", () => {
+describe("defineTrelon runtime plugins", () => {
   it("mounts plugins with normalized basePath before customNotFound and outside root layout", async () => {
     const rootLayout = t.layout("/*").use(async () => {
       throw new Error("Root layout should not run on runtime plugin routes");
     });
 
-    const app = defineTrelonServer(
+    const app = defineTrelon(
       {
         layouts: { "/*": rootLayout },
         routes: {
@@ -49,7 +49,7 @@ describe("defineTrelonServer runtime plugins", () => {
   });
 
   it("mounts plugin endpoints before catch-all manifest routes", async () => {
-    const app = defineTrelonServer(
+    const app = defineTrelon(
       {
         routes: {
           "/*": {

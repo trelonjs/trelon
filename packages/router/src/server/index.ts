@@ -1,6 +1,6 @@
-export { defineTrelonServer, TRELON_BASE_PATH } from "./app.js";
+export { defineTrelon, TRELON_BASE_PATH } from "./app.js";
 export type {
-  DefineTrelonServerOptions,
+  DefineTrelonOptions,
   RouteManifest,
   TrelonApp,
   TrelonRuntimePlugin,

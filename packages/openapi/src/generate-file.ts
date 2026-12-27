@@ -9,6 +9,7 @@ import { generateOpenApi } from "./generator.js";
 export interface OpenApiBuildRequest {
   readonly jsonFile: string;
   readonly manifestFile: string;
+  readonly serverFile?: string | undefined;
   readonly cwd: string;
   readonly pathPrefix?: string | undefined;
   readonly hasOnError?: boolean | undefined;
@@ -36,6 +37,7 @@ export async function generateOpenApiFile(
     pathPrefix: request.pathPrefix,
     hasOnError: request.hasOnError,
     routesGenPath: request.manifestFile,
+    serverFile: request.serverFile,
     cwd: request.cwd,
     tsconfigPath: request.tsconfigPath,
     previousProgram,

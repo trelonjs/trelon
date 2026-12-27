@@ -1,36 +1,88 @@
-import { existsSync, readFileSync } from "node:fs";
-
 import { createManifestSession, type ManifestSession } from "@trelon/cli";
 import { resolve } from "pathe";
 
-import { assertServerEntry, resolveServerFile, type TrelonPluginOptions } from "./core.js";
 import {
-  NITRO_ROUTING_STUB_SOURCE,
-  nitroHandlerSource,
-  nitroStandaloneAppSource,
-} from "./entries.js";
+  assertServerEntry,
+  normalizeBasePath,
+  resolveServerFile,
+  type TrelonPluginOptions,
+} from "./core.js";
+
+export interface NitroHandlerConfig {
+  route?: string;
+  middleware?: boolean;
+  lazy?: boolean;
+  handler: string;
+}
+
+export interface NitroInstance {
+  options: {
+    rootDir?: string;
+    dev?: boolean;
+    services?: { ssr?: unknown };
+    renderer?: { handler?: string; template?: string };
+    virtual?: Record<string, string | (() => string | Promise<string>)>;
+    handlers?: NitroHandlerConfig[];
+  };
+  hooks: {
+    hook(name: "close", fn: () => Promise<void> | void): unknown;
+  };
+  routing?: {
+    sync?: () => void;
+  };
+}
 
 const NITRO_HANDLER_ID = "#trelon/virtual/nitro-handler";
-const NITRO_SPA_HTML_ID = "#trelon/virtual/spa-html";
-const REGISTERED_FLAG = "_trelonHookRegistered";
+const registeredNitros = new WeakSet<object>();
 
-/** Registers Trelon on a Nitro instance exactly once, even if several integrations ask for it. */
+function renderNitroHandler(serverFile: string, basePath: string, hasSpaRenderer: boolean): string {
+  const explicitBase = basePath ? JSON.stringify(basePath) : "undefined";
+  return [
+    "// @ts-nocheck",
+    `import app from "${serverFile.replaceAll("\\", "/")}";`,
+    `const explicitBase = ${explicitBase};`,
+    `const appBase = app[Symbol.for("trelon.basePath")];`,
+    `const basePath = explicitBase || (typeof appBase === "string" ? appBase : undefined);`,
+    `const hasSpaRenderer = ${String(hasSpaRenderer)};`,
+    "export default async (event) => {",
+    "  if (basePath) {",
+    "    const { pathname } = event.url;",
+    "    if (pathname !== basePath && !pathname.startsWith(`${basePath}/`)) return;",
+    "    return app.fetch(event.req);",
+    "  }",
+    '  const isProbe = hasSpaRenderer && (event.req.method === "GET" || event.req.method === "HEAD");',
+    "  // Clone GET/HEAD probes as plain Web Requests so Node hosts (e.g. Express via srvx) do not flush a 404 onto Nitro's live socket before SPA fallback.",
+    "  const req = isProbe",
+    "    ? new Request(event.req.url, { method: event.req.method, headers: event.req.headers })",
+    "    : event.req;",
+    "  const res = await app.fetch(req);",
+    "  return isProbe && res.status === 404 ? undefined : res;",
+    "};",
+    "",
+  ].join("\n");
+}
+
+/** Registers Trelon on a Nitro instance at most once, even if multiple integrations invoke it. */
 export function setupTrelonNitro(
-  nitro: any,
+  nitro: NitroInstance,
   options: TrelonPluginOptions & { readonly session?: ManifestSession | undefined } = {},
 ): Promise<void> | void {
-  if (nitro.options[REGISTERED_FLAG]) return;
-  nitro.options[REGISTERED_FLAG] = true;
+  if (registeredNitros.has(nitro)) return;
+  registeredNitros.add(nitro);
   return applyTrelonNitro(nitro, options);
 }
 
 async function applyTrelonNitro(
-  nitro: any,
+  nitro: NitroInstance,
   options: TrelonPluginOptions & { readonly session?: ManifestSession | undefined },
 ): Promise<void> {
+  if (options.mode === "codegen") return;
+  const hasSsrService = Boolean(nitro.options.services?.ssr);
+  const ownsSession = !options.session;
+  if (hasSsrService && !ownsSession) return;
+
   const cwd = resolve(nitro.options.rootDir || options.cwd || process.cwd());
   const isDev = Boolean(nitro.options.dev);
-  const ownsSession = !options.session;
   const session =
     options.session ?? createManifestSession({ cwd, configPath: options.config, watch: isDev });
   const syncRouting = () => nitro.routing?.sync?.();
@@ -39,50 +91,28 @@ async function applyTrelonNitro(
 
   const { paths } = await session.load();
   const serverFile = resolveServerFile(paths, cwd, options);
-  assertServerEntry(serverFile);
-
-  const readSpaHtml = (): string | undefined => {
-    const built = nitro._pageTemplate?.html?.();
-    if (typeof built === "string") return built;
-    const template = nitro.options.renderer?.template;
-    if (typeof template === "string" && existsSync(template)) {
-      return readFileSync(template, "utf8");
-    }
-    return undefined;
-  };
+  if (!hasSsrService) assertServerEntry(serverFile);
 
   await session.generate({ scaffold: isDev, fix: isDev, watch: isDev });
 
-  nitro.options.virtual ??= {};
-  nitro.options.virtual[NITRO_HANDLER_ID] = () => nitroHandlerSource(serverFile);
-
-  if (options.standalone !== false) {
-    nitro.options.virtual[NITRO_SPA_HTML_ID] = () =>
-      `export default ${JSON.stringify(readSpaHtml() ?? "")};`;
-    nitro.options.virtual["#nitro/virtual/app"] = () => {
-      const hasSsr = Boolean(nitro.options.services?.ssr);
-      const hasSpa = !hasSsr && Boolean(readSpaHtml());
-      const hasStatic = Boolean(hasSsr || hasSpa || nitro.options.publicAssets?.length);
-      return nitroStandaloneAppSource(serverFile, {
-        basePath: options.basePath,
-        ssr: hasSsr,
-        staticAssets: hasStatic,
-        spaHtml: hasSpa,
-      });
-    };
-    nitro.options.virtual["#nitro/virtual/routing"] = () => NITRO_ROUTING_STUB_SOURCE;
-    nitro.options.routes ??= {};
-    nitro.options.routes["/**"] = NITRO_HANDLER_ID;
-  } else {
-    const basePath = options.basePath?.replace(/\/+$/, "");
-    nitro.options.handlers ??= [];
-    nitro.options.handlers.unshift(
-      ...(basePath ? [{ route: basePath, lazy: false, handler: NITRO_HANDLER_ID }] : []),
-      { route: basePath ? `${basePath}/**` : "/**", lazy: false, handler: NITRO_HANDLER_ID },
+  if (!hasSsrService) {
+    const basePath = normalizeBasePath(options.basePath);
+    const hasSpaRenderer = Boolean(
+      nitro.options.renderer?.handler || nitro.options.renderer?.template,
     );
+    nitro.options.virtual ??= {};
+    nitro.options.virtual[NITRO_HANDLER_ID] = () =>
+      renderNitroHandler(serverFile, basePath, hasSpaRenderer);
+    nitro.options.handlers ??= [];
+    nitro.options.handlers.unshift({
+      route: "/**",
+      middleware: true,
+      lazy: false,
+      handler: NITRO_HANDLER_ID,
+    });
+    syncRouting();
   }
 
-  syncRouting();
   if (ownsSession && isDev) {
     await session.watch({ scaffold: true, fix: true, onAfterRun: syncRouting });
   }

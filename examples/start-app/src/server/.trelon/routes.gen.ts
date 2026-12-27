@@ -26,7 +26,6 @@ export type AppManifest = RouteManifest;
 
 declare module "@trelon/router" {
   interface RouterRegister {
-    AppContext: {};
     LayoutTree: {};
     LayoutHierarchy: typeof layoutParents;
     RouteByPathMethod: typeof routeLayouts;

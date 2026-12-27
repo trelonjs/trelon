@@ -5,7 +5,7 @@ import { describe, it, expect } from "vitest";
 import { t } from "../../src/index.js";
 import { cookie } from "../../src/middleware/cookie.js";
 import { json } from "../../src/reply.js";
-import { defineTrelonServer } from "../../src/server/index.js";
+import { defineTrelon } from "../../src/server/index.js";
 
 describe("Dynamic Services, Cookie Middleware, and t.hono Adapter Integration", () => {
   it("injects services via next.provide across layout hierarchy and accesses them as top-level destructured siblings", async () => {
@@ -38,7 +38,7 @@ describe("Dynamic Services, Cookie Middleware, and t.hono Adapter Integration", 
       });
     });
 
-    const app = defineTrelonServer({
+    const app = defineTrelon({
       layouts: {
         "/*": rootLayout,
         "/admin/*": adminLayout,
@@ -85,7 +85,7 @@ describe("Dynamic Services, Cookie Middleware, and t.hono Adapter Integration", 
       return json({ ok: true });
     });
 
-    const app = defineTrelonServer({
+    const app = defineTrelon({
       layouts: { "/*": rootLayout },
       routes: {
         "/auth/login": { POST: loginRoute },
@@ -157,7 +157,7 @@ describe("Dynamic Services, Cookie Middleware, and t.hono Adapter Integration", 
       return json({ message: "hello from trelon" });
     });
 
-    const app = defineTrelonServer({
+    const app = defineTrelon({
       layouts: { "/*": layout },
       routes: {
         "/api/data": {
@@ -214,7 +214,7 @@ describe("Dynamic Services, Cookie Middleware, and t.hono Adapter Integration", 
       return json({ authenticated: true });
     });
 
-    const app = defineTrelonServer({
+    const app = defineTrelon({
       layouts: { "/*": rootLayout },
       routes: {
         "/session": {
@@ -255,7 +255,7 @@ describe("Dynamic Services, Cookie Middleware, and t.hono Adapter Integration", 
       );
     });
 
-    const app = defineTrelonServer({
+    const app = defineTrelon({
       layouts: {
         "/auth/*": authLayout,
       },
@@ -281,7 +281,7 @@ describe("Dynamic Services, Cookie Middleware, and t.hono Adapter Integration", 
     expect(await apiRes.json()).toEqual({ data: 123 });
   });
 
-  it("integrates t.hono(mw, refine) seamlessly into defineTrelonServer pipeline and handlers", async () => {
+  it("integrates t.hono(mw, refine) seamlessly into defineTrelon pipeline and handlers", async () => {
     // 1. Root layout with bare t.hono middleware (e.g. CORS)
     // 2. Sub-layout with t.hono(mw, refine) simulating JWT / auth middleware setting c.set("user")
     const authMw = t.hono(
@@ -317,7 +317,7 @@ describe("Dynamic Services, Cookie Middleware, and t.hono Adapter Integration", 
         });
       });
 
-    const app = defineTrelonServer({
+    const app = defineTrelon({
       layouts: {
         "/protected/*": protectedLayout,
       },
@@ -352,7 +352,7 @@ describe("Dynamic Services, Cookie Middleware, and t.hono Adapter Integration", 
 
   describe("cookies when the request does not return normally", () => {
     function appWithCookieRoute(handler: (args: any) => unknown, trelon?: any) {
-      return defineTrelonServer(
+      return defineTrelon(
         {
           layouts: { "/*": t.layout("/*").use(cookie()) },
           routes: {
@@ -408,7 +408,7 @@ describe("Dynamic Services, Cookie Middleware, and t.hono Adapter Integration", 
           validate: () => ({ issues: [{ message: "nope" }] }),
         },
       } as any;
-      const app = defineTrelonServer({
+      const app = defineTrelon({
         layouts: { "/*": t.layout("/*").use(cookie()) },
         routes: {
           "/work": {

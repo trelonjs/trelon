@@ -5,8 +5,9 @@ import playgroundPackage from "../package.json";
 import { computeVisibleRouteCount } from "../src/components/RoutePickerBar";
 import { HTTP_METHODS } from "../src/method-styles";
 import { MONACO_VERSION } from "../src/monaco";
-import { decode, encodeState } from "../src/persist";
+import { decode, encodeState, loadInitial } from "../src/persist";
 import { PIN_NAMES, resolvePin } from "../src/pins";
+import { manifestPath, syncManifest } from "../src/runner";
 import {
   buildFileTree,
   getFileMeta,
@@ -17,7 +18,7 @@ import {
 import { extractRootCall } from "../src/scan";
 import { clearShortenCache, isPublicShareUrl, shortenUrl } from "../src/shorten";
 import { DEFAULT_ACTIVE, starterProject } from "../src/starter";
-import { isGeneratedPath, isHiddenPath, Vfs, type VfsEvent } from "../src/vfs";
+import { isGeneratedPath, isHiddenPath, vfs, Vfs, type VfsEvent } from "../src/vfs";
 
 const templateSources = import.meta.glob<string>("../public/templates/*.json", {
   eager: true,
@@ -135,6 +136,78 @@ describe("playground VFS & hidden generated files", () => {
     const traversalKey = encodeState({ "/routes/../secret.ts": "export default {};" }, null);
     expect(decode(relativeKey)).toBeNull();
     expect(decode(traversalKey)).toBeNull();
+  });
+
+  it("rejects stale v2 snapshots saved before AppContext moved to /server.ts", async () => {
+    const { compressToEncodedURIComponent } = await import("lz-string");
+    const legacy = compressToEncodedURIComponent(
+      JSON.stringify({
+        v: 2,
+        files: { "/server.ts": "export default {};" },
+        active: "/server.ts",
+      }),
+    );
+    expect(decode(legacy)).toBeNull();
+  });
+
+  it("round-trips the template id through the hash state", () => {
+    const encoded = encodeState({ "/routes/index.get.ts": "export default {};" }, null, "auth");
+    expect(decode(encoded)).toEqual({
+      files: { "/routes/index.get.ts": "export default {};" },
+      active: "/routes/index.get.ts",
+      template: "auth",
+    });
+    // Hashes written before the template id existed decode without one.
+    const legacy = encodeState({ "/routes/index.get.ts": "export default {};" }, null);
+    expect(decode(legacy)).toEqual({
+      files: { "/routes/index.get.ts": "export default {};" },
+      active: "/routes/index.get.ts",
+    });
+  });
+
+  it("loads initial state from the hash alone, never localStorage", () => {
+    const encoded = encodeState(
+      { "/routes/index.get.ts": "from-hash" },
+      "/routes/index.get.ts",
+      "auth",
+    );
+    vi.stubGlobal("location", { hash: `#${encoded}` });
+    vi.stubGlobal("localStorage", {
+      getItem: () =>
+        JSON.stringify({
+          v: 3,
+          files: { "/routes/index.get.ts": "from-mirror" },
+          active: "/routes/index.get.ts",
+        }),
+      setItem: () => undefined,
+    });
+    try {
+      expect(loadInitial()).toEqual({
+        files: { "/routes/index.get.ts": "from-hash" },
+        active: "/routes/index.get.ts",
+        template: "auth",
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("returns an empty project when the hash is absent, even if localStorage has a mirror", () => {
+    vi.stubGlobal("location", { hash: "" });
+    vi.stubGlobal("localStorage", {
+      getItem: () =>
+        JSON.stringify({
+          v: 3,
+          files: { "/routes/index.get.ts": "from-mirror" },
+          active: "/routes/index.get.ts",
+        }),
+      setItem: () => undefined,
+    });
+    try {
+      expect(loadInitial()).toEqual({ files: {}, active: null });
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("marks rename unlinks with movedTo so tabs are not closed as deletions", () => {
@@ -402,5 +475,38 @@ describe("playground project templates", () => {
         expect(found!.path, `${entry.id}: ${path}`).toBe(canonicalPath);
       }
     }
+  });
+});
+
+describe("playground syncManifest", () => {
+  const routeSource = `import { t } from "@trelon/router";\nexport default t.get("/").handler(() => new Response("ok"));\n`;
+  const contextSource = `import { createContext } from "@trelon/router";\nexport const context = createContext({ boot: () => ({ ok: true }) });\n`;
+
+  beforeEach(() => {
+    vfs.hydrate({ "/routes/index.get.ts": routeSource });
+    vfs.remove(manifestPath);
+  });
+
+  it("emits a pure route/layout manifest with no AppContext, context import, or InferContext", () => {
+    vfs.write("/context.ts", contextSource, "editor");
+    syncManifest();
+
+    const manifest = vfs.read(manifestPath);
+    expect(manifest).toContain("export const routeManifest =");
+    expect(manifest).toContain("LayoutTree:");
+    expect(manifest).not.toContain("AppContext");
+    expect(manifest).not.toContain("InferContext");
+    expect(manifest).not.toContain("../context");
+  });
+
+  it("emits the same manifest shape when /context.ts is absent", () => {
+    syncManifest();
+
+    const manifest = vfs.read(manifestPath);
+    expect(manifest).toContain("export const routeManifest =");
+    expect(manifest).toContain("LayoutTree:");
+    expect(manifest).not.toContain("AppContext");
+    expect(manifest).not.toContain("InferContext");
+    expect(manifest).not.toContain("../context");
   });
 });

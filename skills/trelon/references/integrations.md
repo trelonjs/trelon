@@ -5,8 +5,10 @@ Nuxt, SvelteKit, Vite SPA) or in front of an existing Express, Fastify, Hono, or
 
 Two shapes, one rule:
 
-- **Inside a fullstack framework**: Trelon owns a URL prefix (`basePath("/api")`) and the framework
-  forwards that prefix to `app.fetch(request)`.
+- **Inside a fullstack framework**: Trelon owns a URL prefix (`basePath: "/api"`) and the framework
+  forwards that prefix to `app.fetch(request)`. `@trelon/plugin/vite` auto-detects meta-frameworks
+  (or pass `mode: "codegen"`) and stays in pure codegen mode without touching dev, SSR, build,
+  preview, or Nitro.
 - **In front of an existing server**: Trelon answers the routes it knows and forwards everything else to
   the host, so you can migrate endpoint by endpoint.
 
@@ -28,12 +30,12 @@ export default withTrelon(nextConfig);
 ```
 
 ```ts title="src/server/server.ts"
-import { defineTrelonServer } from "@trelon/router/server";
+import { defineTrelon } from "@trelon/router/server";
 
 import { routeManifest } from "./.trelon/routes.gen";
 import { context } from "./context";
 
-export default defineTrelonServer(routeManifest, { basePath: "/api", context });
+export default defineTrelon(routeManifest, { basePath: "/api", context });
 ```
 
 ```ts title="src/app/api/[[...slug]]/route.ts"
@@ -72,7 +74,7 @@ export default defineConfig({ plugins: [trelon(), tanstackStart()] });
 ```tsx title="src/routes/api/$.tsx"
 import { createFileRoute } from "@tanstack/react-router";
 
-import { app } from "../../server/.trelon/routes.gen.js";
+import app from "../../server/server.js";
 
 export const Route = createFileRoute("/api/$")({
   server: {
@@ -98,7 +100,7 @@ export default defineConfig({ plugins: [trelon(), reactRouter()] });
 ```
 
 ```ts title="app/routes/api.ts"
-import { app } from "../server/.trelon/routes.gen.js";
+import app from "../server/server.js";
 import type { Route } from "./+types/api";
 
 export const loader = ({ request }: Route.LoaderArgs) => app.fetch(request);
@@ -136,7 +138,7 @@ export default defineNuxtConfig({
 ```ts title="server/api/[...slug].ts"
 import { fromWebHandler } from "h3";
 
-import { app } from "../../api/.trelon/routes.gen";
+import app from "../../api/server";
 
 export default fromWebHandler((request) => app.fetch(request));
 ```
@@ -160,7 +162,7 @@ export default defineConfig({ plugins: [trelon(), sveltekit()] });
 ```
 
 ```ts title="src/routes/api/[...path]/+server.ts"
-import { app } from "../../../server/.trelon/routes.gen";
+import app from "../../../server/server";
 import type { RequestHandler } from "./$types";
 
 const handle: RequestHandler = ({ request }) => app.fetch(request);
@@ -176,7 +178,29 @@ export const DELETE = handle;
 
 ## 6. Vite SPA
 
-The API and the SPA share one dev server; Trelon must register as a handler rather than own the pipeline:
+The API and the SPA share one Vite dev server. Pick either plain Vite + `srvx` or Vite + Nitro:
+
+**Plain Vite SPA (no Nitro):**
+
+```ts title="vite.config.ts"
+import { trelon } from "@trelon/plugin/vite";
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
+
+export default defineConfig({
+  plugins: [trelon(), react()],
+});
+```
+
+`vite build` emits `dist/client/` and `dist/server/index.mjs`. Start in production with:
+
+```bash
+srvx --prod --static ../client dist/server/index.mjs
+```
+
+Add an optional SPA `index.html` fallback in `src/server/server.ts` for client-side deep links.
+
+**Vite SPA + Nitro:**
 
 ```ts title="vite.config.ts"
 import { trelon } from "@trelon/plugin/vite";
@@ -185,24 +209,26 @@ import { nitro } from "nitro/vite";
 import { defineConfig } from "vite";
 
 export default defineConfig({
-  plugins: [trelon({ standalone: false }), react(), nitro()],
+  plugins: [trelon(), react(), nitro()],
 });
 ```
+
+Trelon registers a lightweight Nitro middleware handler scoped by `basePath` (`TRELON_BASE_PATH` or `options.basePath`), so Nitro handles static assets, SPA fallback, and deployment presets.
 
 ---
 
 ## 7. Host Pass-Through
 
-Compose an existing server framework directly inside `src/server.ts` alongside `defineTrelonServer`:
+Compose an existing server framework directly inside `src/server.ts` alongside `defineTrelon`:
 
 ```ts title="src/server.ts (Hono)"
-import { defineTrelonServer } from "@trelon/router/server";
+import { defineTrelon } from "@trelon/router/server";
 import { Hono } from "hono";
 
 import { routeManifest } from "./.trelon/routes.gen.js";
 import { context } from "./context.js";
 
-const api = defineTrelonServer(routeManifest, { basePath: "/api", context });
+const api = defineTrelon(routeManifest, { basePath: "/api", context });
 const host = new Hono();
 
 host.get("/legacy/health", (c) => c.json({ host: "hono" }));
@@ -213,19 +239,23 @@ export default host;
 ```
 
 ```ts title="src/server.ts (Express)"
-import { defineTrelonServer } from "@trelon/router/server";
+import type { IncomingMessage, ServerResponse } from "node:http";
+
+import { defineTrelon } from "@trelon/router/server";
 import express from "express";
 import { toFetchHandler } from "srvx/node";
 
 import { routeManifest } from "./.trelon/routes.gen.js";
 import { context } from "./context.js";
 
-const api = defineTrelonServer(routeManifest, { basePath: "/api", context });
+const api = defineTrelon(routeManifest, { basePath: "/api", context });
 const host = express();
 host.use(express.json());
 host.get("/legacy/health", (_req, res) => res.json({ host: "express" }));
 
-const hostFetch = toFetchHandler(host);
+const hostFetch = toFetchHandler((request: IncomingMessage, response: ServerResponse) =>
+  host(request, response),
+);
 
 export default {
   fetch(request: Request) {

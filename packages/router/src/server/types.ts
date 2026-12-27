@@ -28,7 +28,7 @@ export interface TrelonRuntimePlugin {
   mount(app: Hono, ctx: TrelonRuntimePluginContext): void;
 }
 
-export interface DefineTrelonServerOptions<
+export interface DefineTrelonOptions<
   TBoot extends Record<string, unknown> = {},
   TRequest extends Record<string, unknown> = {},
 > {

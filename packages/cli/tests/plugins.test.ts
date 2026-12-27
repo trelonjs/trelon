@@ -57,7 +57,7 @@ describe("TrelonBuildPlugin execution", () => {
     const base = executeGenerate({ cwd, config });
     expect(base).not.toBeNull();
     expect(base!.generateResult.content).not.toContain("createTrelonApp");
-    expect(base!.generateResult.content).not.toContain("defineTrelonServer");
+    expect(base!.generateResult.content).not.toContain("defineTrelon");
     expect(base!.generateResult.content).toContain("export const routeManifest");
 
     await executeGeneratePlugins({ cwd, config }, base!);

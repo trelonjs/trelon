@@ -32,8 +32,8 @@ export function generateManifest(
     throw new Error(`Build failed with ${diagnostics.length} diagnostic error(s):\n${errors}`);
   }
 
-  const { contextFile, manifestFile } = resolvePaths(config, cwd);
-  const content = renderManifest(scanResult, config, cwd, existsSync(contextFile));
+  const { manifestFile } = resolvePaths(config, cwd);
+  const content = renderManifest(scanResult, config, cwd);
   return {
     manifestPath: manifestFile,
     manifestWritten: writeIfChanged(manifestFile, content),

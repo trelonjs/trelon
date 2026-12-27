@@ -47,14 +47,20 @@ In this tutorial, you will build a `/admin/reports` endpoint using the four core
     });
     ```
 
-    Make sure `src/server.ts` passes `context` to `defineTrelonServer()` (standard ESM TypeScript projects use `.js` extensions in relative imports):
+    Make sure `src/server.ts` passes `context` to `defineTrelon()` and registers `AppContext` via `declare module "@trelon/router"` (standard ESM TypeScript projects use `.js` extensions in relative imports):
 
     ```ts title="src/server.ts"
-    import { defineTrelonServer } from "@trelon/router/server";
+    import { defineTrelon } from "@trelon/router/server";
     import { routeManifest } from "./.trelon/routes.gen.js";
     import { context } from "./context.js";
 
-    export default defineTrelonServer(routeManifest, { context });
+    declare module "@trelon/router" {
+      interface RouterRegister {
+        AppContext: typeof context.$Infer;
+      }
+    }
+
+    export default defineTrelon(routeManifest, { context });
     ```
 
   </Step>
@@ -81,8 +87,9 @@ In this tutorial, you will build a `/admin/reports` endpoint using the four core
     ```
 
     <Callout type="info" title="How ctx and state are typed without imports">
-      While `pnpm dev` is running, `src/.trelon/routes.gen.ts` augments `@trelon/router` ambiently
-      so `ctx.db` and `state.user` are inferred automatically in every route and layout file.
+      The `RouterRegister` augmentation in `src/server.ts` provides `ctx.db` via `AppContext`, while
+      `src/.trelon/routes.gen.ts` augments route and layout types ambiently so `state.user` is
+      inferred automatically in every route and layout file.
     </Callout>
 
   </Step>

@@ -1,12 +1,12 @@
 ---
 title: Application
-description: "Configure your Trelon server entry with defineTrelonServer(), mount a basePath, attach runtime plugins, and define boot/request context with createContext()."
+description: "Configure your Trelon server entry with defineTrelon(), mount a basePath, attach runtime plugins, and define boot/request context with createContext()."
 icon: Box
 ---
 
 import { Callout } from "fumadocs-ui/components/callout";
 
-Every Trelon project keeps a pure Web-Standard server entry — `src/server.ts` by default — that default-exports `defineTrelonServer(routeManifest, options)`.
+Every Trelon project keeps a pure Web-Standard server entry — `src/server.ts` by default — that default-exports `defineTrelon(routeManifest, options)`.
 
 This page covers what goes in `src/server.ts` and `src/context.ts`. For how the manifest and runtime fit together, see [Architecture](/docs/how-it-works/architecture).
 
@@ -15,24 +15,30 @@ This page covers what goes in `src/server.ts` and `src/context.ts`. For how the 
 ## 1. Create the Server Entry
 
 ```ts title="src/server.ts"
-import { defineTrelonServer } from "@trelon/router/server";
+import { defineTrelon } from "@trelon/router/server";
 
 import { routeManifest } from "./.trelon/routes.gen.js";
 import { context } from "./context.js";
 
-export default defineTrelonServer(routeManifest, { context });
+declare module "@trelon/router" {
+  interface RouterRegister {
+    AppContext: typeof context.$Infer;
+  }
+}
+
+export default defineTrelon(routeManifest, { context });
 ```
 
-`routes.gen.ts` is a pure data and type manifest — it imports no server entry and creates no app instance, so there are zero circular imports.
+`routes.gen.ts` is a pure data and type manifest — it imports no server entry or context file and creates no app instance, so there are zero circular imports.
 
 ---
 
 ## 2. Set a `basePath`
 
-When the API is mounted under a prefix (the common case for fullstack frameworks), declare it in `defineTrelonServer()`:
+When the API is mounted under a prefix (the common case for fullstack frameworks), declare it in `defineTrelon()`:
 
 ```ts title="src/server.ts"
-export default defineTrelonServer(routeManifest, {
+export default defineTrelon(routeManifest, {
   basePath: "/api",
   context,
 });
@@ -44,7 +50,7 @@ With `basePath: "/api"`, a `src/routes/users.get.ts` route serves `GET /api/user
 
 ## 3. Attach Context
 
-Keep `context` in its own `src/context.ts` file so `routes.gen.ts` can derive `AppContext` via `import type { context }` without pulling runtime server code into route files:
+Keep `context` in its own `src/context.ts` file, pass it to `defineTrelon()`, and register `AppContext` in `src/server.ts` via `declare module "@trelon/router"` so routes and layouts infer `ctx` without importing runtime server code:
 
 | Layer     | Runs                                       | Use for                                                |
 | :-------- | :----------------------------------------- | :----------------------------------------------------- |
@@ -91,19 +97,25 @@ At runtime `ctx.context` is the underlying Hono context. It is deliberately unty
 
 ## 4. Error & Not Found Boundaries
 
-`onError` and `notFound` are also `defineTrelonServer()` options (with `notFound`'s `ctx` inferred directly from `context`), covered in [Error Handling](/docs/guides/responses/error-handling).
+`onError` and `notFound` are also `defineTrelon()` options (with `notFound`'s `ctx` inferred directly from `context`), covered in [Error Handling](/docs/guides/responses/error-handling).
 
 ---
 
 ## Complete Example
 
 ```ts title="src/server.ts"
-import { defineTrelonServer } from "@trelon/router/server";
+import { defineTrelon } from "@trelon/router/server";
 
 import { routeManifest } from "./.trelon/routes.gen.js";
 import { context } from "./context.js";
 
-export default defineTrelonServer(routeManifest, {
+declare module "@trelon/router" {
+  interface RouterRegister {
+    AppContext: typeof context.$Infer;
+  }
+}
+
+export default defineTrelon(routeManifest, {
   basePath: "/api",
   context,
   onError: (error) => {

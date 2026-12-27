@@ -2,7 +2,7 @@ import type { Context } from "hono";
 
 import type { MiddlewareArgs, TrelonRequest } from "../types.js";
 
-/** Internal runtime context bag shared between `defineTrelonServer`, `pipeline`, and `layout`. */
+/** Internal runtime context bag shared between `defineTrelon`, `pipeline`, and `layout`. */
 export interface InternalRequestContext {
   context?: Context | undefined;
   state: Record<string, unknown>;

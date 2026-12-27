@@ -91,7 +91,7 @@ describe.concurrent(
       const routesDir = join(tempDir, "src", "routes");
       mkdirSync(join(routesDir, "admin"), { recursive: true });
 
-      // 1. src/context.ts with createContext
+      // 1. src/context.ts with createContext + RouterRegister augmentation in src/server.ts
       writeFileSync(
         join(tempDir, "src", "context.ts"),
         `import { createContext } from "@trelon/router";
@@ -99,6 +99,16 @@ export const context = createContext({
   boot: async () => ({ db: { findUser: (id: string) => ({ id, name: "Alice" }) } }),
   request: (_req) => ({ requestId: "req-123" }),
 });
+`,
+      );
+      writeFileSync(
+        join(tempDir, "src", "server.ts"),
+        `import type { context } from "./context.js";
+declare module "@trelon/router" {
+  interface RouterRegister {
+    AppContext: typeof context.$Infer;
+  }
+}
 `,
       );
 

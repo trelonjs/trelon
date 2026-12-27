@@ -139,7 +139,7 @@ validate  ⇔  the route declares .returns()
 ```
 
 A mismatch raises `ResponseValidationError` → `500`, bypassing `onError`. Turn it off with
-`defineTrelonServer(routeManifest, { response: { validate: false } })`. Production is a hard gate; forcing `validate: true`
+`defineTrelon(routeManifest, { response: { validate: false } })`. Production is a hard gate; forcing `validate: true`
 there does nothing.
 
 Declare `.returns()` for every status the handler can return. It is the cheapest documentation in the
@@ -161,14 +161,14 @@ codebase and it is checked by `tsc`.
 
 ```ts title="src/server.ts"
 import { internalServerError, notFound } from "@trelon/router/reply";
-import { defineTrelonServer } from "@trelon/router/server";
+import { defineTrelon } from "@trelon/router/server";
 
 import { routeManifest } from "./.trelon/routes.gen.js";
 import { context } from "./context.js";
 
 export class ReportNotFoundError extends Error {}
 
-export default defineTrelonServer(routeManifest, {
+export default defineTrelon(routeManifest, {
   context,
   onError: (error, req) => {
     if (error instanceof ReportNotFoundError) return notFound({ message: error.message });

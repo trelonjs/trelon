@@ -4,7 +4,7 @@ import type { Context } from "hono";
 
 import { UnsupportedMediaTypeError } from "../shared/media.js";
 import { ResponseValidationError, ValidationError } from "../shared/schema.js";
-import type { MiddlewareHandler, TrelonRequest } from "../types.js";
+import type { MiddlewareHandler, Simplify, TrelonRequest } from "../types.js";
 import { createBootManager } from "./boot.js";
 import { resolveMiddlewares } from "./layout.js";
 import { createPipeline, EMPTY_SERVICES, EMPTY_STATE } from "./pipeline.js";
@@ -15,7 +15,7 @@ import {
   createTrelonRequest,
   isStaticRoutePath,
 } from "./request.js";
-import type { DefineTrelonServerOptions, RouteManifest, TrelonApp } from "./types.js";
+import type { DefineTrelonOptions, RouteManifest, TrelonApp } from "./types.js";
 import { validationErrorResponse } from "./validation.js";
 
 export const TRELON_BASE_PATH = Symbol.for("trelon.basePath");
@@ -35,10 +35,10 @@ function withMiddlewareRequest(handler: MiddlewareHandler, mountPath: string): M
   };
 }
 
-export function defineTrelonServer<
+export function defineTrelon<
   TBoot extends Record<string, unknown> = {},
   TRequest extends Record<string, unknown> = {},
->(manifest: RouteManifest, options: DefineTrelonServerOptions<TBoot, TRequest> = {}): TrelonApp {
+>(manifest: RouteManifest, options: DefineTrelonOptions<TBoot, TRequest> = {}): TrelonApp {
   const basePath = normalizeBasePath(options.basePath);
   const app = new Hono();
   const contextDef = options.context;
@@ -183,7 +183,7 @@ export function defineTrelonServer<
     const notFoundHandler = async (c: Context) => {
       const req = createTrelonRequest(c);
       const ctx = resolveContextSync(c) ?? (await resolveContext(c, req));
-      return await customNotFound({ req, ctx: ctx as never });
+      return await customNotFound({ req, ctx: ctx as unknown as Simplify<TBoot & TRequest> });
     };
 
     if (basePath) {

@@ -16,14 +16,13 @@ import { vfs } from "./vfs";
 
 /**
  * routes live at `/routes`, the manifest is generated to `/.trelon/routes.gen.ts`,
- * context lives at `/context.ts`, and server entry lives at `/server.ts`.
+ * and server entry lives at `/server.ts`.
  * Imports are emitted extension-less; the playground bundle resolver maps them to `.ts`.
  */
 export const PLAYGROUND_CONFIG: ResolvedTrelonConfig = resolveConfig({
   serverDir: "/",
   routesDir: "routes",
   outputDir: ".trelon",
-  context: "context.ts",
   server: "server.ts",
   extension: false,
 });

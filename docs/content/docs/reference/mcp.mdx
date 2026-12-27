@@ -35,13 +35,13 @@ Mount `serveMcp()` directly in `src/server.ts` so every runtime option (includin
 
 ```ts title="src/server.ts"
 import { serveMcp } from "@trelon/mcp/runtime";
-import { defineTrelonServer } from "@trelon/router/server";
+import { defineTrelon } from "@trelon/router/server";
 
 import openapiPlugin from "./.trelon/openapi.gen.js";
 import { routeManifest } from "./.trelon/routes.gen.js";
 import { context } from "./context.js";
 
-export default defineTrelonServer(routeManifest, {
+export default defineTrelon(routeManifest, {
   context,
   plugins: [
     openapiPlugin(),
@@ -105,7 +105,7 @@ export default defineTrelonServer(routeManifest, {
   }}
 />
 
-Because `defineTrelonServer()` passes `manifest` on `TrelonRuntimePluginContext`, `serveMcp()` inspects your live `routeManifest` with no extra generated artifact and no circular imports.
+Because `defineTrelon()` passes `manifest` on `TrelonRuntimePluginContext`, `serveMcp()` inspects your live `routeManifest` with no extra generated artifact and no circular imports.
 
 ---
 
@@ -312,12 +312,12 @@ Use `@trelon/mcp/runtime` when you need runtime callbacks (`filter`, dynamic `he
 
 ```ts
 import { serveMcp } from "@trelon/mcp/runtime";
-import { defineTrelonServer } from "@trelon/router/server";
+import { defineTrelon } from "@trelon/router/server";
 
 import { routeManifest } from "./.trelon/routes.gen.js";
 import { context } from "./context.js";
 
-export default defineTrelonServer(routeManifest, {
+export default defineTrelon(routeManifest, {
   context,
   plugins: [
     serveMcp({
@@ -396,7 +396,8 @@ Register Trelon routes on any `McpServer` instance (for example, alongside custo
 import { McpServer } from "@modelcontextprotocol/server";
 import { McpRegistrar } from "@trelon/mcp/runtime";
 
-import { app, routeManifest } from "./.trelon/routes.gen.js";
+import { routeManifest } from "./.trelon/routes.gen.js";
+import app from "./server.js";
 
 const registrar = new McpRegistrar(routeManifest, {
   dispatch: (request) => app.fetch(request),

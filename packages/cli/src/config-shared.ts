@@ -31,7 +31,6 @@ export interface TrelonConfig {
   serverDir?: string | undefined;
   routesDir?: string | undefined;
   outputDir?: string | undefined;
-  context?: string | undefined;
   server?: string | undefined;
   /** Import suffix in generated code: `true` -> `.js`, `false` -> none, string -> custom. */
   extension?: boolean | string | undefined;
@@ -44,7 +43,6 @@ export interface ResolvedTrelonConfig {
   serverDir: string;
   routesDir: string;
   outputDir: string;
-  context: string;
   server: string;
   importExt: string;
   plugins: readonly TrelonBuildPlugin[];
@@ -55,7 +53,6 @@ export interface TrelonPaths {
   serverDir: string;
   routesDir: string;
   outputDir: string;
-  contextFile: string;
   serverFile: string;
   manifestFile: string;
 }
@@ -75,7 +72,6 @@ export function resolveConfig(raw: TrelonConfig = {}, configFile?: string): Reso
     serverDir: raw.serverDir ?? "src",
     routesDir: raw.routesDir ?? "routes",
     outputDir: raw.outputDir ?? ".trelon",
-    context: raw.context ?? "context.ts",
     server: raw.server ?? "server.ts",
     importExt: toImportExt(raw.extension),
     plugins: raw.plugins ?? [],
@@ -83,7 +79,7 @@ export function resolveConfig(raw: TrelonConfig = {}, configFile?: string): Reso
   };
 }
 
-/** `routesDir`, `outputDir`, `context` and `server` are relative to `serverDir` (absolute paths are kept). */
+/** `routesDir`, `outputDir`, and `server` are relative to `serverDir` (absolute paths are kept). */
 export function resolvePaths(
   config: ResolvedTrelonConfig,
   cwd: string = process.cwd(),
@@ -94,7 +90,6 @@ export function resolvePaths(
     serverDir: resolve(cwd, config.serverDir),
     routesDir: inServerDir(config.routesDir),
     outputDir,
-    contextFile: inServerDir(config.context),
     serverFile: inServerDir(config.server),
     manifestFile: resolve(outputDir, "routes.gen.ts"),
   };

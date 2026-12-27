@@ -16,12 +16,12 @@ Mount `serveMcp()` directly in `src/server.ts` to expose an MCP Streamable HTTP 
 
 ```ts
 import { serveMcp } from "@trelon/mcp/runtime";
-import { defineTrelonServer } from "@trelon/router/server";
+import { defineTrelon } from "@trelon/router/server";
 
 import { routeManifest } from "./.trelon/routes.gen.js";
 import { context } from "./context.js";
 
-export default defineTrelonServer(routeManifest, {
+export default defineTrelon(routeManifest, {
   context,
   plugins: [
     serveMcp({

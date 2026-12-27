@@ -45,7 +45,7 @@ const FLOW_STEPS: FlowStep[] = [
     icon: Globe,
     tone: "blue",
     description:
-      "@trelon/plugin and @trelon/cli emit a static route manifest into routes.gen.ts. defineTrelonServer() registers composed handlers on a Hono TrelonApp once; each request is served via the Web fetch API with no filesystem routing at runtime.",
+      "@trelon/plugin and @trelon/cli emit a static route manifest into routes.gen.ts. defineTrelon() registers composed handlers on a Hono TrelonApp once; each request is served via the Web fetch API with no filesystem routing at runtime.",
     details: [
       {
         label: "Generated Manifest",
@@ -60,7 +60,7 @@ const FLOW_STEPS: FlowStep[] = [
     ],
     codeSnippet: {
       filename: "src/server.ts",
-      code: `export default defineTrelonServer(routeManifest, { context })\n\n// Per request (any host):\nconst response = await app.fetch(request)`,
+      code: `export default defineTrelon(routeManifest, { context })\n\n// Per request (any host):\nconst response = await app.fetch(request)`,
     },
   },
   {
@@ -71,7 +71,7 @@ const FLOW_STEPS: FlowStep[] = [
     icon: Database,
     tone: "indigo",
     description:
-      "defineTrelonServer() attaches createContext() boot singletons (db, logger) and per-request fields (requestId). The runtime merges them into ctx for every composed handler.",
+      "defineTrelon() attaches createContext() boot singletons (db, logger) and per-request fields (requestId). The runtime merges them into ctx for every composed handler.",
     details: [
       { label: "Boot Scope", value: "Evaluated once at startup — pools, clients, config" },
       { label: "Request Scope", value: "Evaluated per request — IDs, tracing, tenancy" },
@@ -124,7 +124,7 @@ const FLOW_STEPS: FlowStep[] = [
       },
       {
         label: "Error Handling",
-        value: "Structured 422 envelope (bypasses defineTrelonServer() onError)",
+        value: "Structured 422 envelope (bypasses defineTrelon() onError)",
       },
     ],
     codeSnippet: {

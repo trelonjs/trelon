@@ -34,17 +34,33 @@ export default defineConfig({
 2. **Create `src/server/server.ts` with `basePath: "/api"`:**
 
 ```ts title="src/server/server.ts"
-import { defineTrelonServer } from "@trelon/router/server";
+import { defineTrelon } from "@trelon/router/server";
 import { routeManifest } from "./.trelon/routes.gen.js";
 import { context } from "./context.js";
 
-export default defineTrelonServer(routeManifest, {
+export default defineTrelon(routeManifest, {
   context,
   basePath: "/api",
 });
 ```
 
-No `src/routes/api/$.tsx` catch-all route is needed — `@trelon/plugin/vite` routes `/api` requests directly to `src/server/server.ts` in both standalone and Nitro modes while delegating all other requests to TanStack Start's SSR entry.
+3. **Mount the catch-all API route at `src/routes/api/$.tsx`:**
+
+```tsx title="src/routes/api/$.tsx"
+import { createFileRoute } from "@tanstack/react-router";
+
+import app from "../../server/server";
+
+export const Route = createFileRoute("/api/$")({
+  server: {
+    handlers: {
+      ANY: ({ request }) => app.fetch(request),
+    },
+  },
+});
+```
+
+`@trelon/plugin/vite` automatically detects TanStack Start (or pass `mode: "codegen"` explicitly) and stays in pure codegen mode — it generates `routes.gen.ts` without interfering with TanStack Start's dev server, SSR, build, preview, or Nitro setup. `src/routes/api/$.tsx` forwards every HTTP verb under `/api` straight to `app.fetch(request)`.
 
 ---
 

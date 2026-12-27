@@ -1,15 +1,15 @@
 ---
 title: Error Handling
-description: "Customize 422 ValidationError envelopes in middleware try/catch, and handle unhandled crashes and 404s with defineTrelonServer()'s onError and notFound options."
+description: "Customize 422 ValidationError envelopes in middleware try/catch, and handle unhandled crashes and 404s with defineTrelon()'s onError and notFound options."
 icon: Bug
 ---
 
 import { Callout } from "fumadocs-ui/components/callout";
 import { Card, Cards } from "fumadocs-ui/components/card";
 
-Trelon separates **protocol/validation errors** (handled automatically or in middleware) from **unhandled runtime errors** (caught by `defineTrelonServer()`'s `onError`).
+Trelon separates **protocol/validation errors** (handled automatically or in middleware) from **unhandled runtime errors** (caught by `defineTrelon()`'s `onError`).
 
-Three of the options on this page — `onError`, `notFound`, and `response.validate` — live on `defineTrelonServer()` in [Application](/docs/guides/getting-started/application). This page covers how they behave.
+Three of the options on this page — `onError`, `notFound`, and `response.validate` — live on `defineTrelon()` in [Application](/docs/guides/getting-started/application). This page covers how they behave.
 
 ---
 
@@ -64,17 +64,17 @@ export default t.layout("/*").use(async ({ ctx }, next) => {
 
 ## 3. Global `onError` and `notFound`
 
-Configure `onError: (error, req) => Response` and `notFound: ({ req, ctx }) => Response` on `defineTrelonServer()` in `src/server.ts`:
+Configure `onError: (error, req) => Response` and `notFound: ({ req, ctx }) => Response` on `defineTrelon()` in `src/server.ts`:
 
 ```ts title="src/server.ts"
 import { internalServerError, notFound } from "@trelon/router/reply";
-import { defineTrelonServer } from "@trelon/router/server";
+import { defineTrelon } from "@trelon/router/server";
 import { routeManifest } from "./.trelon/routes.gen.js";
 import { context } from "./context.js";
 
 export class DomainNotFoundError extends Error {}
 
-export default defineTrelonServer(routeManifest, {
+export default defineTrelon(routeManifest, {
   context,
   onError(error, req) {
     if (error instanceof DomainNotFoundError) {
@@ -121,6 +121,6 @@ reading `.message`; under `strict`, bare `error.message` is a type error.
   <Card
     title="Application"
     href="/docs/guides/getting-started/application"
-    description="Where onError and notFound are configured on defineTrelonServer()."
+    description="Where onError and notFound are configured on defineTrelon()."
   />
 </Cards>

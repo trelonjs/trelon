@@ -9,7 +9,7 @@ export function createContext<
   return {
     kind: "context",
     ...options,
-  };
+  } as ContextDefinition<TBoot, TRequest>;
 }
 
 /**

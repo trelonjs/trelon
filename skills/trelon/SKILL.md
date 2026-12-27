@@ -24,7 +24,7 @@ Follow these steps in sequence. Each step ends on a checkable completion criteri
      [structure.md](references/structure.md).
 
 3. **Generate the route manifest**: run `pnpm exec trelon generate` (or start `pnpm dev`).
-   - _Criterion_: `${serverDir}/.trelon/routes.gen.ts` exists and exports pure `routeManifest` and `RouterRegister` types.
+   - _Criterion_: `${serverDir}/.trelon/routes.gen.ts` exists and exports pure `routeManifest` and route/layout `RouterRegister` types (`LayoutTree`, `LayoutHierarchy`, `RouteByPathMethod`, `RoutePath`).
 
 4. **Write routes, layouts, and middleware**: verb endpoints (`.get.ts`, `.post.ts`), layouts (`$.ts`,
    `admin.ts`, `_group.ts`), extracted middleware in `middleware/`.
@@ -94,8 +94,8 @@ When the request matches a branch, read its reference.
    - `...services`: live helpers injected with `next.provide(...)` (for example `{ cookies }`).
 
 6. **Server entry and manifest**:
-   - Put `context` in `${serverDir}/context.ts` and export `defineTrelonServer(routeManifest, { context, basePath, plugins, notFound, onError })` as default from `${serverDir}/server.ts`.
-   - `${serverDir}/.trelon/routes.gen.ts` is a pure data and type manifest (no app instantiation, zero circular imports). Import `app` from `${serverDir}/server.js` in framework routes and tests.
+   - Put `context` in `${serverDir}/context.ts`, export `defineTrelon(routeManifest, { context, basePath, plugins, notFound, onError })` as default from `${serverDir}/server.ts`, and register `AppContext` there via `declare module "@trelon/router" { interface RouterRegister { AppContext: typeof context.$Infer; } }`.
+   - `${serverDir}/.trelon/routes.gen.ts` is a pure route/layout data and type manifest (no app instantiation, no `AppContext`, no `context.ts` import, zero circular imports). Import `app` from `${serverDir}/server.js` in framework routes and tests.
 
 ## Documentation Map
 

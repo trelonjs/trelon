@@ -136,11 +136,11 @@ for routes that opted into `.returns()`. Production is a hard gate in the runtim
 To silence it in development or staging, turn it off explicitly:
 
 ```ts title="src/server.ts"
-import { defineTrelonServer } from "@trelon/router/server";
+import { defineTrelon } from "@trelon/router/server";
 import { routeManifest } from "./.trelon/routes.gen.js";
 import { context } from "./context.js";
 
-export default defineTrelonServer(routeManifest, {
+export default defineTrelon(routeManifest, {
   context,
   response: { validate: false },
 });

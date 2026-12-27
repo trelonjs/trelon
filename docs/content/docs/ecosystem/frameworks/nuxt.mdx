@@ -33,11 +33,11 @@ export default defineNuxtConfig({
 2. **Create `api/server.ts` with `basePath: "/api"`:**
 
 ```ts title="api/server.ts"
-import { defineTrelonServer } from "@trelon/router/server";
+import { defineTrelon } from "@trelon/router/server";
 import { routeManifest } from "./.trelon/routes.gen";
 import { context } from "./context";
 
-export default defineTrelonServer(routeManifest, {
+export default defineTrelon(routeManifest, {
   context,
   basePath: "/api",
 });

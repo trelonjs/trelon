@@ -22,7 +22,6 @@ describe("cli config", () => {
       serverDir: "src",
       routesDir: "routes",
       outputDir: ".trelon",
-      context: "context.ts",
       server: "server.ts",
       importExt: ".js",
       plugins: [],
@@ -44,7 +43,6 @@ describe("cli config", () => {
       serverDir: "src",
       routesDir: "routes",
       outputDir: ".trelon",
-      context: "context.ts",
       server: "server.ts",
       importExt: ".js",
       plugins: [],
@@ -89,7 +87,6 @@ describe("cli config", () => {
         serverDir: join(tempDir, "src"),
         routesDir: join(tempDir, "src", "routes"),
         outputDir: join(tempDir, "src", ".trelon"),
-        contextFile: join(tempDir, "src", "context.ts"),
         serverFile: join(tempDir, "src", "server.ts"),
         manifestFile: join(tempDir, "src", ".trelon", "routes.gen.ts"),
       });
@@ -101,7 +98,6 @@ describe("cli config", () => {
         resolveConfig({
           routesDir: "D:\\custom\\routes",
           outputDir: "gen\\out",
-          context: "D:\\custom\\context.ts",
           server: "D:\\custom\\server.ts",
         }),
         cwd,
@@ -109,7 +105,6 @@ describe("cli config", () => {
 
       expect(paths.routesDir).toBe("D:/custom/routes");
       expect(paths.outputDir).toBe("C:/Users/alice/project/src/gen/out");
-      expect(paths.contextFile).toBe("D:/custom/context.ts");
       expect(paths.serverFile).toBe("D:/custom/server.ts");
     });
   });

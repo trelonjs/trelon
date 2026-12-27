@@ -172,6 +172,7 @@ export async function scaffoldProject(options: ScaffoldOptions): Promise<Scaffol
 
   const { serverDir } = scaffold;
   const basePath = isApiOnly ? undefined : UI_API_BASE_PATH;
+  const testBasePath = host || !isApiOnly ? UI_API_BASE_PATH : undefined;
   await trackedWrite(
     "trelon.config.ts",
     trelonConfigTemplate(serverDir, framework.extensionlessImports),
@@ -193,10 +194,11 @@ export async function scaffoldProject(options: ScaffoldOptions): Promise<Scaffol
     indexTestFile,
     indexTestTemplate({
       serverImport: relativeImport(indexTestFile, `${serverDir}/server.js`),
-      basePath,
+      basePath: testBasePath,
+      useFetch: Boolean(host),
       expectedMessage: scaffold.validator
         ? "Hello, Trelon!"
-        : `Welcome to Trelon! ${basePath ?? "/"}`,
+        : `Welcome to Trelon! ${testBasePath ?? "/"}`,
     }),
   );
 

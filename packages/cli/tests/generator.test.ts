@@ -111,12 +111,12 @@ describe("manifest codegen", () => {
     expect(gen2.manifestWritten).toBe(false);
   });
 
-  it("emits pure routes.gen.ts extracting AppContext from src/context.ts", () => {
+  it("emits pure routes.gen.ts with no AppContext or context import", () => {
     const routesDir = join(tempDir, "src", "routes");
     mkdirSync(routesDir, { recursive: true });
     mkdirSync(join(tempDir, "src"), { recursive: true });
 
-    // Write src/context.ts
+    // Write src/context.ts to prove the generator ignores it completely
     writeFileSync(
       join(tempDir, "src", "context.ts"),
       `import { createContext } from "@trelon/router";
@@ -155,10 +155,6 @@ export const context = createContext({
     mkdirSync(join(tempDir, "src"), { recursive: true });
 
     writeFileSync(
-      join(tempDir, "src", "context.ts"),
-      'import { createContext } from "@trelon/router";\nexport const context = createContext({});',
-    );
-    writeFileSync(
       join(routesDir, "hello.get.ts"),
       'import { t } from "@trelon/router";\nexport default t.get("/hello").handler(() => new Response("hello"));',
     );
@@ -171,25 +167,21 @@ export const context = createContext({
 
     // 1. extension: true (default -> .js)
     const genDefault = generateManifest(scanResult, resolveConfig({ extension: true }), tempDir);
-    expect(genDefault.content).toContain('import type { context } from "../context.js";');
     expect(genDefault.content).toContain('import layout_0 from "../routes/$.js";');
     expect(genDefault.content).toContain('import route_0 from "../routes/hello.get.js";');
 
     // 2. extension: false (no extension)
     const genNoExt = generateManifest(scanResult, resolveConfig({ extension: false }), tempDir);
-    expect(genNoExt.content).toContain('import type { context } from "../context";');
     expect(genNoExt.content).toContain('import layout_0 from "../routes/$";');
     expect(genNoExt.content).toContain('import route_0 from "../routes/hello.get";');
 
     // 3. extension: "mjs"
     const genMjs = generateManifest(scanResult, resolveConfig({ extension: "mjs" }), tempDir);
-    expect(genMjs.content).toContain('import type { context } from "../context.mjs";');
     expect(genMjs.content).toContain('import layout_0 from "../routes/$.mjs";');
     expect(genMjs.content).toContain('import route_0 from "../routes/hello.get.mjs";');
 
     // 4. extension: ".ts"
     const genTs = generateManifest(scanResult, resolveConfig({ extension: ".ts" }), tempDir);
-    expect(genTs.content).toContain('import type { context } from "../context.ts";');
     expect(genTs.content).toContain('import layout_0 from "../routes/$.ts";');
     expect(genTs.content).toContain('import route_0 from "../routes/hello.get.ts";');
   });
@@ -334,7 +326,7 @@ export const context = createContext({
     expectCompact(manifestCode, "RoutePath: keyof typeof routeLayouts;");
   });
 
-  it("emits empty AppContext when context.ts is absent without auto-scaffolding", () => {
+  it("does not emit AppContext or auto-scaffold context.ts or trelon.ts", () => {
     const routesDir = join(tempDir, "src", "routes");
     mkdirSync(routesDir, { recursive: true });
     writeFileSync(
@@ -346,9 +338,10 @@ export const context = createContext({
 
     expect(existsSync(join(tempDir, "src", "trelon.ts"))).toBe(false);
     expect(existsSync(join(tempDir, "src", "context.ts"))).toBe(false);
-    expect(result?.generateResult.content).toContain("AppContext: {};");
+    expect(result?.generateResult.content).not.toContain("AppContext");
+    expect(result?.generateResult.content).not.toContain("context");
     expect(result?.generateResult.content).not.toContain("createTrelonApp");
-    expect(result?.generateResult.content).not.toContain("defineTrelonServer");
+    expect(result?.generateResult.content).not.toContain("defineTrelon");
   });
 
   it("warns and leaves the manifest alone when the routes directory is missing", () => {

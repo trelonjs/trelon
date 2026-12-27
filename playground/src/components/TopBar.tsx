@@ -215,7 +215,7 @@ export function TopBar({
       {/* Right: Actions */}
       <div className="flex items-center gap-1">
         {oversizedUrl && (
-          <ActionTooltip label="Project exceeds 8 KB URL share limit; saved locally">
+          <ActionTooltip label="Project exceeds 8 KB URL share limit; trim files to share">
             <span className="mr-1 inline-flex items-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-1 text-[11px] font-medium text-amber-600 dark:text-amber-400">
               <AlertTriangle className="size-3.5" />
               <span className="hidden md:inline">Large project</span>

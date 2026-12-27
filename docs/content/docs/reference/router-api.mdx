@@ -1,6 +1,6 @@
 ---
 title: "@trelon/router"
-description: "Complete API reference for @trelon/router: defineTrelonServer, createContext, fluent RouteBuilder chaining, reply helpers, stream helpers, and core types."
+description: "Complete API reference for @trelon/router: defineTrelon, createContext, fluent RouteBuilder chaining, reply helpers, stream helpers, and core types."
 icon: Code
 ---
 
@@ -14,26 +14,32 @@ The `@trelon/router` package is the core routing and context engine of the Trelo
 
 ## Core Functions
 
-### `defineTrelonServer(manifest, options?)`
+### `defineTrelon(manifest, options?)`
 
 Lives in `@trelon/router/server`. Takes the pure generated `routeManifest` and server options (`basePath`, `context`, `response`, `plugins`, `notFound`, `onError`) and returns a runnable Hono app (`TrelonApp`). `notFound`'s `{ req, ctx }` is automatically typed from `options.context`.
 
 ```ts
-import { defineTrelonServer } from "@trelon/router/server";
+import { defineTrelon } from "@trelon/router/server";
 
-function defineTrelonServer<
+function defineTrelon<
   TBoot extends Record<string, unknown> = {},
   TRequest extends Record<string, unknown> = {},
->(manifest: RouteManifest, options?: DefineTrelonServerOptions<TBoot, TRequest>): TrelonApp;
+>(manifest: RouteManifest, options?: DefineTrelonOptions<TBoot, TRequest>): TrelonApp;
 ```
 
 ```ts title="src/server.ts"
-import { defineTrelonServer } from "@trelon/router/server";
+import { defineTrelon } from "@trelon/router/server";
 
 import { routeManifest } from "./.trelon/routes.gen.js";
 import { context } from "./context.js";
 
-export default defineTrelonServer(routeManifest, {
+declare module "@trelon/router" {
+  interface RouterRegister {
+    AppContext: typeof context.$Infer;
+  }
+}
+
+export default defineTrelon(routeManifest, {
   basePath: "/api",
   context,
   onError: (error, req) => {
@@ -45,7 +51,7 @@ export default defineTrelonServer(routeManifest, {
 });
 ```
 
-#### `DefineTrelonServerOptions`
+#### `DefineTrelonOptions`
 
 <TypeTable
   type={{
@@ -87,11 +93,11 @@ export default defineTrelonServer(routeManifest, {
 
 ```ts title="tests/orders.test.ts"
 import { createContext } from "@trelon/router";
-import { defineTrelonServer } from "@trelon/router/server";
+import { defineTrelon } from "@trelon/router/server";
 
 import { routeManifest } from "../src/.trelon/routes.gen.js";
 
-const app = defineTrelonServer(routeManifest, {
+const app = defineTrelon(routeManifest, {
   context: createContext({ boot: () => ({ db: stubDb }) }),
 });
 ```
@@ -123,6 +129,16 @@ function createContext<TBoot, TReq>(definition: {
     },
   }}
 />
+
+The returned `ContextDefinition` exposes the combined context type via `context.$Infer` (`Simplify<TBoot & TRequest>`). Register it in `src/server.ts` so routes and layouts infer `ctx` ambiently:
+
+```ts title="src/server.ts"
+declare module "@trelon/router" {
+  interface RouterRegister {
+    AppContext: typeof context.$Infer;
+  }
+}
+```
 
 ---
 
@@ -405,8 +421,6 @@ import type {
   RouterRegister,
   StandardSchemaV1,
   StatusCode,
-  TrelonAppOptions,
-  TrelonDefinition,
   TrelonHeaders,
   TrelonMetaEntry,
   TrelonRequest,

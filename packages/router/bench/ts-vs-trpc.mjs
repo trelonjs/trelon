@@ -290,8 +290,7 @@ export default t.delete("${prefix}/:id").params(paramsSchema)${returnsSuffix}.ha
 
   writeFileSync(
     path.join(dir, "routes.gen.ts"),
-    `import type { InferContext } from "@trelon/router";
-import type { context } from "./context.js";
+    `import type { context } from "./context.js";
 import layout_0 from "./routes/root-layout.js";
 import layout_1 from "./routes/org-layout.js";
 ${routeImports.join("\n")}
@@ -321,7 +320,7 @@ export type AppManifest = RouteManifest;
 
 declare module "@trelon/router" {
   interface RouterRegister {
-    AppContext: InferContext<typeof context>;
+    AppContext: typeof context.$Infer;
     LayoutTree: {
       "/*": typeof layout_0;
       "/org/*": typeof layout_1;

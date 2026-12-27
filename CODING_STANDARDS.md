@@ -39,9 +39,8 @@ Write code that is short, expressive, and reads like plain English prose:
 - Use explicit `.js` extensions on relative imports inside `packages/*/src` and `packages/*/tests`.
 - Prefer `import type` / inline `type` modifiers (enforced by `verbatimModuleSyntax`).
 - Keep `@trelon/router` subpath boundaries intact:
-  - `@trelon/router` (root): builders, `defineTrelon`, `createContext`, `hono`, error classes, and types. Never import server runtime code here.
-  - `@trelon/router/server`: `createTrelonApp` and runtime dispatch.
-  - `@trelon/router/server/serve` and `@trelon/router/server/serve/node`: Fetch and Node host pass-through helpers.
+  - `@trelon/router` (root): builders, `createContext`, `hono`, error classes, and types. Never import server runtime code here.
+  - `@trelon/router/server`: `defineTrelon`, `TRELON_BASE_PATH`, and runtime dispatch.
   - `@trelon/router/reply`, `@trelon/router/stream`, `@trelon/router/middleware/*`: tree-shakeable leaf helpers.
 - `@trelon/utils` is `"private": true` and stays in consumers' `devDependencies` (bundled at build time), never in runtime `dependencies`.
 - Use `"catalog:"` for shared dependency versions in `pnpm-workspace.yaml` and `"workspace:*"` for internal packages.

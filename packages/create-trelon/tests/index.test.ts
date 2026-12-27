@@ -68,8 +68,17 @@ describe("create-trelon API-only scaffolds", () => {
 
     const serverTs = readFileSync(join(targetDir, "src", "server.ts"), "utf-8");
     expect(serverTs).toContain('import { context } from "./context.js"');
-    expect(serverTs).toContain("defineTrelonServer(routeManifest");
+    expect(serverTs).toContain("defineTrelon(routeManifest");
+    expect(serverTs).toContain('declare module "@trelon/router"');
+    expect(serverTs).toContain("AppContext: typeof context.$Infer;");
     expect(serverTs).not.toContain("basePath");
+
+    const trelonConfig = readFileSync(join(targetDir, "trelon.config.ts"), "utf-8");
+    expect(trelonConfig).not.toContain("context:");
+
+    const routesGen = readFileSync(join(targetDir, "src", ".trelon", "routes.gen.ts"), "utf-8");
+    expect(routesGen).not.toContain("InferContext");
+    expect(routesGen).not.toContain("AppContext");
   });
 
   it("passes a non-default preset to Nitro without platform extras", async () => {

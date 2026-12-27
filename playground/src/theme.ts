@@ -2,31 +2,15 @@ import { useCallback, useEffect, useState } from "react";
 
 export type Theme = "dark" | "light";
 
-const STORAGE_KEY = "trelon-playground-theme";
-
-function readInitialTheme(): Theme {
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored === "light" || stored === "dark") return stored;
-  } catch {
-    // storage unavailable
-  }
-  return "dark";
-}
-
+/** Session-only: the hash is the playground's only persisted state. */
 function applyTheme(theme: Theme): void {
   const root = document.documentElement;
   if (theme === "dark") root.classList.add("dark");
   else root.classList.remove("dark");
-  try {
-    localStorage.setItem(STORAGE_KEY, theme);
-  } catch {
-    // storage unavailable
-  }
 }
 
 export function useTheme(): { theme: Theme; toggleTheme: () => void } {
-  const [theme, setTheme] = useState<Theme>(readInitialTheme);
+  const [theme, setTheme] = useState<Theme>("dark");
 
   useEffect(() => {
     applyTheme(theme);

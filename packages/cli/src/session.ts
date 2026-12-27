@@ -1,4 +1,4 @@
-import { existsSync, realpathSync } from "node:fs";
+import { realpathSync } from "node:fs";
 
 import { watch, type FSWatcher } from "chokidar";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "pathe";
@@ -42,7 +42,6 @@ function relativeInside(file: string, parent: string): string | null {
 
 export function shouldRegenerateFile(file: string, paths: TrelonPaths): boolean {
   if (relativeInside(file, paths.outputDir) !== null) return false;
-  if (relativeInside(file, paths.contextFile) !== null) return true;
   const routeRel = relativeInside(file, paths.routesDir);
   return routeRel !== null && !isIgnoredPath(routeRel);
 }
@@ -206,7 +205,7 @@ export function createManifestSession(
       .then(({ paths }) => {
         if (disposed) return undefined;
 
-        const activeWatcher = watch([paths.routesDir, paths.contextFile].filter(existsSync), {
+        const activeWatcher = watch([paths.routesDir], {
           ignoreInitial: true,
           ignored: (file) => !shouldRegenerateFile(file, paths),
           ...(watchOptions.poll ? { backend: "polling", pollingInterval: 100 } : {}),

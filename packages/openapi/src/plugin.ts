@@ -149,6 +149,7 @@ export function openapi(options: OpenApiOptions = {}): TrelonBuildPlugin {
       const request: OpenApiBuildRequest = {
         jsonFile,
         manifestFile: ctx.paths.manifestFile,
+        serverFile: ctx.paths.serverFile,
         cwd: ctx.cwd,
         pathPrefix: options.pathPrefix,
         hasOnError: options.hasOnError,

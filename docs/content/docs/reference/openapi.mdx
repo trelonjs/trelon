@@ -36,7 +36,6 @@ export default defineConfig({
   serverDir: "src",
   routesDir: "routes",
   outputDir: ".trelon",
-  context: "context.ts",
   server: "server.ts",
   plugins: [
     openapi({
@@ -434,12 +433,12 @@ any `ApiReferenceConfiguration` field through `options.scalar` (including functi
 which is pinned to the spec endpoint:
 
 ```ts title="src/server.ts"
-import { defineTrelonServer } from "@trelon/router/server";
+import { defineTrelon } from "@trelon/router/server";
 
 import openapiPlugin from "./.trelon/openapi.gen.js";
 import { routeManifest } from "./.trelon/routes.gen.js";
 
-export default defineTrelonServer(routeManifest, {
+export default defineTrelon(routeManifest, {
   basePath: "/api",
   plugins: [
     openapiPlugin({

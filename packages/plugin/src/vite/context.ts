@@ -1,10 +1,22 @@
 import { existsSync } from "node:fs";
+import type { IncomingMessage, ServerResponse } from "node:http";
 
-import { createManifestSession, formatRelativeImport, type ManifestSession } from "@trelon/cli";
-import { join, relative } from "pathe";
+import { createManifestSession, type ManifestSession } from "@trelon/cli";
+import { TRELON_BASE_PATH } from "@trelon/router/server";
+import { join } from "pathe";
+import type { ServerHandler } from "srvx";
+import { sendNodeResponse, toNodeHandler } from "srvx/node";
+import type { EnvironmentOptions, PluginOption, ResolvedConfig, UserConfig } from "vite";
 
-import { resolveServerFile, type TrelonPluginOptions } from "../core.js";
-import { emitServeShim } from "../entries.js";
+import { normalizeBasePath, type TrelonPluginOptions } from "../core.js";
+
+const META_FRAMEWORK_PLUGIN_PREFIXES = [
+  "tanstack-start",
+  "react-router",
+  "vite-plugin-sveltekit",
+  "nuxt:",
+  "astro:",
+] as const;
 
 export interface VitePluginContext {
   options: TrelonPluginOptions;
@@ -12,73 +24,159 @@ export interface VitePluginContext {
   session?: ManifestSession | undefined;
   viteCommand: "serve" | "build";
   buildGenerated: boolean;
+  usingBuildApp: boolean;
   nitroMode: boolean;
+  codegenOnly: boolean;
   clientEnabled: boolean;
-  apiOnly: boolean;
   buildOutDir: string;
-  ssrImport?: string | undefined;
-  builtServerEntries: Map<string, string>;
   invalidateDevHandler?: (() => void) | undefined;
 }
 
-export const hasNitroPlugin = (config: { plugins?: readonly unknown[] } | undefined): boolean =>
-  Boolean(
-    config?.plugins
-      ?.flat(Infinity)
-      .some((plugin) => (plugin as { name?: string } | null)?.name?.startsWith("nitro:")),
+export type NodeMiddleware = (
+  req: IncomingMessage,
+  res: ServerResponse,
+  next: (err?: unknown) => void,
+) => Promise<void>;
+
+function collectPluginNames(plugins: readonly PluginOption[] | undefined, names: string[]): void {
+  if (!plugins) return;
+  for (const plugin of plugins) {
+    if (Array.isArray(plugin)) {
+      collectPluginNames(plugin, names);
+    } else if (
+      plugin &&
+      typeof plugin === "object" &&
+      "name" in plugin &&
+      typeof plugin.name === "string"
+    ) {
+      names.push(plugin.name);
+    }
+  }
+}
+
+function getRawEnvInput(env: EnvironmentOptions | undefined): unknown {
+  return (
+    env?.build?.rolldownOptions?.input ??
+    env?.build?.rollupOptions?.input ??
+    (env?.build && "ssr" in env.build ? env.build.ssr : undefined)
   );
+}
 
-export const isServerEnv = (name: string, config: any): boolean =>
-  config?.consumer === "server" || (config?.consumer === undefined && name !== "client");
+function hasEnvInput(input: unknown): boolean {
+  if (typeof input === "string") return input.length > 0;
+  if (Array.isArray(input)) return input.length > 0;
+  return Boolean(input && typeof input === "object" && Object.keys(input).length > 0);
+}
 
-export const matchesBasePath = (pathname: string, basePath: string): boolean =>
-  pathname === basePath || pathname.startsWith(`${basePath}/`);
+function isHtmlInput(input: unknown): boolean {
+  const first = typeof input === "string" ? input : Array.isArray(input) ? input[0] : undefined;
+  return typeof first === "string" && /\.html?(?:$|\?)/i.test(first);
+}
 
-const rawEnvInput = (config: any) =>
-  config?.build?.rolldownOptions?.input ??
-  config?.build?.rollupOptions?.input ??
-  config?.build?.ssr;
+function isServerEnv(name: string, env: EnvironmentOptions | undefined): boolean {
+  return env?.consumer === "server" || (env?.consumer === undefined && name !== "client");
+}
 
-export const hasEnvInput = (config: any): boolean => {
-  const input = rawEnvInput(config);
-  return typeof input === "string"
-    ? input.length > 0
-    : Array.isArray(input)
-      ? input.length > 0
-      : Boolean(input && typeof input === "object" && Object.keys(input).length > 0);
-};
+type ViteConfigLike = UserConfig | ResolvedConfig;
 
-export function getEnvInput(config: any): string | undefined {
-  const input = rawEnvInput(config);
-  if (typeof input === "string") return input;
-  if (Array.isArray(input) && typeof input[0] === "string") return input[0];
+function hasServerEnvEntry(config: ViteConfigLike | undefined): boolean {
+  if (config?.build?.ssr) return true;
+  const envs = config?.environments;
+  if (!envs) return false;
+  return Object.entries(envs).some(([name, env]) => {
+    if (name === "trelon" || !isServerEnv(name, env)) return false;
+    const input = getRawEnvInput(env);
+    return hasEnvInput(input) && !isHtmlInput(input);
+  });
+}
+
+export function hasNitroPlugin(config: ViteConfigLike | undefined): boolean {
+  const names: string[] = [];
+  collectPluginNames(config?.plugins, names);
+  return names.some((name) => name.startsWith("nitro:"));
+}
+
+export function hasMetaFramework(config: ViteConfigLike | undefined): boolean {
+  const names: string[] = [];
+  collectPluginNames(config?.plugins, names);
+  if (
+    names.some((name) => META_FRAMEWORK_PLUGIN_PREFIXES.some((prefix) => name.startsWith(prefix)))
+  ) {
+    return true;
+  }
+  return hasServerEnvEntry(config);
+}
+
+export function hasClientEntry(root: string, config: ViteConfigLike | undefined): boolean {
+  const clientInput = getRawEnvInput(config?.environments?.client);
+  const topInput = config?.build?.rolldownOptions?.input ?? config?.build?.rollupOptions?.input;
+  return Boolean(
+    hasEnvInput(clientInput) || hasEnvInput(topInput) || existsSync(join(root, "index.html")),
+  );
+}
+
+export function matchesBasePath(pathname: string, basePath: string): boolean {
+  return pathname === basePath || pathname.startsWith(`${basePath}/`);
+}
+
+export function resolveAppBasePath(app: unknown, explicitBasePath?: string): string | undefined {
+  const normalizedExplicit = normalizeBasePath(explicitBasePath);
+  if (normalizedExplicit) return normalizedExplicit;
+  if (app && typeof app === "object" && TRELON_BASE_PATH in app) {
+    const appBase = (app as Record<symbol, unknown>)[TRELON_BASE_PATH];
+    if (typeof appBase === "string") return normalizeBasePath(appBase) || undefined;
+  }
   return undefined;
 }
 
-export const isHtmlInput = (config: any): boolean => {
-  const input = getEnvInput(config);
-  return Boolean(input && /\.html?(?:$|\?)/i.test(input));
-};
-
-export function hasClientEntry(root: string, config: any): boolean {
-  return Boolean(
-    hasEnvInput(config?.environments?.client) ||
-    hasEnvInput(config) ||
-    existsSync(join(root, "index.html")),
-  );
+function toHeaders(raw: IncomingMessage["headers"]): Headers {
+  const headers = new Headers();
+  for (const [key, value] of Object.entries(raw)) {
+    if (value === undefined) continue;
+    if (Array.isArray(value)) {
+      for (const entry of value) headers.append(key, entry);
+    } else {
+      headers.set(key, value);
+    }
+  }
+  return headers;
 }
 
-export function hasServerEnvEntry(config: any): boolean {
-  const envs = config?.environments;
-  if (!envs || typeof envs !== "object") return false;
-  return Object.entries(envs).some(
-    ([name, env]) => isServerEnv(name, env) && hasEnvInput(env) && !isHtmlInput(env),
-  );
-}
+export function createFetchMiddleware(
+  fetchFn: ServerHandler,
+  options: { basePath?: string | undefined; probeFallback: boolean },
+): NodeMiddleware {
+  const handle = toNodeHandler(fetchFn);
+  const { basePath, probeFallback } = options;
 
-export function toPosixRelative(fromDir: string, toFile: string): string {
-  const rel = relative(fromDir, toFile).replaceAll("\\", "/");
-  return rel.startsWith(".") ? rel : `./${rel}`;
+  return async (req, res, next) => {
+    if (basePath) {
+      const pathname = (req.url ?? "/").split("?")[0] ?? "/";
+      if (!matchesBasePath(pathname, basePath)) {
+        next();
+        return;
+      }
+      await handle(req, res);
+      return;
+    }
+
+    if (probeFallback && (req.method === "GET" || req.method === "HEAD")) {
+      const response = await fetchFn(
+        new Request(`http://${req.headers.host ?? "localhost"}${req.url ?? "/"}`, {
+          method: req.method,
+          headers: toHeaders(req.headers),
+        }),
+      );
+      if (response.status === 404) {
+        next();
+        return;
+      }
+      await sendNodeResponse(res, response);
+      return;
+    }
+
+    await handle(req, res);
+  };
 }
 
 export const getSession = (ctx: VitePluginContext): ManifestSession =>
@@ -88,20 +186,4 @@ export async function disposeSession(ctx: VitePluginContext): Promise<void> {
   const active = ctx.session;
   ctx.session = undefined;
   await active?.dispose();
-}
-
-export async function emitShim(
-  ctx: VitePluginContext,
-  overrides: { staticClient?: boolean; ssrEntry?: string | undefined; spaHtml?: boolean } = {},
-): Promise<string> {
-  const { config, paths } = await getSession(ctx).load();
-  const shimPath = join(paths.outputDir, "serve.ts");
-  const serverFile = resolveServerFile(paths, ctx.root, ctx.options);
-  emitServeShim(shimPath, formatRelativeImport(paths.outputDir, serverFile, config.importExt), {
-    staticClient: overrides.staticClient ?? ctx.clientEnabled,
-    ssrEntry: overrides.ssrEntry,
-    spaHtml: overrides.spaHtml,
-    basePath: ctx.options.basePath,
-  });
-  return shimPath;
 }

@@ -7,7 +7,7 @@ icon: Globe
 import { Callout } from "fumadocs-ui/components/callout";
 import { Tab, Tabs } from "fumadocs-ui/components/tabs";
 
-Trelon compiles to a standard Web Fetch `app`. You can run it as a pure Vite standalone build or target any cloud platform via **Nitro** presets with zero application code changes.
+Trelon compiles to a standard Web Fetch `app`. You can run it with a plain Vite build and `srvx`, or target any cloud platform via **Nitro** presets with zero application code changes.
 
 ---
 
@@ -15,18 +15,20 @@ Trelon compiles to a standard Web Fetch `app`. You can run it as a pure Vite sta
 
 There are three ways to ship a Trelon server. Pick one per project.
 
-| Mode                    | What it produces                                                                               | How to set it up                                                                                     |
-| :---------------------- | :--------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------- |
-| **Nitro preset**        | A platform-specific bundle in `.output/` (default: `node-server`)                              | `--preset <name>`, e.g. `--preset cloudflare-module`                                                 |
-| **Vite standalone**     | A self-contained Node entry from `@trelon/plugin/vite`, no Nitro                               | [Manual installation](/docs/ecosystem/manual-installation) or remove `nitro()` from `vite.config.ts` |
-| **Fullstack framework** | The API is mounted as a route inside Next.js, Nuxt, SvelteKit, React Router, or TanStack Start | The framework's own build command                                                                    |
+| Mode                    | What it produces                                                                                           | How to set it up                                                                              |
+| :---------------------- | :--------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------- |
+| **Plain Vite + `srvx`** | `dist/server/index.mjs` (plus `dist/client/` for SPAs), no Nitro                                           | `plugins: [trelon()]` or `[trelon(), react()]` — run with `srvx --prod dist/server/index.mjs` |
+| **Nitro preset**        | A platform-specific bundle in `.output/` (default: `node-server`)                                          | `plugins: [trelon(), nitro()]` + `--preset <name>`, e.g. `--preset cloudflare-module`         |
+| **Fullstack framework** | Pure codegen mode; API mounted as a route inside Next.js, Nuxt, SvelteKit, React Router, or TanStack Start | The framework's own build command and catch-all API route                                     |
 
-<Callout type="info" title="Default target is Nitro node-server">
-  `create-trelon` always installs Nitro for standalone and Vite SPA projects, defaulting to
-  `node-server` (labeled **None (Node.js)** in the interactive prompt). There is no `--preset none`
-  opt-out; to build with plain Vite without Nitro, remove `nitro.config.ts` and `nitro()` from
-  `vite.config.ts` after scaffolding, or use [manual
-  installation](/docs/ecosystem/manual-installation).
+<Callout type="info" title="Non-Nitro Vite builds">
+  Plain Vite builds emit a pure Fetch handler at `dist/server/index.mjs` (no Nitro required):
+
+- **API-only**: `srvx --prod dist/server/index.mjs` (or `bun dist/server/index.mjs` on Bun)
+- **Vite SPA**: `srvx --prod --static ../client dist/server/index.mjs` (with an optional SPA `index.html` fallback in `src/server/server.ts` for client-side deep links)
+
+With Nitro, Trelon registers a lightweight `basePath`-scoped Nitro middleware handler so Nitro handles static assets, SPA fallback, and platform presets.
+
 </Callout>
 
 ---
@@ -185,7 +187,7 @@ Prefer the `bun` preset over running `node-server` output on Bun: it targets Bun
 
 ## 6. Fullstack Framework Deployments
 
-When Trelon is mounted inside a fullstack framework, the framework's adapter owns deployment — do **not** add a standalone `nitro.config.ts`.
+When Trelon is mounted inside a fullstack framework, `@trelon/plugin/vite` stays in pure codegen mode (auto-detected, or explicit `mode: "codegen"`) and the framework's adapter owns dev, SSR, build, preview, and deployment — do **not** add a standalone `nitro.config.ts`.
 
 | Framework          | Deploy target              | API route file                        |
 | :----------------- | :------------------------- | :------------------------------------ |

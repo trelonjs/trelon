@@ -1,6 +1,6 @@
 # Trelon Bun App
 
-A high-performance Trelon application built for the **Bun** runtime using Nitro's native `bun` preset.
+A high-performance Trelon application built for the **Bun** runtime.
 
 ## Development
 
@@ -18,5 +18,5 @@ pnpm build
 
 ```bash
 pnpm start
-# or: bun .output/server/index.mjs
+# or: bun dist/server/index.mjs
 ```

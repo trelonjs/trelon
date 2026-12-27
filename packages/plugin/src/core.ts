@@ -11,10 +11,20 @@ export interface TrelonPluginOptions {
   config?: string | undefined;
   /** Override the server entry file path (defaults to `trelon.config`'s `server`, i.e. `src/server.ts`). */
   server?: string | undefined;
-  /** Explicit route prefix for Nitro `standalone: false` handler mounting or overriding the app's `basePath`. */
+  /** Explicit route prefix for matching requests or overriding the app's `basePath`. */
   basePath?: string | undefined;
-  /** When Nitro is present, replace its router/app runtime with Trelon + Hono (`true`, default) or mount as a Nitro handler (`false`). */
-  standalone?: boolean | undefined;
+  /**
+   * `"auto"` (default) switches to codegen-only mode when a fullstack meta-framework owns the server/SSR.
+   * `"codegen"` only generates the manifest, watches files, and triggers HMR.
+   */
+  mode?: "auto" | "codegen" | undefined;
+}
+
+export function normalizeBasePath(basePath?: string): string {
+  if (!basePath) return "";
+  const trimmed = basePath.trim().replace(/\/+$/, "");
+  if (!trimmed || trimmed === "/") return "";
+  return trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
 }
 
 export function resolveServerFile(
@@ -30,9 +40,9 @@ export function assertServerEntry(serverFile: string): void {
   throw new Error(
     `[trelon] Server entry not found: ${serverFile}\n` +
       `Create ${serverFile} exporting a Fetch handler:\n\n` +
-      `  import { defineTrelonServer } from "@trelon/router/server";\n` +
+      `  import { defineTrelon } from "@trelon/router/server";\n` +
       `  import { routeManifest } from "./.trelon/routes.gen.js";\n\n` +
-      `  export default defineTrelonServer(routeManifest);\n`,
+      `  export default defineTrelon(routeManifest);\n`,
   );
 }
 

@@ -5,11 +5,18 @@ import { resolve } from "pathe";
 import type { Plugin, ViteDevServer } from "vite";
 
 import { assertServerEntry, resolveServerFile } from "../core.js";
-import { setupTrelonNitro } from "../nitro-setup.js";
-import { disposeSession, getSession, hasNitroPlugin, type VitePluginContext } from "./context.js";
+import { setupTrelonNitro, type NitroInstance } from "../nitro-setup.js";
+import {
+  disposeSession,
+  getSession,
+  hasClientEntry,
+  hasMetaFramework,
+  hasNitroPlugin,
+  type VitePluginContext,
+} from "./context.js";
 
 export type TrelonVitePlugin = Plugin & {
-  nitro: { setup: (nitro: any) => Promise<void> | void };
+  nitro?: { setup: (nitro: NitroInstance) => Promise<void> | void };
 };
 
 function invalidateManifest(server: ViteDevServer, manifestFile: string): void {
@@ -32,37 +39,65 @@ export function trelonManifest(ctx: VitePluginContext): TrelonVitePlugin {
       if (viteServer) invalidateManifest(viteServer, paths.manifestFile);
     } catch (error) {
       if (!isDev) throw error;
-      console.error(`[trelon] Route generation warning: ${(error as Error).message}`);
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(`[trelon] Route generation warning: ${message}`);
     }
   }
 
   return {
     name: "trelon:plugin",
 
-    nitro: {
-      setup: (nitro: any) => setupTrelonNitro(nitro, { ...ctx.options, session: getSession(ctx) }),
+    ...(ctx.options.mode !== "codegen"
+      ? {
+          nitro: {
+            setup: (nitro: NitroInstance) =>
+              ctx.codegenOnly
+                ? undefined
+                : setupTrelonNitro(nitro, { ...ctx.options, session: getSession(ctx) }),
+          },
+        }
+      : {}),
+
+    config: {
+      order: "pre",
+      handler(userConfig, env) {
+        ctx.viteCommand = env.command;
+        if (!ctx.options.cwd && userConfig.root && resolve(userConfig.root) !== ctx.root) {
+          ctx.root = resolve(userConfig.root);
+          ctx.session = undefined;
+        }
+        ctx.nitroMode = hasNitroPlugin(userConfig);
+        ctx.codegenOnly = ctx.options.mode === "codegen" || hasMetaFramework(userConfig);
+        ctx.clientEnabled = hasClientEntry(ctx.root, userConfig);
+        ctx.buildOutDir = userConfig.build?.outDir ?? "dist";
+      },
     },
 
-    config(userConfig, env) {
-      ctx.viteCommand = env.command;
-      if (!ctx.options.cwd && userConfig.root && resolve(userConfig.root) !== ctx.root) {
-        ctx.root = resolve(userConfig.root);
-        ctx.session = undefined;
-      }
-      ctx.nitroMode = hasNitroPlugin(userConfig);
+    configResolved(resolvedConfig) {
+      if (ctx.viteCommand === "build") return;
+      ctx.nitroMode = hasNitroPlugin(resolvedConfig);
+      ctx.codegenOnly = ctx.options.mode === "codegen" || hasMetaFramework(resolvedConfig);
+      ctx.clientEnabled = hasClientEntry(ctx.root, resolvedConfig);
     },
 
     async buildStart() {
       const isDev = ctx.viteCommand !== "build";
       if (!isDev && ctx.buildGenerated) return;
       ctx.buildGenerated = !isDev;
-      const { paths } = await getSession(ctx).load();
-      assertServerEntry(resolveServerFile(paths, ctx.root, ctx.options));
+      if (!ctx.codegenOnly && !ctx.nitroMode) {
+        const { paths } = await getSession(ctx).load();
+        assertServerEntry(resolveServerFile(paths, ctx.root, ctx.options));
+      }
       await regenerate(isDev);
     },
 
-    async buildEnd() {
-      if (ctx.viteCommand === "build" && !ctx.nitroMode) return;
+    async buildEnd(error) {
+      if (ctx.viteCommand === "build" && !ctx.nitroMode && !error) return;
+      await disposeSession(ctx);
+    },
+
+    async closeBundle() {
+      if (ctx.viteCommand !== "build" || ctx.nitroMode || ctx.usingBuildApp) return;
       await disposeSession(ctx);
     },
 
@@ -77,7 +112,8 @@ export function trelonManifest(ctx: VitePluginContext): TrelonVitePlugin {
       for (const event of ["add", "unlink", "change", "addDir", "unlinkDir"]) {
         server.watcher.on(event, onFileEvent);
       }
-      server.watcher.add([paths.routesDir, paths.contextFile, serverFile]);
+      const watchTargets = ctx.codegenOnly ? [paths.routesDir] : [paths.routesDir, serverFile];
+      server.watcher.add(watchTargets);
     },
   };
 }

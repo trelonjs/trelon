@@ -50,11 +50,11 @@ that matters if a scaffold must be reproducible.
 ```text
 my-api/
 ├── nitro.config.ts          # preset
-├── trelon.config.ts        # serverDir / routesDir / outputDir / app
+├── trelon.config.ts        # serverDir / routesDir / outputDir / server
 ├── vite.config.ts           # trelon() and, with Nitro, nitro()
 ├── tsconfig.json
 └── src/
-    ├── server.ts            # export default defineTrelonServer(routeManifest, { context })
+    ├── server.ts            # export default defineTrelon(routeManifest, { context }) + AppContext augmentation
     ├── context.ts           # createContext({ boot, request })
     ├── routes/
     │   ├── index.get.ts
@@ -78,7 +78,6 @@ export default defineConfig({
   serverDir: "src", // relative to the project root
   routesDir: "routes", // relative to serverDir
   outputDir: ".trelon", // relative to serverDir
-  context: "context.ts", // relative to serverDir
   server: "server.ts", // relative to serverDir
   // extension: true, // true (".js"), false (Next.js/extensionless), or a custom string
 });
@@ -86,7 +85,7 @@ export default defineConfig({
 
 The CLI and every bundler plugin read this one file, so route discovery behaves identically in dev,
 build, and CI. Change paths here — never in plugin options. URL prefixes belong in
-`defineTrelonServer(routeManifest, { basePath: "/api" })`.
+`defineTrelon(routeManifest, { basePath: "/api" })`.
 
 ```ts title="vite.config.ts"
 import { trelon } from "@trelon/plugin/vite";
@@ -143,7 +142,7 @@ typechecking, and do it in a `pretypecheck` hook so nobody can forget:
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "start": "node dist/server/serve.mjs",
+    "start": "srvx --prod dist/server/index.mjs",
     "pretypecheck": "trelon generate",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "trelon generate && vitest run"
@@ -151,8 +150,10 @@ typechecking, and do it in a `pretypecheck` hook so nobody can forget:
 }
 ```
 
-The CI gate for this repo's shape is `trelon generate && tsc --noEmit && vitest run`. On a Nitro build the
-entry point comes from Nitro, so `start` becomes `node .output/server/index.mjs` instead.
+The CI gate for this repo's shape is `trelon generate && tsc --noEmit && vitest run`. On a plain Vite
+SPA without Nitro, use `srvx --prod --static ../client dist/server/index.mjs` (or
+`bun dist/server/index.mjs` for API-only on Bun). On a Nitro build the entry point comes from Nitro,
+so `start` becomes `node .output/server/index.mjs` instead.
 
 ---
 
@@ -187,6 +188,7 @@ trelon generate -c trelon.config.ts
 ## Verify
 
 1. `trelon generate` exits clean (no collisions, no path mismatches).
-2. `${serverDir}/.trelon/routes.gen.ts` exports `app`, `routeManifest`, `RouteManifest`, and `AppManifest`.
-3. `tsc --noEmit` passes; `ctx.db` and `state.user` autocomplete in a handler.
-4. `pnpm dev` serves a route over HTTP, and `basePath` (if set) prefixes it.
+2. `${serverDir}/.trelon/routes.gen.ts` exports pure `routeManifest`, `RouteManifest`, `AppManifest`, and ambient `RouterRegister` route/layout types (`LayoutTree`, `LayoutHierarchy`, `RouteByPathMethod`, `RoutePath`) — no `app` or `AppContext` export.
+3. `${serverDir}/server.ts` default-exports `defineTrelon(routeManifest, { ... })` and registers `AppContext: typeof context.$Infer` via `declare module "@trelon/router"` when using a context.
+4. `tsc --noEmit` passes; `ctx.db` and `state.user` autocomplete in a handler.
+5. `pnpm dev` serves a route over HTTP, and `basePath` (if set) prefixes it.

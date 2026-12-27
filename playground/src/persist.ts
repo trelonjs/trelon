@@ -2,14 +2,15 @@ import { compressToEncodedURIComponent, decompressFromEncodedURIComponent } from
 
 import { isHiddenPath, pathError, vfs } from "./vfs";
 
-const STATE_VERSION = 1;
+const STATE_VERSION = 3;
 const SOFT_LIMIT = 8_000;
 const HARD_LIMIT = 32_000;
-const MIRROR_KEY = "trelon-playground-mirror";
 
 export interface PersistedState {
   files: Record<string, string>;
   active: string | null;
+  /** Template the project came from, when the hash carries one. */
+  template?: string;
 }
 
 /** Filled in by App so the hash snapshot includes the current active file. */
@@ -19,12 +20,32 @@ export function setActivePathProvider(provider: () => string | null): void {
   activePathProvider = provider;
 }
 
-function serialize(files: Record<string, string>, active: string | null): unknown {
-  return { v: STATE_VERSION, files, active };
+/** Filled in by App so the hash snapshot includes the active template id. */
+let templateProvider: () => string | null = () => null;
+
+export function setTemplateProvider(provider: () => string | null): void {
+  templateProvider = provider;
 }
 
-export function encodeState(files: Record<string, string>, active: string | null): string {
-  return compressToEncodedURIComponent(JSON.stringify(serialize(files, active)));
+function serialize(
+  files: Record<string, string>,
+  active: string | null,
+  template?: string | null,
+): unknown {
+  return {
+    v: STATE_VERSION,
+    files,
+    active,
+    ...(typeof template === "string" && template ? { template } : {}),
+  };
+}
+
+export function encodeState(
+  files: Record<string, string>,
+  active: string | null,
+  template?: string | null,
+): string {
+  return compressToEncodedURIComponent(JSON.stringify(serialize(files, active, template)));
 }
 
 export function decode(encoded: string): PersistedState | null {
@@ -38,7 +59,7 @@ export function decode(encoded: string): PersistedState | null {
     return null;
   }
   if (!data || typeof data !== "object") return null;
-  const state = data as { v?: unknown; files?: unknown; active?: unknown };
+  const state = data as { v?: unknown; files?: unknown; active?: unknown; template?: unknown };
   if (state.v !== STATE_VERSION || !state.files || typeof state.files !== "object") return null;
 
   const files: Record<string, string> = {};
@@ -55,7 +76,14 @@ export function decode(encoded: string): PersistedState | null {
       ? state.active
       : null;
 
-  return { files, active: active ?? Object.keys(files).sort()[0] ?? null };
+  const template =
+    typeof state.template === "string" && state.template ? state.template : undefined;
+
+  return {
+    files,
+    active: active ?? Object.keys(files).sort()[0] ?? null,
+    ...(template ? { template } : {}),
+  };
 }
 
 /** True when the last write exceeded the ~8 KB share warning (non-blocking). */
@@ -83,18 +111,17 @@ export type HashWriteStatus = "ok" | "soft-limit" | "hard-limit";
 
 let lastHash = "";
 
-/** Debounced by the caller. replaceState (no history entries, no hashchange noise). */
+/**
+ * The hash is the only persisted state. Debounced by the caller.
+ * replaceState (no history entries, no hashchange noise).
+ */
 export function writeHash(): HashWriteStatus {
   const active = activePathProvider();
   const safeActive = active && !isHiddenPath(active) ? active : null;
-  const encoded = encodeState(vfs.userSnapshot(), safeActive);
+  const encoded = encodeState(vfs.userSnapshot(), safeActive, templateProvider());
   if (encoded.length > HARD_LIMIT) {
     setOversized(true);
-    // Clear any stale hash so reload restores the newer localStorage mirror instead.
-    if (location.hash) {
-      lastHash = "";
-      history.replaceState(null, "", `${location.pathname}${location.search}`);
-    }
+    // Leave the last written hash untouched: it stays the restorable state.
     return "hard-limit";
   }
   const softExceeded = encoded.length > SOFT_LIMIT;
@@ -107,37 +134,10 @@ export function writeHash(): HashWriteStatus {
   return softExceeded ? "soft-limit" : "ok";
 }
 
-/** Simple localStorage mirror: a fallback restore path for oversized states. */
-export function writeMirror(): void {
-  try {
-    const active = activePathProvider();
-    const safeActive = active && !isHiddenPath(active) ? active : null;
-    const json = JSON.stringify(serialize(vfs.userSnapshot(), safeActive));
-    if (json.length <= 100_000) localStorage.setItem(MIRROR_KEY, json);
-  } catch {
-    // storage full / blocked: the hash remains the primary source
-  }
-}
-
-function decodeMirror(): PersistedState | null {
-  try {
-    const json = localStorage.getItem(MIRROR_KEY);
-    if (!json) return null;
-    const state = JSON.parse(json) as { v?: unknown; files?: unknown; active?: unknown };
-    if (state.v !== STATE_VERSION || !state.files || typeof state.files !== "object") return null;
-    return decode(
-      encodeState(state.files as Record<string, string>, state.active as string | null),
-    );
-  } catch {
-    return null;
-  }
-}
-
-/** Initial state: hash, then localStorage mirror, then the starter project. */
+/** Initial state: the URL hash, then the starter project. */
 export function loadInitial(): PersistedState {
   return (
-    decode(location.hash.slice(1)) ??
-    decodeMirror() ?? {
+    decode(location.hash.slice(1)) ?? {
       files: {},
       active: null,
     }
