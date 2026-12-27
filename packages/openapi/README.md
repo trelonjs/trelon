@@ -12,7 +12,7 @@ pnpm add @trelon/openapi
 
 ## Usage
 
-Enable the plugin in `trelon.config.ts` to generate `.trelon/openapi.json` and serve the Scalar UI at `/.openapi`:
+Enable the build plugin in `trelon.config.ts` to generate `.trelon/openapi.json`:
 
 ```ts
 import { defineConfig } from "@trelon/cli";
