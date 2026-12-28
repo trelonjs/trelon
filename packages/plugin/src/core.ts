@@ -32,12 +32,7 @@ export function resolveRuntimeModule(name: "nitro" | "vite-client"): string {
   return fileURLToPath(new URL(`./runtime/${name}.ts`, import.meta.url));
 }
 
-export function normalizeBasePath(basePath?: string): string {
-  if (!basePath) return "";
-  const trimmed = basePath.trim().replace(/\/+$/, "");
-  if (!trimmed || trimmed === "/") return "";
-  return trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
-}
+export { normalizeBasePath } from "./runtime/fetch-shell.js";
 
 export function resolveServerFile(
   paths: TrelonPaths,

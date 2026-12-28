@@ -5,7 +5,7 @@ import { resolveServerFile } from "../core.js";
 import {
   createFetchMiddleware,
   getSession,
-  resolveAppBasePath,
+  resolveBasePath,
   type NodeMiddleware,
   type VitePluginContext,
 } from "./context.js";
@@ -41,7 +41,7 @@ export function trelonDev(ctx: VitePluginContext): Plugin {
       );
     }
 
-    const basePath = resolveAppBasePath(app, ctx.options.basePath);
+    const basePath = resolveBasePath(app, ctx.options.basePath);
 
     return createFetchMiddleware((request) => app.fetch(request), {
       basePath,

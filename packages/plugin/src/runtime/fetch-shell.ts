@@ -1,4 +1,4 @@
-const TRELON_BASE_PATH = Symbol.for("trelon.basePath");
+export const TRELON_BASE_PATH = Symbol.for("trelon.basePath");
 
 export interface FetchApp {
   fetch: (request: Request) => Response | Promise<Response>;
@@ -16,14 +16,33 @@ export interface FetchShellOptions {
   cloneProbe?: boolean | undefined;
 }
 
-export function resolveBasePath(app: FetchApp, explicitBasePath?: string): string | undefined {
-  if (explicitBasePath) return explicitBasePath;
-  const appBase = app[TRELON_BASE_PATH];
-  return typeof appBase === "string" && appBase ? appBase : undefined;
+export function normalizeBasePath(basePath?: string): string {
+  if (!basePath) return "";
+  const trimmed = basePath.trim().replace(/\/+$/, "");
+  if (!trimmed || trimmed === "/") return "";
+  return trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
+}
+
+export function resolveBasePath(app: unknown, explicitBasePath?: string): string | undefined {
+  const normalizedExplicit = normalizeBasePath(explicitBasePath);
+  if (normalizedExplicit) return normalizedExplicit;
+  if (app && typeof app === "object" && TRELON_BASE_PATH in app) {
+    const appBase = (app as Record<symbol, unknown>)[TRELON_BASE_PATH];
+    if (typeof appBase === "string") return normalizeBasePath(appBase) || undefined;
+  }
+  return undefined;
 }
 
 export function matchesBasePath(pathname: string, basePath: string): boolean {
   return pathname === basePath || pathname.startsWith(`${basePath}/`);
+}
+
+export function isReadRequest(method: string | undefined): method is "GET" | "HEAD" {
+  return method === "GET" || method === "HEAD";
+}
+
+export function cloneReadProbe(request: Request): Request {
+  return new Request(request.url, { method: request.method, headers: request.headers });
 }
 
 function createSpaResponse(request: Request, spaHtml: string | (() => string)): Response {
@@ -42,7 +61,7 @@ export function createFetchShell(
   const { serveStatic, spaHtml, cloneProbe } = options;
 
   const fetch = async (request: Request): Promise<Response> => {
-    const isRead = request.method === "GET" || request.method === "HEAD";
+    const isRead = isReadRequest(request.method);
 
     if (basePath) {
       const { pathname } = new URL(request.url);
@@ -61,9 +80,7 @@ export function createFetchShell(
     }
 
     if (spaHtml && isRead) {
-      const target = cloneProbe
-        ? new Request(request.url, { method: request.method, headers: request.headers })
-        : request;
+      const target = cloneProbe ? cloneReadProbe(request) : request;
       const res = await app.fetch(target);
       return res.status === 404 ? createSpaResponse(request, spaHtml) : res;
     }

@@ -2,13 +2,15 @@ import { existsSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import { createManifestSession, type ManifestSession } from "@trelon/cli";
-import { TRELON_BASE_PATH } from "@trelon/router/server";
 import { join } from "pathe";
 import type { ServerHandler } from "srvx";
 import { sendNodeResponse, toNodeHandler } from "srvx/node";
 import type { EnvironmentOptions, PluginOption, ResolvedConfig, UserConfig } from "vite";
 
-import { normalizeBasePath, type TrelonPluginOptions } from "../core.js";
+import type { TrelonPluginOptions } from "../core.js";
+import { isReadRequest, matchesBasePath, resolveBasePath } from "../runtime/fetch-shell.js";
+
+export { resolveBasePath };
 
 const META_FRAMEWORK_PLUGIN_PREFIXES = [
   "tanstack-start",
@@ -121,20 +123,6 @@ export function syncViteMode(ctx: VitePluginContext, config: ViteConfigLike | un
   ctx.clientEnabled = hasClientEntry(ctx.root, config);
 }
 
-export function matchesBasePath(pathname: string, basePath: string): boolean {
-  return pathname === basePath || pathname.startsWith(`${basePath}/`);
-}
-
-export function resolveAppBasePath(app: unknown, explicitBasePath?: string): string | undefined {
-  const normalizedExplicit = normalizeBasePath(explicitBasePath);
-  if (normalizedExplicit) return normalizedExplicit;
-  if (app && typeof app === "object" && TRELON_BASE_PATH in app) {
-    const appBase = (app as Record<symbol, unknown>)[TRELON_BASE_PATH];
-    if (typeof appBase === "string") return normalizeBasePath(appBase) || undefined;
-  }
-  return undefined;
-}
-
 function toHeaders(raw: IncomingMessage["headers"]): Headers {
   const headers = new Headers();
   for (const [key, value] of Object.entries(raw)) {
@@ -166,7 +154,7 @@ export function createFetchMiddleware(
       return;
     }
 
-    if (probeFallback && (req.method === "GET" || req.method === "HEAD")) {
+    if (probeFallback && isReadRequest(req.method)) {
       const response = await fetchFn(
         new Request(`http://${req.headers.host ?? "localhost"}${req.url ?? "/"}`, {
           method: req.method,

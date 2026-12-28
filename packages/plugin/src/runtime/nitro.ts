@@ -1,5 +1,7 @@
 import {
+  cloneReadProbe,
   createFetchShell,
+  isReadRequest,
   matchesBasePath,
   resolveBasePath,
   type FetchApp,
@@ -113,11 +115,9 @@ export function createNitroHandler(app: FetchApp, options: NitroHandlerOptions =
       return app.fetch(event.req);
     }
 
-    const isProbe = hasSpaRenderer && (event.req.method === "GET" || event.req.method === "HEAD");
+    const isProbe = hasSpaRenderer && isReadRequest(event.req.method);
     // Clone GET/HEAD probes as plain Web Requests so Node hosts (e.g. Express via srvx) do not flush a 404 onto Nitro's live socket before SPA fallback.
-    const request = isProbe
-      ? new Request(event.req.url, { method: event.req.method, headers: event.req.headers })
-      : event.req;
+    const request = isProbe ? cloneReadProbe(event.req) : event.req;
     const response = await app.fetch(request);
     return isProbe && response.status === 404 ? undefined : response;
   };

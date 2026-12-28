@@ -4,7 +4,7 @@ import { resolve } from "pathe";
 import { loadServerEntry } from "srvx/loader";
 import type { Plugin } from "vite";
 
-import { createFetchMiddleware, resolveAppBasePath, type VitePluginContext } from "./context.js";
+import { createFetchMiddleware, resolveBasePath, type VitePluginContext } from "./context.js";
 
 export function trelonPreview(ctx: VitePluginContext): Plugin {
   return {
@@ -37,7 +37,7 @@ export function trelonPreview(ctx: VitePluginContext): Plugin {
         rawModule && typeof rawModule === "object" && "default" in rawModule
           ? rawModule.default
           : rawModule;
-      const basePath = resolveAppBasePath(app, ctx.options.basePath);
+      const basePath = resolveBasePath(app, ctx.options.basePath);
       const hasClientDist = existsSync(resolve(ctx.root, ctx.buildOutDir, "client", "index.html"));
       const dispatch = createFetchMiddleware(entry.fetch, {
         basePath,

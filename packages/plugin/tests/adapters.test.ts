@@ -261,6 +261,55 @@ describe("bundler subpath adapters", () => {
         req: new Request("http://localhost/about"),
       }),
     ).toBeUndefined();
+
+    const unnormalizedStandalone = createNitroStandaloneApp(
+      {
+        [Symbol.for("trelon.basePath")]: "api/",
+        fetch: (req: Request) =>
+          new URL(req.url).pathname === "/api/ping"
+            ? Response.json({ ok: true })
+            : new Response("missing", { status: 404 }),
+      },
+      { spaHtml: "<html>SPA</html>" },
+    ).createNitroApp();
+    expect(
+      (await unnormalizedStandalone.fetch(new Request("http://localhost/api/ping"))).status,
+    ).toBe(200);
+    expect(
+      await (await unnormalizedStandalone.fetch(new Request("http://localhost/about"))).text(),
+    ).toBe("<html>SPA</html>");
+
+    const unnormalizedHandler = createNitroHandler(
+      { fetch: () => new Response("ok") },
+      { basePath: "api/" },
+    );
+    expect(
+      (
+        await unnormalizedHandler({
+          url: new URL("http://localhost/api/ping"),
+          req: new Request("http://localhost/api/ping"),
+        })
+      )?.status,
+    ).toBe(200);
+    expect(
+      await unnormalizedHandler({
+        url: new URL("http://localhost/about"),
+        req: new Request("http://localhost/about"),
+      }),
+    ).toBeUndefined();
+
+    const rootHandler = createNitroHandler(
+      { fetch: () => new Response("root-ok") },
+      { basePath: "/" },
+    );
+    expect(
+      await (
+        await rootHandler({
+          url: new URL("http://localhost/anything"),
+          req: new Request("http://localhost/anything"),
+        })
+      )?.text(),
+    ).toBe("root-ok");
   });
 
   it("nitro setup executes configured TrelonBuildPlugins and disposes on close", async () => {
