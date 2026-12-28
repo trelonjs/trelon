@@ -1,4 +1,4 @@
-import { realpathSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 
 import { shouldRegenerateFile, type TrelonPaths } from "@trelon/cli";
 import { resolve } from "pathe";
@@ -26,6 +26,12 @@ function safeRealpath(file: string): string {
   }
 }
 
+function isSameFile(a: string, b: string): boolean {
+  const resolvedA = resolve(a);
+  const resolvedB = resolve(b);
+  return resolvedA === resolvedB || safeRealpath(resolvedA) === safeRealpath(resolvedB);
+}
+
 function isServerGraphFile(
   server: ViteDevServer,
   file: string,
@@ -33,9 +39,9 @@ function isServerGraphFile(
   paths: TrelonPaths,
 ): boolean {
   if (shouldRegenerateFile(file, paths)) return true;
+  if (isSameFile(file, serverFile)) return true;
   const resolved = resolve(file);
   const real = safeRealpath(resolved);
-  if (resolved === resolve(serverFile) || real === safeRealpath(serverFile)) return true;
   const graph = server.environments.ssr?.moduleGraph;
   if (!graph) return false;
   return Boolean(
@@ -54,12 +60,27 @@ function invalidateManifest(server: ViteDevServer, manifestFile: string): void {
 
 export function trelonManifest(ctx: VitePluginContext): TrelonVitePlugin {
   let viteServer: ViteDevServer | undefined;
+  let lastManifestContent: string | undefined;
+
+  function isSelfWrittenManifest(file: string, manifestFile: string): boolean {
+    if (!isSameFile(file, manifestFile) || lastManifestContent === undefined) return false;
+    try {
+      const current = readFileSync(manifestFile, "utf-8");
+      if (current === lastManifestContent) return true;
+      lastManifestContent = current;
+      return false;
+    } catch {
+      return false;
+    }
+  }
 
   async function regenerate(isDev: boolean): Promise<void> {
     try {
       const active = getSession(ctx);
       const { paths } = await active.load();
-      if (!(await active.generate({ scaffold: isDev, fix: isDev, watch: isDev }))) return;
+      const result = await active.generate({ scaffold: isDev, fix: isDev, watch: isDev });
+      if (!result) return;
+      lastManifestContent = result.generateResult.content;
       ctx.invalidateDevHandler?.();
       if (viteServer) invalidateManifest(viteServer, paths.manifestFile);
     } catch (error) {
@@ -125,6 +146,7 @@ export function trelonManifest(ctx: VitePluginContext): TrelonVitePlugin {
       viteServer = server;
       const { paths } = await getSession(ctx).load();
       const onFileEvent = async (file: string) => {
+        if (isSelfWrittenManifest(file, paths.manifestFile)) return;
         if (isServerGraphFile(server, file, paths.serverFile, paths)) {
           ctx.invalidateDevHandler?.();
         }
