@@ -1,25 +1,24 @@
-import { existsSync } from "node:fs";
-
 import { resolve } from "pathe";
 import { loadServerEntry } from "srvx/loader";
+import { toNodeHandler } from "srvx/node";
 import type { Plugin } from "vite";
 
+import { TRELON_FETCH_SHELL } from "../runtime/fetch-shell.js";
 import { createFetchMiddleware, resolveBasePath, type VitePluginContext } from "./context.js";
+
+function isFetchShell(value: unknown): boolean {
+  return Boolean(
+    value &&
+    typeof value === "object" &&
+    TRELON_FETCH_SHELL in value &&
+    (value as Record<symbol, unknown>)[TRELON_FETCH_SHELL] === true,
+  );
+}
 
 export function trelonPreview(ctx: VitePluginContext): Plugin {
   return {
     name: "trelon:preview",
     apply: (_config, env) => Boolean(env.isPreview),
-
-    config: {
-      order: "post",
-      handler() {
-        if (ctx.codegenOnly || ctx.nitroMode) return;
-        const clientDir = resolve(ctx.root, ctx.buildOutDir, "client");
-        if (!existsSync(resolve(clientDir, "index.html"))) return;
-        return { build: { outDir: clientDir } };
-      },
-    },
 
     async configurePreviewServer(server) {
       if (ctx.codegenOnly || ctx.nitroMode) return;
@@ -37,11 +36,23 @@ export function trelonPreview(ctx: VitePluginContext): Plugin {
         rawModule && typeof rawModule === "object" && "default" in rawModule
           ? rawModule.default
           : rawModule;
+
+      if (isFetchShell(app)) {
+        const handle = toNodeHandler(entry.fetch);
+        server.middlewares.use(async (req, res, next) => {
+          try {
+            await handle(req, res);
+          } catch (error) {
+            next(error);
+          }
+        });
+        return;
+      }
+
       const basePath = resolveBasePath(app, ctx.options.basePath);
-      const hasClientDist = existsSync(resolve(ctx.root, ctx.buildOutDir, "client", "index.html"));
       const dispatch = createFetchMiddleware(entry.fetch, {
         basePath,
-        probeFallback: hasClientDist,
+        probeFallback: false,
       });
 
       server.middlewares.use(async (req, res, next) => {

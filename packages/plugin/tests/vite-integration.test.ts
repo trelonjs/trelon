@@ -11,7 +11,14 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { build, createBuilder, createServer, type InlineConfig, type ViteDevServer } from "vite";
+import {
+  build,
+  createBuilder,
+  createServer,
+  preview,
+  type InlineConfig,
+  type ViteDevServer,
+} from "vite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { trelon } from "../src/vite.js";
@@ -354,6 +361,40 @@ export default defineTrelon(routeManifest, { basePath: "/api" });
     expect(deepLinkRes.status).toBe(200);
     expect(deepLinkRes.headers.get("content-type")).toContain("text/html");
     expect(await deepLinkRes.text()).toContain("Client App");
+
+    const previewServer = await preview(
+      getViteConfig({
+        configFile: false,
+        plugins: [trelon({ cwd: tempDir })],
+        build: { outDir: "dist" },
+        preview: { port: 0 },
+      }),
+    );
+    try {
+      const address = previewServer.httpServer.address();
+      if (!address || typeof address !== "object") throw new Error("expected preview server");
+      const baseUrl = `http://localhost:${address.port}`;
+
+      const prevApi = await fetch(`${baseUrl}/api/status`);
+      expect(prevApi.status).toBe(200);
+      expect(await prevApi.json()).toEqual({ ok: true });
+
+      const prevMissing = await fetch(`${baseUrl}/api/missing`);
+      expect(prevMissing.status).toBe(404);
+      expect(prevMissing.headers.get("content-type")).not.toContain("text/html");
+
+      const prevDeep = await fetch(`${baseUrl}/about`);
+      expect(prevDeep.status).toBe(200);
+      expect(prevDeep.headers.get("content-type")).toContain("text/html");
+      expect(await prevDeep.text()).toContain("Client App");
+
+      const prevHead = await fetch(`${baseUrl}/about`, { method: "HEAD" });
+      expect(prevHead.status).toBe(200);
+      expect(prevHead.headers.get("content-type")).toContain("text/html");
+      expect(await prevHead.text()).toBe("");
+    } finally {
+      await previewServer.close();
+    }
   });
 
   it("runs codegen-only mode without requiring server.ts or intercepting dev/build", async () => {
