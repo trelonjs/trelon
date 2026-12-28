@@ -88,18 +88,23 @@ export function createNitroStaticReader(
   };
 }
 
+function resolveStandaloneFetch(
+  app: FetchApp,
+  options: NitroStandaloneAppOptions,
+): (request: Request) => Response | Promise<Response> {
+  const { assets, assetLookup, spaHtml } = options;
+  let serveStatic: StaticHandler | undefined;
+  if (assets && assetLookup && assets.readAsset) {
+    serveStatic = createNitroStaticReader(assets, assetLookup);
+  }
+
+  if (!serveStatic && !spaHtml) return (request) => app.fetch(request);
+
+  return createFetchShell(app, { serveStatic, spaHtml, cloneProbe: true }).fetch;
+}
+
 export function createNitroStandaloneApp(app: FetchApp, options: NitroStandaloneAppOptions = {}) {
-  const hasStatic = Boolean(options.assets && options.assetLookup && options.assets.readAsset);
-  const fetch =
-    hasStatic || options.spaHtml
-      ? createFetchShell(app, {
-          serveStatic: hasStatic
-            ? createNitroStaticReader(options.assets!, options.assetLookup!)
-            : undefined,
-          spaHtml: options.spaHtml,
-          cloneProbe: true,
-        }).fetch
-      : (request: Request) => app.fetch(request);
+  const fetch = resolveStandaloneFetch(app, options);
 
   return {
     createNitroApp: () => ({
