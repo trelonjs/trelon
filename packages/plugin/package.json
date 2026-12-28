@@ -1,6 +1,6 @@
 {
   "name": "@trelon/plugin",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Universal bundler plugin for Trelon",
   "keywords": [
     "bundler",

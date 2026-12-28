@@ -1,5 +1,12 @@
 # @trelon/openapi
 
+## 0.6.1
+
+### Patch Changes
+
+- @trelon/cli@0.6.1
+  - @trelon/router@0.6.1
+
 ## 0.6.0
 
 ### Minor Changes
