@@ -1,5 +1,13 @@
 # @trelon/plugin
 
+## 0.6.1
+
+### Patch Changes
+
+- e9166c3: Align Nitro standalone static asset serving with `nitro@3.0.26122300` by reading `hasAsset` and `resolveAsset` from `#nitro/runtime/public-assets` alongside `isPublicAssetBaseURL` and `readAsset` from `#nitro/virtual/public-assets`, and skip wiring the static reader when `serveStatic` is disabled.
+- @trelon/cli@0.6.1
+  - @trelon/router@0.6.1
+
 ## 0.6.0
 
 ### Minor Changes

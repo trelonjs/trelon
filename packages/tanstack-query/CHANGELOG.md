@@ -1,5 +1,11 @@
 # @trelon/tanstack-query
 
+## 0.6.1
+
+### Patch Changes
+
+- @trelon/client@0.6.1
+
 ## 0.6.0
 
 ### Patch Changes
