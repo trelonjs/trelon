@@ -61,7 +61,84 @@ describe("bundler subpath adapters", () => {
     }
   });
 
-  it("nitro setup registers a single virtual middleware handler without overriding Nitro virtual app or routing", async () => {
+  it("nitro setup defaults to standalone mode overriding virtual app and routing without handlers", async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), "trelon-nitro-standalone-"));
+    try {
+      mkdirSync(join(tempDir, "src", "routes"), { recursive: true });
+      writeFileSync(
+        join(tempDir, "src", "server.ts"),
+        'export default { fetch: () => new Response("ok") };\n',
+      );
+      const nitro: NitroInstance = {
+        options: { rootDir: tempDir, dev: false, virtual: {}, handlers: [] },
+        hooks: { hook: () => {} },
+      };
+
+      await nitroTrelon().setup(nitro);
+
+      expect(nitro.options.handlers).toEqual([]);
+      expect(nitro.options.virtual?.["#trelon/virtual/nitro-handler"]).toBeUndefined();
+
+      const appRender = nitro.options.virtual?.["#nitro/virtual/app"];
+      const routingRender = nitro.options.virtual?.["#nitro/virtual/routing"];
+      expect(typeof appRender).toBe("function");
+      expect(typeof routingRender).toBe("function");
+
+      const appSource = typeof appRender === "function" ? await appRender() : "";
+      expect(appSource).toContain("export function createNitroApp()");
+      expect(appSource).toContain("export function initNitroPlugins(nitroApp)");
+      expect(appSource).toContain("fetch: (req) => app.fetch(req)");
+      expect(appSource).not.toContain("#nitro/virtual/public-assets");
+      expect(appSource).not.toContain("#trelon/virtual/spa-html");
+      expect(appSource).not.toContain("#nitro/virtual/renderer-template");
+      expect(appSource).not.toContain("\\");
+
+      const routingSource = typeof routingRender === "function" ? await routingRender() : "";
+      expect(routingSource).toContain("export const findRouteRules = () => [];");
+      expect(routingSource).toContain("export const findRoute = () => undefined;");
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it("nitro standalone wires public-assets and spa-html without importing Nitro renderer-template", async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), "trelon-nitro-standalone-spa-"));
+    try {
+      mkdirSync(join(tempDir, "src", "routes"), { recursive: true });
+      writeFileSync(
+        join(tempDir, "src", "server.ts"),
+        'export default { fetch: () => new Response("ok") };\n',
+      );
+      const nitro: NitroInstance = {
+        options: {
+          rootDir: tempDir,
+          dev: false,
+          publicAssets: [{ dir: "./public" }],
+          virtual: {},
+          handlers: [],
+        },
+        hooks: { hook: () => {} },
+        _pageTemplate: { html: async () => "<!doctype html><html><body>SPA</body></html>" },
+      };
+
+      await nitroTrelon({ basePath: "api/" }).setup(nitro);
+
+      const appRender = nitro.options.virtual?.["#nitro/virtual/app"];
+      const htmlRender = nitro.options.virtual?.["#trelon/virtual/spa-html"];
+      const appSource = typeof appRender === "function" ? await appRender() : "";
+      const htmlSource = typeof htmlRender === "function" ? await htmlRender() : "";
+
+      expect(appSource).toContain('const explicitBase = "/api";');
+      expect(appSource).toContain("#nitro/virtual/public-assets");
+      expect(appSource).toContain('import spaHtml from "#trelon/virtual/spa-html";');
+      expect(appSource).not.toContain("#nitro/virtual/renderer-template");
+      expect(htmlSource).toContain("<body>SPA</body>");
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it("nitro setup with standalone: false registers a virtual middleware handler without overriding virtual app or routing", async () => {
     const tempDir = mkdtempSync(join(tmpdir(), "trelon-nitro-handler-"));
     try {
       mkdirSync(join(tempDir, "src", "routes"), { recursive: true });
@@ -74,7 +151,7 @@ describe("bundler subpath adapters", () => {
         hooks: { hook: () => {} },
       };
 
-      await nitroTrelon({ basePath: "api/" }).setup(nitro);
+      await nitroTrelon({ basePath: "api/", standalone: false }).setup(nitro);
 
       expect(nitro.options.virtual?.["#nitro/virtual/app"]).toBeUndefined();
       expect(nitro.options.virtual?.["#nitro/virtual/routing"]).toBeUndefined();
@@ -98,12 +175,18 @@ describe("bundler subpath adapters", () => {
     }
   });
 
-  it("nitro setup skips handler registration when an SSR service owns routing", async () => {
+  it("nitro setup skips handler and virtual overrides when an SSR service owns routing", async () => {
     const tempDir = mkdtempSync(join(tmpdir(), "trelon-nitro-ssr-"));
     try {
       mkdirSync(join(tempDir, "src", "routes"), { recursive: true });
       const nitro: NitroInstance = {
-        options: { rootDir: tempDir, dev: false, services: { ssr: "./ssr.mjs" }, handlers: [] },
+        options: {
+          rootDir: tempDir,
+          dev: false,
+          services: { ssr: "./ssr.mjs" },
+          virtual: {},
+          handlers: [],
+        },
         hooks: { hook: () => {} },
       };
 
@@ -111,6 +194,8 @@ describe("bundler subpath adapters", () => {
 
       expect(nitro.options.handlers).toEqual([]);
       expect(nitro.options.virtual?.["#trelon/virtual/nitro-handler"]).toBeUndefined();
+      expect(nitro.options.virtual?.["#nitro/virtual/app"]).toBeUndefined();
+      expect(nitro.options.virtual?.["#nitro/virtual/routing"]).toBeUndefined();
       expect(existsSync(join(tempDir, "src", ".trelon", "routes.gen.ts"))).toBe(true);
     } finally {
       rmSync(tempDir, { recursive: true, force: true });
