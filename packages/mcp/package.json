@@ -1,6 +1,6 @@
 {
   "name": "@trelon/mcp",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "Model Context Protocol (MCP) integration for Trelon",
   "keywords": [
     "agents",
@@ -65,7 +65,7 @@
     "zod": "^4.6.7"
   },
   "peerDependencies": {
-    "@trelon/router": ">=0.5.1",
+    "@trelon/router": ">=0.6.0",
     "hono": ">=4.12.5"
   },
   "peerDependenciesMeta": {
