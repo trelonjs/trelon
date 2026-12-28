@@ -58,7 +58,7 @@
     "@trelon/utils": "workspace:*",
     "hono": "catalog:",
     "publint": "catalog:",
-    "rimraf": "^6.1.4",
+    "rimraf": "^6.1.6",
     "tsdown": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:",
