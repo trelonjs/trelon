@@ -6,6 +6,7 @@ import { resolve } from "pathe";
 import {
   assertServerEntry,
   normalizeBasePath,
+  quoteModulePath,
   resolveRuntimeModule,
   resolveServerFile,
   type TrelonPluginOptions,
@@ -45,8 +46,6 @@ const NITRO_APP_ID = "#nitro/virtual/app";
 const NITRO_ROUTING_ID = "#nitro/virtual/routing";
 const registeredNitros = new WeakSet<object>();
 
-const toPosix = (file: string) => JSON.stringify(file.replaceAll("\\", "/"));
-
 const NITRO_ROUTING_STUB = [
   "export const findRoute = () => undefined;",
   "export const findRouteRules = () => [];",
@@ -72,8 +71,8 @@ function renderNitroHandler(serverFile: string, basePath: string, hasSpaRenderer
     hasSpaRenderer,
   });
   return [
-    `import app from ${toPosix(serverFile)};`,
-    `import { createNitroHandler } from ${toPosix(runtimeFile)};`,
+    `import app from ${quoteModulePath(serverFile)};`,
+    `import { createNitroHandler } from ${quoteModulePath(runtimeFile)};`,
     `export default createNitroHandler(app, ${options});`,
     "",
   ].join("\n");
@@ -93,10 +92,10 @@ function renderStandaloneApp(
   ];
 
   return [
-    `import app from ${toPosix(serverFile)};`,
+    `import app from ${quoteModulePath(serverFile)};`,
     ...(hasPublicAssets ? ['import * as assets from "#nitro/virtual/public-assets";'] : []),
     ...(hasSpa ? [`import spaHtml from "${NITRO_SPA_HTML_ID}";`] : []),
-    `import { createNitroStandaloneApp } from ${toPosix(runtimeFile)};`,
+    `import { createNitroStandaloneApp } from ${quoteModulePath(runtimeFile)};`,
     `export const { createNitroApp, initNitroPlugins } = createNitroStandaloneApp(app${config.length ? `, { ${config.join(", ")} }` : ""});`,
     "",
   ].join("\n");

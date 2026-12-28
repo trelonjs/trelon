@@ -32,7 +32,7 @@ Path layout (`serverDir`, `routesDir`, `outputDir`, `server`) lives in [trelon.c
 
 ---
 
-## 2. `TrelonPluginOptions` (Vite, Nitro & Bundlers)
+## 2. `TrelonPluginOptions` (Vite & Nitro)
 
 ```ts title="vite.config.ts"
 import { defineConfig } from "vite";
@@ -53,7 +53,7 @@ export default defineConfig({
     },
     basePath: {
       description:
-        "Explicit route prefix for Vite dev/preview and Nitro middleware handler mounting (overrides `TRELON_BASE_PATH` on the app).",
+        "Explicit route prefix for Vite dev/preview and Nitro mounting (overrides `TRELON_BASE_PATH` on the app).",
       type: "string",
       default: "undefined",
     },
@@ -62,6 +62,12 @@ export default defineConfig({
         'Vite plugin mode. `"auto"` (default) auto-detects fullstack meta-frameworks and switches to pure codegen; `"codegen"` forces codegen-only mode without dev middleware or server bundling.',
       type: '"auto" | "codegen"',
       default: '"auto"',
+    },
+    standalone: {
+      description:
+        "Nitro only: replace Nitro's H3/rou3 internals with Trelon directly when no SSR service owns routing. Set `false` to register Trelon as a standard Nitro middleware handler alongside Nitro routes and `routeRules`.",
+      type: "boolean",
+      default: "true",
     },
     config: {
       description: "Path to trelon.config.ts (or .js/.mjs/.cjs).",
@@ -76,14 +82,16 @@ export default defineConfig({
   }}
 />
 
+The codegen-only bundler adapters (`rollup`, `rolldown`, `webpack`, `rspack`, `esbuild`) accept `TrelonManifestOptions` (`cwd` and `config` only).
+
 ---
 
 ## 3. Runtime Modes (`@trelon/plugin/vite`)
 
-`@trelon/plugin/vite` adapts to the project setup without intrusive runtime overrides:
+`@trelon/plugin/vite` adapts to the project setup without manual boilerplate:
 
-1. **Plain Vite API-only / Vite SPA (no Nitro)** — `plugins: [trelon()]` or `[trelon(), react()]`. Dev serves `src/server.ts` via Vite SSR middleware alongside the SPA. `vite build` emits `dist/server/index.mjs` (a pure Fetch handler) plus `dist/client/` for SPAs. Run in production with `srvx --prod dist/server/index.mjs` (or `bun dist/server/index.mjs` on Bun), or `srvx --prod --static ../client dist/server/index.mjs` for SPAs (with an optional `index.html` fallback in `src/server/server.ts` for client-side deep links).
-2. **Vite + Nitro** — `plugins: [trelon(), nitro()]` or `[trelon(), vue(), nitro()]` (or standalone `nitro.config.ts` with `@trelon/plugin/nitro`). Registers a lightweight Nitro middleware handler scoped by `basePath` (`TRELON_BASE_PATH` or `options.basePath`) via Nitro's public handler API, so Nitro serves static assets / SPA fallback and targets any preset (`node-server`, `cloudflare-module`, `vercel`, `netlify`, `aws-lambda`).
+1. **Plain Vite API-only / Vite SPA (no Nitro)** — `plugins: [trelon()]` or `[trelon(), react()]`. Dev serves `src/server.ts` via Vite SSR middleware alongside the SPA. `vite build` emits `dist/server/index.mjs` (a pure Fetch handler) plus `dist/client/` for SPAs, automatically wrapping client builds with `srvx/static` and SPA `index.html` fallback (so `vite preview` and `srvx --prod dist/server/index.mjs` behave identically with no `--static` flag or manual catch-all route).
+2. **Vite + Nitro** — `plugins: [trelon(), nitro()]` or `[trelon(), vue(), nitro()]` (or standalone `nitro.config.ts` with `@trelon/plugin/nitro`). By default (`standalone: true`), Trelon overrides `#nitro/virtual/app` and `#nitro/virtual/routing` to bypass H3 and rou3 while preserving Nitro presets, polyfills, shutdown hooks, and cron runners (serving `#nitro/virtual/public-assets` and SPA `index.html` fallback when present). Set `standalone: false` to register Trelon as a `basePath`-scoped Nitro middleware handler instead.
 3. **Fullstack meta-frameworks (codegen-only)** — TanStack Start, Next.js, Nuxt, SvelteKit, and React Router are auto-detected (or pass `mode: "codegen"`). Trelon stays in pure codegen mode and does not touch the framework's dev server, SSR, build, preview, or Nitro setup. Each framework owns its catch-all API route calling `app.fetch(request)` (including TanStack Start's `src/routes/api/$.tsx`).
 
 ---

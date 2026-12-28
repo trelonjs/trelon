@@ -4,6 +4,7 @@ import type { Plugin, ViteBuilder } from "vite";
 import {
   assertServerEntry,
   normalizeBasePath,
+  quoteModulePath,
   resolveRuntimeModule,
   resolveServerFile,
 } from "../core.js";
@@ -12,14 +13,12 @@ import { disposeSession, getSession, syncViteMode, type VitePluginContext } from
 const VIRTUAL_SERVER_ENTRY = "virtual:trelon-server-entry";
 const RESOLVED_VIRTUAL_SERVER_ENTRY = "\0trelon:server-entry";
 
-const toPosix = (file: string) => JSON.stringify(file.replaceAll("\\", "/"));
-
 function renderClientEntry(serverFile: string, basePath: string): string {
   const runtimeFile = resolveRuntimeModule("vite-client");
   const baseProp = basePath ? `basePath: ${JSON.stringify(basePath)}, ` : "";
   return [
-    `import app from ${toPosix(serverFile)};`,
-    `import { createClientHandler } from ${toPosix(runtimeFile)};`,
+    `import app from ${quoteModulePath(serverFile)};`,
+    `import { createClientHandler } from ${quoteModulePath(runtimeFile)};`,
     `export default createClientHandler(app, { ${baseProp}metaUrl: import.meta.url });`,
     "",
   ].join("\n");

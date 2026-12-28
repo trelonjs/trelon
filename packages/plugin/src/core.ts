@@ -5,11 +5,14 @@ import { createManifestSession, shouldRegenerateFile, type TrelonPaths } from "@
 import { resolve } from "pathe";
 import { createUnplugin } from "unplugin";
 
-export interface TrelonPluginOptions {
+export interface TrelonManifestOptions {
   /** Override project root directory. */
   cwd?: string | undefined;
   /** Path to `trelon.config.*`. */
   config?: string | undefined;
+}
+
+export interface TrelonPluginOptions extends TrelonManifestOptions {
   /** Override the server entry file path (defaults to `trelon.config`'s `server`, i.e. `src/server.ts`). */
   server?: string | undefined;
   /** Explicit route prefix for matching requests or overriding the app's `basePath`. */
@@ -25,6 +28,8 @@ export interface TrelonPluginOptions {
    */
   standalone?: boolean | undefined;
 }
+
+export const quoteModulePath = (file: string): string => JSON.stringify(file.replaceAll("\\", "/"));
 
 export function resolveRuntimeModule(name: "nitro" | "vite-client"): string {
   const jsPath = fileURLToPath(new URL(`./runtime/${name}.js`, import.meta.url));
@@ -54,7 +59,7 @@ export function assertServerEntry(serverFile: string): void {
 }
 
 /** Shared unplugin for manifest generation in non-Vite bundlers (Rollup, Rolldown, Webpack, Rspack, esbuild, Next). */
-export const trelonUnplugin = createUnplugin((options: TrelonPluginOptions | undefined = {}) => {
+export const trelonUnplugin = createUnplugin((options: TrelonManifestOptions | undefined = {}) => {
   const session = createManifestSession({ cwd: options.cwd, configPath: options.config });
 
   return {
