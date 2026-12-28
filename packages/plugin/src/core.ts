@@ -18,6 +18,11 @@ export interface TrelonPluginOptions {
    * `"codegen"` only generates the manifest, watches files, and triggers HMR.
    */
   mode?: "auto" | "codegen" | undefined;
+  /**
+   * Nitro only: replace Nitro's H3/rou3 internals with Trelon directly (default `true` when no SSR service owns routing).
+   * Set `false` to register Trelon as a standard Nitro middleware handler alongside Nitro routes and `routeRules`.
+   */
+  standalone?: boolean | undefined;
 }
 
 export function normalizeBasePath(basePath?: string): string {
