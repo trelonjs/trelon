@@ -10,6 +10,11 @@ import { trelon as nitroTrelon } from "../src/nitro.js";
 import { trelon as rolldownTrelon } from "../src/rolldown.js";
 import { trelon as rollupTrelon } from "../src/rollup.js";
 import { trelon as rspackTrelon } from "../src/rspack.js";
+import {
+  createNitroHandler,
+  createNitroStandaloneApp,
+  type NitroPublicAssets,
+} from "../src/runtime/nitro.js";
 import { trelon as viteTrelon } from "../src/vite.js";
 import type { TrelonVitePlugin } from "../src/vite/manifest.js";
 import { trelon as webpackTrelon } from "../src/webpack.js";
@@ -81,13 +86,9 @@ describe("bundler subpath adapters", () => {
 
       const appRender = nitro.options.virtual?.["#nitro/virtual/app"];
       const routingRender = nitro.options.virtual?.["#nitro/virtual/routing"];
-      expect(typeof appRender).toBe("function");
-      expect(typeof routingRender).toBe("function");
-
       const appSource = typeof appRender === "function" ? await appRender() : "";
-      expect(appSource).toContain("export function createNitroApp()");
-      expect(appSource).toContain("export function initNitroPlugins(nitroApp)");
-      expect(appSource).toContain("fetch: (req) => app.fetch(req)");
+      expect(appSource).toContain("createNitroStandaloneApp");
+      expect(appSource).toContain("createNitroApp, initNitroPlugins");
       expect(appSource).not.toContain("#nitro/virtual/public-assets");
       expect(appSource).not.toContain("#trelon/virtual/spa-html");
       expect(appSource).not.toContain("#nitro/virtual/renderer-template");
@@ -128,7 +129,7 @@ describe("bundler subpath adapters", () => {
       const appSource = typeof appRender === "function" ? await appRender() : "";
       const htmlSource = typeof htmlRender === "function" ? await htmlRender() : "";
 
-      expect(appSource).toContain('const explicitBase = "/api";');
+      expect(appSource).toContain('basePath: "/api"');
       expect(appSource).toContain("#nitro/virtual/public-assets");
       expect(appSource).toContain('import spaHtml from "#trelon/virtual/spa-html";');
       expect(appSource).not.toContain("#nitro/virtual/renderer-template");
@@ -165,10 +166,9 @@ describe("bundler subpath adapters", () => {
       ]);
 
       const render = nitro.options.virtual?.["#trelon/virtual/nitro-handler"];
-      expect(typeof render).toBe("function");
       const source = typeof render === "function" ? await render() : "";
-      expect(source).toContain('const explicitBase = "/api";');
-      expect(source).toContain("app.fetch(event.req)");
+      expect(source).toContain("createNitroHandler");
+      expect(source).toContain('"basePath":"/api"');
       expect(source).not.toContain("\\");
     } finally {
       rmSync(tempDir, { recursive: true, force: true });
@@ -200,6 +200,67 @@ describe("bundler subpath adapters", () => {
     } finally {
       rmSync(tempDir, { recursive: true, force: true });
     }
+  });
+
+  it("nitro runtime helpers handle basePath, static ETags, SPA fallback, and handler probes", async () => {
+    const apiApp = {
+      [Symbol.for("trelon.basePath")]: "/api",
+      fetch: (req: Request) =>
+        new URL(req.url).pathname === "/api/ping"
+          ? Response.json({ ok: true })
+          : Response.json({ error: "missing" }, { status: 404 }),
+    };
+
+    const files = new Map([["/assets/app.js", "console.log(1);"]]);
+    const assets: NitroPublicAssets = {
+      hasAsset: (id) => files.has(id),
+      isPublicAssetURL: (id) => id.startsWith("/assets/"),
+      getAsset: (id) => (files.has(id) ? { type: "text/javascript", etag: '"v1"' } : undefined),
+      getPublicAssetMeta: (id) => (id.startsWith("/assets/") ? { maxAge: 3600 } : null),
+      readAsset: async (id) => files.get(id),
+    };
+
+    const { createNitroApp, initNitroPlugins } = createNitroStandaloneApp(apiApp, {
+      assets,
+      spaHtml: "<html>SPA</html>",
+    });
+    const nitroApp = initNitroPlugins(createNitroApp());
+
+    const ping = await nitroApp.fetch(new Request("http://localhost/api/ping"));
+    expect(ping.status).toBe(200);
+    expect(await ping.json()).toEqual({ ok: true });
+
+    const missingApi = await nitroApp.fetch(new Request("http://localhost/api/missing"));
+    expect(missingApi.status).toBe(404);
+    expect(await missingApi.json()).toEqual({ error: "missing" });
+
+    const asset = await nitroApp.fetch(new Request("http://localhost/assets/app.js"));
+    expect(asset.status).toBe(200);
+    expect(asset.headers.get("cache-control")).toContain("immutable");
+
+    const notModified = await nitroApp.fetch(
+      new Request("http://localhost/assets/app.js", { headers: { "if-none-match": '"v1"' } }),
+    );
+    expect(notModified.status).toBe(304);
+
+    const missingAsset = await nitroApp.fetch(new Request("http://localhost/assets/missing.js"));
+    expect(missingAsset.status).toBe(404);
+    expect(missingAsset.headers.get("cache-control")).toBe("no-store");
+
+    const spa = await nitroApp.fetch(new Request("http://localhost/about"));
+    expect(spa.status).toBe(200);
+    expect(await spa.text()).toBe("<html>SPA</html>");
+
+    const middleware = createNitroHandler(
+      { fetch: () => new Response("Not Found", { status: 404 }) },
+      { hasSpaRenderer: true },
+    );
+    expect(
+      await middleware({
+        url: new URL("http://localhost/about"),
+        req: new Request("http://localhost/about"),
+      }),
+    ).toBeUndefined();
   });
 
   it("nitro setup executes configured TrelonBuildPlugins and disposes on close", async () => {

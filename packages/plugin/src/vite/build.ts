@@ -1,57 +1,26 @@
-import { fileURLToPath } from "node:url";
-
 import { resolve } from "pathe";
 import type { Plugin, ViteBuilder } from "vite";
 
-import { assertServerEntry, normalizeBasePath, resolveServerFile } from "../core.js";
+import {
+  assertServerEntry,
+  normalizeBasePath,
+  resolveRuntimeModule,
+  resolveServerFile,
+} from "../core.js";
 import { disposeSession, getSession, syncViteMode, type VitePluginContext } from "./context.js";
 
 const VIRTUAL_SERVER_ENTRY = "virtual:trelon-server-entry";
 const RESOLVED_VIRTUAL_SERVER_ENTRY = "\0trelon:server-entry";
 
-function renderClientServerEntry(
-  serverFile: string,
-  srvxStaticPath: string,
-  basePath: string,
-): string {
-  const explicitBase = basePath ? JSON.stringify(basePath) : "undefined";
+const toPosix = (file: string) => JSON.stringify(file.replaceAll("\\", "/"));
+
+function renderClientEntry(serverFile: string, basePath: string): string {
+  const runtimeFile = resolveRuntimeModule("vite-client");
+  const baseProp = basePath ? `basePath: ${JSON.stringify(basePath)}, ` : "";
   return [
-    "// @ts-nocheck",
-    'import { readFileSync } from "node:fs";',
-    'import { fileURLToPath } from "node:url";',
-    `import { staticMiddleware } from ${JSON.stringify(srvxStaticPath.replaceAll("\\", "/"))};`,
-    `import app from ${JSON.stringify(serverFile.replaceAll("\\", "/"))};`,
-    "",
-    `const explicitBase = ${explicitBase};`,
-    'const appBase = app[Symbol.for("trelon.basePath")];',
-    'const basePath = explicitBase || (typeof appBase === "string" ? appBase : undefined);',
-    'const clientDir = fileURLToPath(new URL("../client", import.meta.url));',
-    'const indexHtmlUrl = new URL("../client/index.html", import.meta.url);',
-    "const serveStatic = staticMiddleware({ dir: clientDir });",
-    "let cachedSpaHtml;",
-    'const spaResponse = (req) => new Response(req.method === "HEAD" ? null : (cachedSpaHtml ??= readFileSync(indexHtmlUrl, "utf8")), { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });',
-    "",
-    "const fetch = async (req) => {",
-    '  const isRead = req.method === "GET" || req.method === "HEAD";',
-    "  if (basePath) {",
-    "    const { pathname } = new URL(req.url);",
-    "    if (pathname === basePath || pathname.startsWith(`${basePath}/`)) return app.fetch(req);",
-    "    const staticRes = await serveStatic(req, () => undefined);",
-    "    if (staticRes) return staticRes;",
-    "    if (isRead) return spaResponse(req);",
-    '    return new Response("Not Found", { status: 404 });',
-    "  }",
-    "  const staticRes = await serveStatic(req, () => undefined);",
-    "  if (staticRes) return staticRes;",
-    "  const res = await app.fetch(req);",
-    "  return isRead && res.status === 404 ? spaResponse(req) : res;",
-    "};",
-    "",
-    "const handler = {",
-    "  fetch,",
-    '  ...(basePath ? { [Symbol.for("trelon.basePath")]: basePath } : {}),',
-    "};",
-    "export default handler;",
+    `import app from ${toPosix(serverFile)};`,
+    `import { createClientHandler } from ${toPosix(runtimeFile)};`,
+    `export default createClientHandler(app, { ${baseProp}metaUrl: import.meta.url });`,
     "",
   ].join("\n");
 }
@@ -70,12 +39,7 @@ export function trelonBuild(ctx: VitePluginContext): Plugin {
 
     load(id) {
       if (id !== RESOLVED_VIRTUAL_SERVER_ENTRY || !serverFile) return null;
-      const srvxStaticPath = fileURLToPath(import.meta.resolve("srvx/static"));
-      return renderClientServerEntry(
-        serverFile,
-        srvxStaticPath,
-        normalizeBasePath(ctx.options.basePath),
-      );
+      return renderClientEntry(serverFile, normalizeBasePath(ctx.options.basePath));
     },
 
     config: {
