@@ -337,9 +337,23 @@ export default defineTrelon(routeManifest, { basePath: "/api" });
     expect(existsSync(join(serverDir, ".trelon", "serve.ts"))).toBe(false);
 
     const app = await importFetchApp(serverEntryPath);
-    const response = await app.fetch(new Request("http://localhost/api/status"));
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ ok: true });
+    const apiRes = await app.fetch(new Request("http://localhost/api/status"));
+    expect(apiRes.status).toBe(200);
+    expect(await apiRes.json()).toEqual({ ok: true });
+
+    const apiMissing = await app.fetch(new Request("http://localhost/api/missing"));
+    expect(apiMissing.status).toBe(404);
+    expect(apiMissing.headers.get("content-type")).not.toContain("text/html");
+
+    const rootRes = await app.fetch(new Request("http://localhost/"));
+    expect(rootRes.status).toBe(200);
+    expect(rootRes.headers.get("content-type")).toContain("text/html");
+    expect(await rootRes.text()).toContain("Client App");
+
+    const deepLinkRes = await app.fetch(new Request("http://localhost/about"));
+    expect(deepLinkRes.status).toBe(200);
+    expect(deepLinkRes.headers.get("content-type")).toContain("text/html");
+    expect(await deepLinkRes.text()).toContain("Client App");
   });
 
   it("runs codegen-only mode without requiring server.ts or intercepting dev/build", async () => {
