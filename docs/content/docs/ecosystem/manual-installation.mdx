@@ -80,7 +80,7 @@ on top.
     }
     ```
 
-    The `start` script runs `dist/server/index.mjs` (a pure Fetch handler emitted by the plugin during `vite build`) with `srvx` (or `bun dist/server/index.mjs` on Bun). For a plain Vite SPA without Nitro, serve both static assets and API together with `srvx --prod --static ../client dist/server/index.mjs` (plus an optional `index.html` fallback in `src/server/server.ts` for client-side deep links). If you deploy through Nitro or a fullstack framework instead, that platform owns the entry point and `start` is unnecessary.
+    The `start` script runs `dist/server/index.mjs` (a pure Fetch handler emitted by the plugin during `vite build`) with `srvx` (or `bun dist/server/index.mjs` on Bun). For a plain Vite SPA without Nitro, client builds are wrapped automatically with `srvx/static` and SPA `index.html` fallback, so `srvx --prod dist/server/index.mjs` serves both static assets and API with no `--static` flag or manual catch-all route. If you deploy through Nitro or a fullstack framework instead, that platform owns the entry point and `start` is unnecessary.
 
   </Step>
 
@@ -226,12 +226,13 @@ on top.
 
 ## 2. Adding Nitro for Multi-Cloud Deployment
 
-Nitro is optional. Without it, `vite build` produces a pure Fetch handler at `dist/server/index.mjs`
-you run with `srvx --prod dist/server/index.mjs` (or `bun dist/server/index.mjs` on Bun; for a Vite
-SPA, add `--static ../client`). With Nitro, Trelon registers a lightweight `basePath`-scoped Nitro
-middleware handler so the same code serves static assets / SPA fallback and compiles to Cloudflare
-Workers, Vercel, Netlify, AWS Lambda, Bun, Deno, or a containerized Node server with no application
-changes.
+Nitro is optional. Without it, `vite build` produces `dist/server/index.mjs` you run with
+`srvx --prod dist/server/index.mjs` (or `bun dist/server/index.mjs` on Bun; client builds include
+bundled `srvx/static` and SPA `index.html` fallback automatically). With Nitro, Trelon defaults to
+`standalone: true` (overriding `#nitro/virtual/app` and `#nitro/virtual/routing` to bypass H3 and
+rou3 while preserving Nitro presets, polyfills, shutdown hooks, and cron runners, plus serving
+`#nitro/virtual/public-assets` and SPA fallback when present). Set `standalone: false` to register a
+`basePath`-scoped Nitro middleware handler instead.
 
 <Steps>
   <Step>

@@ -4,8 +4,11 @@ Read when building for production, choosing a Nitro preset, writing a container 
 deciding which deployment path applies to a fullstack project.
 
 Trelon compiles to a Web Fetch `app`. Without Nitro, plain Vite emits `dist/server/index.mjs` (plus
-`dist/client/` for SPAs) served by `srvx` (or `bun`). With Nitro, Trelon registers a lightweight
-`basePath`-scoped Nitro middleware handler; inside a fullstack framework, Trelon stays in pure
+`dist/client/` for SPAs, wrapped automatically with bundled `srvx/static` and SPA `index.html`
+fallback) served by `srvx` (or `bun` for API-only). With Nitro, Trelon defaults to
+`standalone: true` (bypassing H3 and rou3 while preserving Nitro presets, polyfills, shutdown hooks,
+cron runners, `#nitro/virtual/public-assets`, and SPA fallback); set `standalone: false` for a
+`basePath`-scoped Nitro middleware handler. Inside a fullstack framework, Trelon stays in pure
 codegen mode and the framework's adapter owns deployment.
 
 ---
@@ -21,8 +24,8 @@ codegen mode and the framework's adapter owns deployment.
 For plain Vite builds without Nitro:
 
 - **API-only**: `srvx --prod dist/server/index.mjs` (or `bun dist/server/index.mjs` on Bun).
-- **Vite SPA**: `srvx --prod --static ../client dist/server/index.mjs` (with an optional SPA
-  `index.html` fallback in `src/server/server.ts` for client-side deep links).
+- **Vite SPA**: `srvx --prod dist/server/index.mjs` — client builds automatically bundle
+  `srvx/static` and SPA `index.html` fallback (no `--static` flag or manual catch-all route needed).
 
 ---
 

@@ -192,13 +192,12 @@ export default defineConfig({
 });
 ```
 
-`vite build` emits `dist/client/` and `dist/server/index.mjs`. Start in production with:
+`vite build` emits `dist/client/` and `dist/server/index.mjs` (wrapped automatically with bundled
+`srvx/static` and SPA `index.html` fallback). Start in production with:
 
 ```bash
-srvx --prod --static ../client dist/server/index.mjs
+srvx --prod dist/server/index.mjs
 ```
-
-Add an optional SPA `index.html` fallback in `src/server/server.ts` for client-side deep links.
 
 **Vite SPA + Nitro:**
 

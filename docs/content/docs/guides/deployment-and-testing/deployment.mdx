@@ -25,9 +25,9 @@ There are three ways to ship a Trelon server. Pick one per project.
   Plain Vite builds emit a pure Fetch handler at `dist/server/index.mjs` (no Nitro required):
 
 - **API-only**: `srvx --prod dist/server/index.mjs` (or `bun dist/server/index.mjs` on Bun)
-- **Vite SPA**: `srvx --prod --static ../client dist/server/index.mjs` (with an optional SPA `index.html` fallback in `src/server/server.ts` for client-side deep links)
+- **Vite SPA**: `srvx --prod dist/server/index.mjs` — non-Nitro client builds automatically wrap `src/server.ts` with bundled `srvx/static` and SPA `index.html` fallback (no `--static` flag or manual catch-all route needed)
 
-With Nitro, Trelon registers a lightweight `basePath`-scoped Nitro middleware handler so Nitro handles static assets, SPA fallback, and platform presets.
+With Nitro, Trelon defaults to `standalone: true` (bypassing H3 and rou3 while preserving Nitro presets, polyfills, shutdown hooks, cron runners, `#nitro/virtual/public-assets`, and SPA fallback). Set `standalone: false` to register a `basePath`-scoped Nitro middleware handler alongside Nitro routes and `routeRules`.
 
 </Callout>
 

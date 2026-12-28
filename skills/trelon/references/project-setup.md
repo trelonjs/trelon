@@ -151,8 +151,9 @@ typechecking, and do it in a `pretypecheck` hook so nobody can forget:
 ```
 
 The CI gate for this repo's shape is `trelon generate && tsc --noEmit && vitest run`. On a plain Vite
-SPA without Nitro, use `srvx --prod --static ../client dist/server/index.mjs` (or
-`bun dist/server/index.mjs` for API-only on Bun). On a Nitro build the entry point comes from Nitro,
+API-only or SPA build without Nitro, `srvx --prod dist/server/index.mjs` serves the app (client
+builds automatically bundle `srvx/static` and SPA `index.html` fallback; API-only also runs with
+`bun dist/server/index.mjs`). On a Nitro build the entry point comes from Nitro,
 so `start` becomes `node .output/server/index.mjs` instead.
 
 ---
