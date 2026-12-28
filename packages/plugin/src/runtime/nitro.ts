@@ -29,13 +29,11 @@ export interface NitroEvent {
 }
 
 export interface NitroStandaloneAppOptions {
-  basePath?: string | undefined;
   assets?: NitroPublicAssets | undefined;
   spaHtml?: string | undefined;
 }
 
 export interface NitroHandlerOptions {
-  basePath?: string | undefined;
   hasSpaRenderer?: boolean | undefined;
 }
 
@@ -88,7 +86,6 @@ export function createNitroStandaloneApp(app: FetchApp, options: NitroStandalone
   const hasFallback = Boolean(options.assets || options.spaHtml);
   const fetch = hasFallback
     ? createFetchShell(app, {
-        basePath: options.basePath,
         serveStatic: options.assets ? createNitroStaticReader(options.assets) : undefined,
         spaHtml: options.spaHtml,
         cloneProbe: true,
@@ -106,7 +103,7 @@ export function createNitroStandaloneApp(app: FetchApp, options: NitroStandalone
 }
 
 export function createNitroHandler(app: FetchApp, options: NitroHandlerOptions = {}) {
-  const basePath = resolveBasePath(app, options.basePath);
+  const basePath = resolveBasePath(app);
   const hasSpaRenderer = Boolean(options.hasSpaRenderer);
 
   return async (event: NitroEvent): Promise<Response | undefined> => {

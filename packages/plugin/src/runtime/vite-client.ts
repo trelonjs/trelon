@@ -6,7 +6,6 @@ import { staticMiddleware } from "srvx/static";
 import { createFetchShell, type FetchApp } from "./fetch-shell.js";
 
 export interface ClientHandlerOptions {
-  basePath?: string | undefined;
   metaUrl: string;
 }
 
@@ -19,7 +18,6 @@ export function createClientHandler(app: FetchApp, options: ClientHandlerOptions
   let cachedSpaHtml: string | undefined;
 
   return createFetchShell(app, {
-    basePath: options.basePath,
     serveStatic: async (request) => {
       const response = await serveStatic(request, () => MISS);
       return response === MISS ? undefined : response;

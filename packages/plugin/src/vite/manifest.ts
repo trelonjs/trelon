@@ -1,19 +1,51 @@
 import { realpathSync } from "node:fs";
 
-import { shouldRegenerateFile } from "@trelon/cli";
+import { shouldRegenerateFile, type TrelonPaths } from "@trelon/cli";
 import { resolve } from "pathe";
 import type { Plugin, ViteDevServer } from "vite";
 
-import { assertServerEntry, resolveServerFile } from "../core.js";
 import { setupTrelonNitro, type NitroInstance } from "../nitro-setup.js";
-import { disposeSession, getSession, syncViteMode, type VitePluginContext } from "./context.js";
+import {
+  disposeSession,
+  ensureServerEntry,
+  getSession,
+  syncViteMode,
+  type VitePluginContext,
+} from "./context.js";
 
 export type TrelonVitePlugin = Plugin & {
   nitro?: { setup: (nitro: NitroInstance) => Promise<void> | void };
 };
 
+function safeRealpath(file: string): string {
+  const resolved = resolve(file);
+  try {
+    return realpathSync.native(resolved);
+  } catch {
+    return resolved;
+  }
+}
+
+function isServerGraphFile(
+  server: ViteDevServer,
+  file: string,
+  serverFile: string,
+  paths: TrelonPaths,
+): boolean {
+  if (shouldRegenerateFile(file, paths)) return true;
+  const resolved = resolve(file);
+  const real = safeRealpath(resolved);
+  if (resolved === resolve(serverFile) || real === safeRealpath(serverFile)) return true;
+  const graph = server.environments.ssr?.moduleGraph;
+  if (!graph) return false;
+  return Boolean(
+    graph.getModulesByFile(resolved)?.size ||
+    (real !== resolved && graph.getModulesByFile(real)?.size),
+  );
+}
+
 function invalidateManifest(server: ViteDevServer, manifestFile: string): void {
-  const id = realpathSync.native(resolve(manifestFile));
+  const id = safeRealpath(manifestFile);
   for (const environment of Object.values(server.environments)) {
     environment.moduleGraph.onFileChange(id);
   }
@@ -74,8 +106,7 @@ export function trelonManifest(ctx: VitePluginContext): TrelonVitePlugin {
       if (!isDev && ctx.buildGenerated) return;
       ctx.buildGenerated = !isDev;
       if (!ctx.codegenOnly && !ctx.nitroMode) {
-        const { paths } = await getSession(ctx).load();
-        assertServerEntry(resolveServerFile(paths, ctx.root, ctx.options));
+        await ensureServerEntry(ctx);
       }
       await regenerate(isDev);
     },
@@ -93,15 +124,18 @@ export function trelonManifest(ctx: VitePluginContext): TrelonVitePlugin {
     async configureServer(server) {
       viteServer = server;
       const { paths } = await getSession(ctx).load();
-      const serverFile = resolveServerFile(paths, ctx.root, ctx.options);
       const onFileEvent = async (file: string) => {
-        ctx.invalidateDevHandler?.();
+        if (isServerGraphFile(server, file, paths.serverFile, paths)) {
+          ctx.invalidateDevHandler?.();
+        }
         if (shouldRegenerateFile(file, paths)) await regenerate(true);
       };
       for (const event of ["add", "unlink", "change", "addDir", "unlinkDir"]) {
         server.watcher.on(event, onFileEvent);
       }
-      const watchTargets = ctx.codegenOnly ? [paths.routesDir] : [paths.routesDir, serverFile];
+      const watchTargets = ctx.codegenOnly
+        ? [paths.routesDir]
+        : [paths.routesDir, paths.serverFile];
       server.watcher.add(watchTargets);
     },
   };

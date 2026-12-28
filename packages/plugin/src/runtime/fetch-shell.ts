@@ -11,22 +11,19 @@ export type StaticHandler = (
 ) => Response | undefined | Promise<Response | undefined>;
 
 export interface FetchShellOptions {
-  basePath?: string | undefined;
   serveStatic?: StaticHandler | undefined;
   spaHtml?: string | (() => string) | undefined;
   cloneProbe?: boolean | undefined;
 }
 
-export function normalizeBasePath(basePath?: string): string {
+function normalizeBasePath(basePath?: string): string {
   if (!basePath) return "";
   const trimmed = basePath.trim().replace(/\/+$/, "");
   if (!trimmed || trimmed === "/") return "";
   return trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
 }
 
-export function resolveBasePath(app: unknown, explicitBasePath?: string): string | undefined {
-  const normalizedExplicit = normalizeBasePath(explicitBasePath);
-  if (normalizedExplicit) return normalizedExplicit;
+export function resolveBasePath(app: unknown): string | undefined {
   if (app && typeof app === "object" && TRELON_BASE_PATH in app) {
     const appBase = (app as Record<symbol, unknown>)[TRELON_BASE_PATH];
     if (typeof appBase === "string") return normalizeBasePath(appBase) || undefined;
@@ -58,7 +55,7 @@ export function createFetchShell(
   app: FetchApp,
   options: FetchShellOptions = {},
 ): { fetch: (request: Request) => Promise<Response>; [key: symbol]: unknown } {
-  const basePath = resolveBasePath(app, options.basePath);
+  const basePath = resolveBasePath(app);
   const { serveStatic, spaHtml, cloneProbe } = options;
 
   const fetch = async (request: Request): Promise<Response> => {

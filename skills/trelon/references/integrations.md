@@ -213,7 +213,7 @@ export default defineConfig({
 });
 ```
 
-Trelon registers a lightweight Nitro middleware handler scoped by `basePath` (`TRELON_BASE_PATH` or `options.basePath`), so Nitro handles static assets, SPA fallback, and deployment presets.
+Trelon reads `basePath` from `defineTrelon(..., { basePath })` (`TRELON_BASE_PATH`) automatically. By default (`standalone: true`), it overrides `#nitro/virtual/app` and `#nitro/virtual/routing` to bypass H3 and rou3 while preserving Nitro presets, polyfills, shutdown hooks, and cron runners. Set `standalone: false` to register a `basePath`-scoped Nitro middleware handler instead.
 
 ---
 

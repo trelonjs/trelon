@@ -1,25 +1,23 @@
 import { resolve } from "pathe";
 import type { Plugin, ViteBuilder } from "vite";
 
+import { quoteModulePath, resolveRuntimeModule } from "../core.js";
 import {
-  assertServerEntry,
-  normalizeBasePath,
-  quoteModulePath,
-  resolveRuntimeModule,
-  resolveServerFile,
-} from "../core.js";
-import { disposeSession, getSession, syncViteMode, type VitePluginContext } from "./context.js";
+  disposeSession,
+  ensureServerEntry,
+  syncViteMode,
+  type VitePluginContext,
+} from "./context.js";
 
 const VIRTUAL_SERVER_ENTRY = "virtual:trelon-server-entry";
 const RESOLVED_VIRTUAL_SERVER_ENTRY = "\0trelon:server-entry";
 
-function renderClientEntry(serverFile: string, basePath: string): string {
+function renderClientEntry(serverFile: string): string {
   const runtimeFile = resolveRuntimeModule("vite-client");
-  const baseProp = basePath ? `basePath: ${JSON.stringify(basePath)}, ` : "";
   return [
     `import app from ${quoteModulePath(serverFile)};`,
     `import { createClientHandler } from ${quoteModulePath(runtimeFile)};`,
-    `export default createClientHandler(app, { ${baseProp}metaUrl: import.meta.url });`,
+    "export default createClientHandler(app, { metaUrl: import.meta.url });",
     "",
   ].join("\n");
 }
@@ -38,7 +36,7 @@ export function trelonBuild(ctx: VitePluginContext): Plugin {
 
     load(id) {
       if (id !== RESOLVED_VIRTUAL_SERVER_ENTRY || !serverFile) return null;
-      return renderClientEntry(serverFile, normalizeBasePath(ctx.options.basePath));
+      return renderClientEntry(serverFile);
     },
 
     config: {
@@ -47,9 +45,7 @@ export function trelonBuild(ctx: VitePluginContext): Plugin {
         syncViteMode(ctx, userConfig);
         if (ctx.nitroMode || ctx.codegenOnly) return;
 
-        const { paths } = await getSession(ctx).load();
-        serverFile = resolveServerFile(paths, ctx.root, ctx.options);
-        assertServerEntry(serverFile);
+        serverFile = await ensureServerEntry(ctx);
 
         const serverBuild = {
           outDir: resolve(ctx.root, ctx.buildOutDir, "server"),

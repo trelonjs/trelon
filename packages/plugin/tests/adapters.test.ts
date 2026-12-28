@@ -122,14 +122,14 @@ describe("bundler subpath adapters", () => {
         _pageTemplate: { html: async () => "<!doctype html><html><body>SPA</body></html>" },
       };
 
-      await nitroTrelon({ basePath: "api/" }).setup(nitro);
+      await nitroTrelon().setup(nitro);
 
       const appRender = nitro.options.virtual?.["#nitro/virtual/app"];
       const htmlRender = nitro.options.virtual?.["#trelon/virtual/spa-html"];
       const appSource = typeof appRender === "function" ? await appRender() : "";
       const htmlSource = typeof htmlRender === "function" ? await htmlRender() : "";
 
-      expect(appSource).toContain('basePath: "/api"');
+      expect(appSource).toContain("createNitroStandaloneApp");
       expect(appSource).toContain("#nitro/virtual/public-assets");
       expect(appSource).toContain('import spaHtml from "#trelon/virtual/spa-html";');
       expect(appSource).not.toContain("#nitro/virtual/renderer-template");
@@ -152,7 +152,7 @@ describe("bundler subpath adapters", () => {
         hooks: { hook: () => {} },
       };
 
-      await nitroTrelon({ basePath: "api/", standalone: false }).setup(nitro);
+      await nitroTrelon({ standalone: false }).setup(nitro);
 
       expect(nitro.options.virtual?.["#nitro/virtual/app"]).toBeUndefined();
       expect(nitro.options.virtual?.["#nitro/virtual/routing"]).toBeUndefined();
@@ -168,7 +168,6 @@ describe("bundler subpath adapters", () => {
       const render = nitro.options.virtual?.["#trelon/virtual/nitro-handler"];
       const source = typeof render === "function" ? await render() : "";
       expect(source).toContain("createNitroHandler");
-      expect(source).toContain('"basePath":"/api"');
       expect(source).not.toContain("\\");
     } finally {
       rmSync(tempDir, { recursive: true, force: true });
@@ -279,10 +278,10 @@ describe("bundler subpath adapters", () => {
       await (await unnormalizedStandalone.fetch(new Request("http://localhost/about"))).text(),
     ).toBe("<html>SPA</html>");
 
-    const unnormalizedHandler = createNitroHandler(
-      { fetch: () => new Response("ok") },
-      { basePath: "api/" },
-    );
+    const unnormalizedHandler = createNitroHandler({
+      [Symbol.for("trelon.basePath")]: "api/",
+      fetch: () => new Response("ok"),
+    });
     expect(
       (
         await unnormalizedHandler({
@@ -298,10 +297,10 @@ describe("bundler subpath adapters", () => {
       }),
     ).toBeUndefined();
 
-    const rootHandler = createNitroHandler(
-      { fetch: () => new Response("root-ok") },
-      { basePath: "/" },
-    );
+    const rootHandler = createNitroHandler({
+      [Symbol.for("trelon.basePath")]: "/",
+      fetch: () => new Response("root-ok"),
+    });
     expect(
       await (
         await rootHandler({

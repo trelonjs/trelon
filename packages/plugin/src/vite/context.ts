@@ -7,7 +7,7 @@ import type { ServerHandler } from "srvx";
 import { sendNodeResponse, toNodeHandler } from "srvx/node";
 import type { EnvironmentOptions, PluginOption, ResolvedConfig, UserConfig } from "vite";
 
-import type { TrelonPluginOptions } from "../core.js";
+import { assertServerEntry, type TrelonPluginOptions } from "../core.js";
 import { isReadRequest, matchesBasePath, resolveBasePath } from "../runtime/fetch-shell.js";
 
 export { resolveBasePath };
@@ -175,6 +175,12 @@ export function createFetchMiddleware(
 
 export const getSession = (ctx: VitePluginContext): ManifestSession =>
   (ctx.session ??= createManifestSession({ cwd: ctx.root, configPath: ctx.options.config }));
+
+export async function ensureServerEntry(ctx: VitePluginContext): Promise<string> {
+  const { paths } = await getSession(ctx).load();
+  assertServerEntry(paths.serverFile);
+  return paths.serverFile;
+}
 
 export async function disposeSession(ctx: VitePluginContext): Promise<void> {
   const active = ctx.session;

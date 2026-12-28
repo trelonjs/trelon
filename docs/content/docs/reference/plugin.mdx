@@ -45,18 +45,6 @@ export default defineConfig({
 
 <TypeTable
   type={{
-    server: {
-      description:
-        "Override the server entry file path (defaults to `trelon.config`'s `server`, i.e. `src/server.ts`).",
-      type: "string",
-      default: "undefined",
-    },
-    basePath: {
-      description:
-        "Explicit route prefix for Vite dev/preview and Nitro mounting (overrides `TRELON_BASE_PATH` on the app).",
-      type: "string",
-      default: "undefined",
-    },
     mode: {
       description:
         'Vite plugin mode. `"auto"` (default) auto-detects fullstack meta-frameworks and switches to pure codegen; `"codegen"` forces codegen-only mode without dev middleware or server bundling.',

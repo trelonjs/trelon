@@ -5,10 +5,8 @@ import { resolve } from "pathe";
 
 import {
   assertServerEntry,
-  normalizeBasePath,
   quoteModulePath,
   resolveRuntimeModule,
-  resolveServerFile,
   type TrelonPluginOptions,
 } from "./core.js";
 
@@ -64,32 +62,23 @@ async function readSpaHtml(nitro: NitroInstance): Promise<string | undefined> {
   return undefined;
 }
 
-function renderNitroHandler(serverFile: string, basePath: string, hasSpaRenderer: boolean): string {
+function renderNitroHandler(serverFile: string, hasSpaRenderer: boolean): string {
   const runtimeFile = resolveRuntimeModule("nitro");
-  const options = JSON.stringify({
-    ...(basePath ? { basePath } : {}),
-    hasSpaRenderer,
-  });
   return [
     `import app from ${quoteModulePath(serverFile)};`,
     `import { createNitroHandler } from ${quoteModulePath(runtimeFile)};`,
-    `export default createNitroHandler(app, ${options});`,
+    `export default createNitroHandler(app, ${JSON.stringify({ hasSpaRenderer })});`,
     "",
   ].join("\n");
 }
 
 function renderStandaloneApp(
   serverFile: string,
-  basePath: string,
   options: { hasPublicAssets: boolean; hasSpa: boolean },
 ): string {
   const runtimeFile = resolveRuntimeModule("nitro");
   const { hasPublicAssets, hasSpa } = options;
-  const config = [
-    ...(basePath ? [`basePath: ${JSON.stringify(basePath)}`] : []),
-    ...(hasPublicAssets ? ["assets"] : []),
-    ...(hasSpa ? ["spaHtml"] : []),
-  ];
+  const config = [...(hasPublicAssets ? ["assets"] : []), ...(hasSpa ? ["spaHtml"] : [])];
 
   return [
     `import app from ${quoteModulePath(serverFile)};`,
@@ -129,13 +118,12 @@ async function applyTrelonNitro(
   if (ownsSession) nitro.hooks.hook("close", () => session.dispose());
 
   const { paths } = await session.load();
-  const serverFile = resolveServerFile(paths, cwd, options);
+  const serverFile = paths.serverFile;
   if (!hasSsrService) assertServerEntry(serverFile);
 
   await session.generate({ scaffold: isDev, fix: isDev, watch: isDev });
 
   if (!hasSsrService) {
-    const basePath = normalizeBasePath(options.basePath);
     nitro.options.virtual ??= {};
 
     if (options.standalone !== false) {
@@ -144,7 +132,7 @@ async function applyTrelonNitro(
       nitro.options.virtual[NITRO_APP_ID] = async () => {
         const hasPublicAssets = Boolean(nitro.options.publicAssets?.length);
         const hasSpa = Boolean(await readSpaHtml(nitro));
-        return renderStandaloneApp(serverFile, basePath, { hasPublicAssets, hasSpa });
+        return renderStandaloneApp(serverFile, { hasPublicAssets, hasSpa });
       };
       nitro.options.virtual[NITRO_ROUTING_ID] = () => NITRO_ROUTING_STUB;
     } else {
@@ -152,7 +140,7 @@ async function applyTrelonNitro(
         nitro.options.renderer?.handler || nitro.options.renderer?.template,
       );
       nitro.options.virtual[NITRO_HANDLER_ID] = () =>
-        renderNitroHandler(serverFile, basePath, hasSpaRenderer);
+        renderNitroHandler(serverFile, hasSpaRenderer);
       nitro.options.handlers ??= [];
       nitro.options.handlers.unshift({
         route: "/**",

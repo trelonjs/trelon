@@ -1,7 +1,6 @@
 import type { ServerHandler } from "srvx";
 import { isRunnableDevEnvironment, type Plugin, type ViteDevServer } from "vite";
 
-import { resolveServerFile } from "../core.js";
 import {
   createFetchMiddleware,
   getSession,
@@ -31,7 +30,7 @@ export function trelonDev(ctx: VitePluginContext): Plugin {
 
   async function createDevHandler(server: ViteDevServer): Promise<NodeMiddleware> {
     const { paths } = await getSession(ctx).load();
-    const serverFile = resolveServerFile(paths, ctx.root, ctx.options);
+    const serverFile = paths.serverFile;
     const mod: unknown = await server.ssrLoadModule(serverFile);
     const app: unknown = mod && typeof mod === "object" && "default" in mod ? mod.default : mod;
 
@@ -41,7 +40,7 @@ export function trelonDev(ctx: VitePluginContext): Plugin {
       );
     }
 
-    const basePath = resolveBasePath(app, ctx.options.basePath);
+    const basePath = resolveBasePath(app);
 
     return createFetchMiddleware((request) => app.fetch(request), {
       basePath,

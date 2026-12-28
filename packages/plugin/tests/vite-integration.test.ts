@@ -145,6 +145,8 @@ export default t.get("/greet").handler(() => Response.json({ version: greeting()
 `,
       "utf-8",
     );
+    const clientStyle = join(tempDir, "src", "styles.css");
+    writeFileSync(clientStyle, "body { color: black; }\n", "utf-8");
 
     server = await createServer(getViteConfig({ plugins: [trelon({ cwd: tempDir })] }));
     await server.listen();
@@ -153,6 +155,14 @@ export default t.get("/greet").handler(() => Response.json({ version: greeting()
     const r1 = await fetch(`http://localhost:${port}/greet`);
     expect(r1.status).toBe(200);
     expect(await r1.json()).toEqual({ version: "v1" });
+
+    // Editing a client-only file must not reload the server module graph.
+    const ssrLoadSpy = vi.spyOn(server, "ssrLoadModule");
+    writeFileSync(clientStyle, "body { color: blue; }\n", "utf-8");
+    server.watcher.emit("change", clientStyle);
+    const rClient = await fetch(`http://localhost:${port}/greet`);
+    expect(await rClient.json()).toEqual({ version: "v1" });
+    expect(ssrLoadSpy).not.toHaveBeenCalled();
 
     writeFileSync(helperPath, 'export const greeting = () => "v2";\n', "utf-8");
     server.watcher.emit("change", helperPath);
@@ -163,6 +173,8 @@ export default t.get("/greet").handler(() => Response.json({ version: greeting()
       },
       { timeout: 5000 },
     );
+    expect(ssrLoadSpy).toHaveBeenCalled();
+    ssrLoadSpy.mockRestore();
 
     const route2 = join(tempDir, "src", "routes", "two.get.ts");
     writeFileSync(

@@ -49,7 +49,7 @@ export function trelonPreview(ctx: VitePluginContext): Plugin {
         return;
       }
 
-      const basePath = resolveBasePath(app, ctx.options.basePath);
+      const basePath = resolveBasePath(app);
       const dispatch = createFetchMiddleware(entry.fetch, {
         basePath,
         probeFallback: false,

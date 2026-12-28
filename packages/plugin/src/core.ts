@@ -1,8 +1,7 @@
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { createManifestSession, shouldRegenerateFile, type TrelonPaths } from "@trelon/cli";
-import { resolve } from "pathe";
+import { createManifestSession, shouldRegenerateFile } from "@trelon/cli";
 import { createUnplugin } from "unplugin";
 
 export interface TrelonManifestOptions {
@@ -13,10 +12,6 @@ export interface TrelonManifestOptions {
 }
 
 export interface TrelonPluginOptions extends TrelonManifestOptions {
-  /** Override the server entry file path (defaults to `trelon.config`'s `server`, i.e. `src/server.ts`). */
-  server?: string | undefined;
-  /** Explicit route prefix for matching requests or overriding the app's `basePath`. */
-  basePath?: string | undefined;
   /**
    * `"auto"` (default) switches to codegen-only mode when a fullstack meta-framework owns the server/SSR.
    * `"codegen"` only generates the manifest, watches files, and triggers HMR.
@@ -35,16 +30,6 @@ export function resolveRuntimeModule(name: "nitro" | "vite-client"): string {
   const jsPath = fileURLToPath(new URL(`./runtime/${name}.js`, import.meta.url));
   if (existsSync(jsPath)) return jsPath;
   return fileURLToPath(new URL(`./runtime/${name}.ts`, import.meta.url));
-}
-
-export { normalizeBasePath } from "./runtime/fetch-shell.js";
-
-export function resolveServerFile(
-  paths: TrelonPaths,
-  cwd: string,
-  options: TrelonPluginOptions,
-): string {
-  return options.server ? resolve(cwd, options.server) : paths.serverFile;
 }
 
 export function assertServerEntry(serverFile: string): void {
