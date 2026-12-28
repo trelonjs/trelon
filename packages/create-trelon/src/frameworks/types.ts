@@ -30,7 +30,7 @@ export interface FrameworkDefinition {
   id: FrameworkId;
   label: string;
   group: FrameworkGroup;
-  /** Project-relative directory for `trelon.ts`, `routes/` and add-on files. */
+  /** Project-relative directory for `server.ts`, `context.ts`, `routes/` and add-on files. */
   serverDir: string;
   /** The framework deploys through its own adapter, so no Nitro preset applies. */
   ownsDeployment: boolean;

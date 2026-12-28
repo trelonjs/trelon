@@ -9,10 +9,10 @@ const LLM_SUMMARY_HEADER = `# Trelon API Router Quick Reference
 > Trelon is a type-safe, file-based REST API router for TypeScript. Packages: \`@trelon/router\`, \`@trelon/cli\`, \`@trelon/plugin\`, \`@trelon/client\`. Runs on Vite standalone, Nitro, Next.js App Router, TanStack Start, React Router, Nuxt, SvelteKit, Vite SPA, and host pass-through (Express, Fastify, Hono, Elysia).
 
 ## Canonical Architecture
-- App definition: \`export default defineTrelon({ ... })\` from \`@trelon/router\` (uninstantiated \`TrelonDefinition\`).
-- Generated entry: \`src/.trelon/routes.gen.ts\` exports runnable \`app\`, ambient types, and \`AppManifest\`.
-- Paths: configure \`serverDir\` / \`routesDir\` / \`outputDir\` in \`trelon.config.ts\` via \`@trelon/cli\`.
-- Mount URL prefix with \`defineTrelon().basePath("/api")\` — never on plugin options.
+- Server entry: \`export default defineTrelon(routeManifest, { context, basePath, plugins, onError, notFound })\` from \`@trelon/router/server\` in \`src/server.ts\`. Register \`AppContext: typeof context.$Infer\` via \`declare module "@trelon/router"\` in \`src/server.ts\` when using a context.
+- Generated manifest: \`src/.trelon/routes.gen.ts\` exports pure data \`routeManifest\`, \`AppManifest\`, and ambient \`RouterRegister\` route/layout types (\`LayoutTree\`, \`LayoutHierarchy\`, \`RouteByPathMethod\`, \`RoutePath\`).
+- Paths: configure \`serverDir\` / \`routesDir\` / \`outputDir\` / \`server\` in \`trelon.config.ts\` via \`@trelon/cli\`.
+- Mount URL prefix with \`defineTrelon(routeManifest, { basePath: "/api" })\` (or pass \`basePath\` to \`@trelon/plugin/vite\` / \`@trelon/plugin/nitro\` when overriding).
 - Next plugin options are only \`cwd?\` and \`config?\` (\`createTrelon\` from \`@trelon/plugin/next\`).
 
 ## Core File Naming Conventions
@@ -97,10 +97,10 @@ From \`@trelon/router/reply\`:
 
 ## Testing
 \`\`\`ts
-import { app } from "../.trelon/routes.gen.js";
+import app from "../src/server.js";
 const res = await app.request("/health");
 \`\`\`
-- Swap boot services: \`createTrelonApp(routeManifest, defineTrelon().context(createContext({ boot: () => ({ db: stub }) })))\`.
+- Swap boot services: \`defineTrelon(routeManifest, { context: createContext({ boot: () => ({ db: stub }) }) })\`.
 
 ## Generate
 - Dev/build: \`@trelon/plugin\` regenerates \`routes.gen.ts\`

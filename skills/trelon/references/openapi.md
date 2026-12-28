@@ -11,9 +11,10 @@ from the route chain.
 
 ## 1. Enable the plugin
 
-Add `@trelon/openapi/plugin` to `trelon.config.ts`. It writes `openapi.json` and `openapi.gen.ts`
-into `outputDir` (`.trelon` under `serverDir`) and mounts the serving endpoints automatically —
-`trelon.ts` needs no changes. Config changes (including `enabled`) require a restart.
+Add `@trelon/openapi/plugin` to `trelon.config.ts`. It writes `openapi.json` into `outputDir`
+(`.trelon` under `serverDir`). Mount it in `src/server.ts` with `defineOpenApiPlugin()` from
+`@trelon/openapi`, passing a dynamic JSON loader as the first argument and runtime options as the
+second. Config changes (including `enabled`) require a restart.
 
 ```ts title="trelon.config.ts"
 import { defineConfig } from "@trelon/cli";
@@ -22,6 +23,7 @@ import { openapi } from "@trelon/openapi/plugin";
 export default defineConfig({
   plugins: [
     openapi({
+      pathPrefix: "/api",
       title: "My API",
       version: "1.0.0",
       securitySchemes: { bearerAuth: { type: "http", scheme: "bearer" } },
@@ -30,21 +32,37 @@ export default defineConfig({
 });
 ```
 
-Options that change the output:
+```ts title="src/server.ts"
+import { defineOpenApiPlugin } from "@trelon/openapi";
+import { defineTrelon } from "@trelon/router/server";
+
+import { routeManifest } from "./.trelon/routes.gen.js";
+import { context } from "./context.js";
+
+export default defineTrelon(routeManifest, {
+  basePath: "/api",
+  context,
+  plugins: [
+    defineOpenApiPlugin(() => import("./.trelon/openapi.json", { with: { type: "json" } }), {
+      specPath: "/.openapi.json",
+      docsPath: "/.openapi",
+    }),
+  ],
+});
+```
+
+Options that change the build output:
 
 - `enabled` defaults to `true` and is evaluated on startup; `false` (or a function returning `false`)
-  deletes `openapi.json` / `openapi.gen.ts` and omits the runtime endpoints. Changing its return
-  value at runtime does not mount or remove endpoints until the app restarts. Pass
-  `enabled: process.env.NODE_ENV !== "production"` to keep the spec out of production.
+  deletes `openapi.json`. Pass `enabled: process.env.NODE_ENV !== "production"`
+  to keep spec generation out of production.
+- `pathPrefix` prefixes generated OpenAPI paths unless every `server.url` already ends with it.
+- `hasOnError` documents a default `500` error response when `server.ts` configures `onError`.
 - `title`, `version`, `description` override the matching `info` fields (defaults `"Trelon API"`,
-  `"1.0.0"`); `info`, `servers`, `security`, `specPath`, `docsPath`, `scalar`, and `tsconfigPath`
-  cover the rest.
-- Paths are prefixed with `basePath` unless every `server.url` already ends with it.
-- `scalar` forwards to Scalar except `url`, pinned to the spec path. Function-valued `scalar`
-  options throw — configure those on `serveOpenApi()` directly.
+  `"1.0.0"`); `info`, `servers`, `security`, and `tsconfigPath` cover the rest.
 
-Subpath exports: `@trelon/openapi` carries the annotation helper, `@trelon/openapi/plugin` the
-config plugin and `generateOpenApi()`, `@trelon/openapi/runtime` the hand-wired `serveOpenApi()`.
+Subpath exports: `@trelon/openapi` carries `openapi`, `openapi.hide()`, and `defineOpenApiPlugin()`;
+`@trelon/openapi/plugin` carries the config plugin and `generateOpenApi()`.
 
 ---
 
@@ -114,7 +132,7 @@ Response schemas layer — lower layers fill only statuses higher layers left un
 4. **`.meta(openapi({ responses }))`** — enriches existing statuses (`description`, `headers`,
    `links`, and `content` only when missing) and adds new ones. Reach for `.returns()` or typed
    reply helpers to set body schemas on inferred statuses.
-5. **Automatic `500`** — plain description, when `defineTrelon()` configures `onError`.
+5. **Automatic `500`** — plain description, when `hasOnError: true` is passed.
 6. **Fallback `200`** — `{ description: "OK" }` when nothing else is known.
 
 ---
@@ -135,13 +153,11 @@ Response schemas layer — lower layers fill only statuses higher layers left un
 
 ## 5. Serve the docs, or generate directly
 
-With the plugin enabled, the app serves `/.openapi.json` (the spec) and `/.openapi` (Scalar UI)
-under `basePath`; `specPath`/`docsPath`/`scalar` on the plugin options move them.
+Call `defineOpenApiPlugin(document | loader, { specPath, docsPath, scalar })` from `@trelon/openapi`
+in `src/server.ts` to serve `/.openapi.json` (the spec) and `/.openapi` (Scalar UI) under `basePath`
+(returning `503` if a lazy loader fails); `scalar` takes any `ApiReferenceConfiguration` except `url`.
 
-Hand-wiring: `serveOpenApi(document | loader, { specPath, docsPath, scalar })` from `@trelon/openapi/runtime`
-mounts the same two endpoints (returning `503` if a lazy loader fails); `scalar` takes any `ApiReferenceConfiguration` except `url`.
-
-Programmatic generation: `generateOpenApi({ manifest, trelon, routesGenPath, cwd, ... })` from
+Programmatic generation: `generateOpenApi({ manifest, pathPrefix, hasOnError, routesGenPath, cwd, ... })` from
 `@trelon/openapi/plugin` resolves to `{ document, tsProgram }` for scripts and CI checks.
 TypeScript response inference runs only when both `routesGenPath` and `cwd` are set; without them,
 responses come from `.returns()`, `.meta()` annotations, and the automatic `422`/`500` rules.
@@ -150,7 +166,7 @@ responses come from `.returns()`, `.meta()` annotations, and the automatic `422`
 
 ## Verify
 
-1. `trelon generate` (or `pnpm dev`) writes `openapi.json` and `openapi.gen.ts` into `outputDir`.
+1. `trelon generate` (or `pnpm dev`) writes `openapi.json` into `outputDir`.
 2. `GET /.openapi.json` returns the document; every operation carries the intended summary, tags,
    and security.
 3. `GET /.openapi` renders Scalar, and validation failures document the automatic `422` envelope.

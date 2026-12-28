@@ -1,14 +1,14 @@
-import { createContext, defineTrelon, t, type StandardSchemaV1 } from "@trelon/router";
+import { createContext, t, type StandardSchemaV1 } from "@trelon/router";
 import { cookie } from "@trelon/router/middleware/cookie";
 import { json } from "@trelon/router/reply";
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { getCookie, setCookie } from "hono/cookie";
 
-import type { createTrelonApp as CreateTrelonAppFn } from "../src/server/index.ts";
+import type { defineTrelon as DefineTrelonFn } from "../src/server/index.ts";
 import type { RouteManifest } from "../src/server/types.ts";
 
-export type CreateTrelonApp = typeof CreateTrelonAppFn;
+export type DefineTrelon = typeof DefineTrelonFn;
 
 type CaseRunner = () => Response | Promise<Response>;
 type Fetchable = { fetch: (request: Request) => Response | Promise<Response> };
@@ -182,13 +182,13 @@ const invalidJsonPayload = JSON.stringify({ name: 12345, age: "not-a-number" });
 // Scenarios
 // ============================================================================
 
-export function createBenchCases(createTrelonApp: CreateTrelonApp): BenchCase[] {
+export function createBenchCases(defineTrelon: DefineTrelon): BenchCase[] {
   const cases: BenchCase[] = [];
 
   // --------------------------------------------------------------------------
   // 1. Plain route
   // --------------------------------------------------------------------------
-  const plainTrelonApp = createTrelonApp({
+  const plainTrelonApp = defineTrelon({
     routes: {
       "/plain": {
         GET: t.get("/plain").handler(() => json({ message: "ok" })),
@@ -214,7 +214,7 @@ export function createBenchCases(createTrelonApp: CreateTrelonApp): BenchCase[] 
     return await next();
   });
 
-  const routeMwTrelonApp = createTrelonApp({
+  const routeMwTrelonApp = defineTrelon({
     routes: {
       "/route-mw": {
         GET: t
@@ -249,7 +249,7 @@ export function createBenchCases(createTrelonApp: CreateTrelonApp): BenchCase[] 
     return await next({ user: { id: 1, role: "admin" } });
   });
 
-  const layoutStateTrelonApp = createTrelonApp({
+  const layoutStateTrelonApp = defineTrelon({
     layouts: {
       "/layout-state": {
         middlewares: [layoutStateMw],
@@ -289,7 +289,7 @@ export function createBenchCases(createTrelonApp: CreateTrelonApp): BenchCase[] 
     return await next({ reqId: "req-bench-123" });
   });
 
-  const composedTrelonApp = createTrelonApp({
+  const composedTrelonApp = defineTrelon({
     layouts: {
       "/composed": {
         middlewares: [composedLayoutMw],
@@ -339,7 +339,7 @@ export function createBenchCases(createTrelonApp: CreateTrelonApp): BenchCase[] 
     return await next.provide({ calcService: mockCalcService }, { user: { id: 100 } });
   });
 
-  const serviceTrelonApp = createTrelonApp({
+  const serviceTrelonApp = defineTrelon({
     layouts: {
       "/service": {
         middlewares: [serviceLayoutMw],
@@ -380,7 +380,7 @@ export function createBenchCases(createTrelonApp: CreateTrelonApp): BenchCase[] 
   // --------------------------------------------------------------------------
   // 6 and 11. Body parsing, schema validation and the 422 rejection path
   // --------------------------------------------------------------------------
-  const bodyTrelonApp = createTrelonApp({
+  const bodyTrelonApp = defineTrelon({
     routes: {
       "/body/validate": {
         POST: t
@@ -417,14 +417,12 @@ export function createBenchCases(createTrelonApp: CreateTrelonApp): BenchCase[] 
   // --------------------------------------------------------------------------
   // 7. Context resolution (boot + request context)
   // --------------------------------------------------------------------------
-  const trelonContextDef = defineTrelon().context(
-    createContext({
-      boot: async () => ({ env: "production", version: "1.0.0" }),
-      request: async () => ({ requestId: "req-bench-999" }),
-    }),
-  );
+  const context = createContext({
+    boot: async () => ({ env: "production", version: "1.0.0" }),
+    request: async () => ({ requestId: "req-bench-999" }),
+  });
 
-  const contextTrelonApp = createTrelonApp(
+  const contextTrelonApp = defineTrelon(
     {
       routes: {
         "/context/data": {
@@ -434,7 +432,7 @@ export function createBenchCases(createTrelonApp: CreateTrelonApp): BenchCase[] 
         },
       },
     },
-    trelonContextDef,
+    { context },
   );
 
   const honoBootData = { env: "production", version: "1.0.0" };
@@ -460,7 +458,7 @@ export function createBenchCases(createTrelonApp: CreateTrelonApp): BenchCase[] 
   // --------------------------------------------------------------------------
   // 8. Dynamic route parameters
   // --------------------------------------------------------------------------
-  const dynamicTrelonApp = createTrelonApp({
+  const dynamicTrelonApp = defineTrelon({
     routes: {
       "/users/:id/posts/:postId": {
         GET: t.get("/users/:id/posts/:postId").handler(({ req }) => {
@@ -511,7 +509,7 @@ export function createBenchCases(createTrelonApp: CreateTrelonApp): BenchCase[] 
   // --------------------------------------------------------------------------
   // 9. Query parameters
   // --------------------------------------------------------------------------
-  const queryTrelonApp = createTrelonApp({
+  const queryTrelonApp = defineTrelon({
     routes: {
       "/search": {
         GET: t.get("/search").handler(({ req }) => {
@@ -584,7 +582,7 @@ export function createBenchCases(createTrelonApp: CreateTrelonApp): BenchCase[] 
   // --------------------------------------------------------------------------
   // 10. Cookie middleware
   // --------------------------------------------------------------------------
-  const cookieTrelonApp = createTrelonApp({
+  const cookieTrelonApp = defineTrelon({
     layouts: {
       "/cookies": {
         middlewares: [cookie()],

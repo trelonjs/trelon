@@ -53,6 +53,7 @@
     "@trelon/cli": "workspace:^",
     "@trelon/router": "workspace:^",
     "pathe": "^2.0.3",
+    "srvx": "^1.0.11",
     "unplugin": "^3.8.0"
   },
   "devDependencies": {
@@ -64,6 +65,14 @@
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "vite": ">=8.0.0"
+  },
+  "peerDependenciesMeta": {
+    "vite": {
+      "optional": true
+    }
   },
   "engines": {
     "node": ">=22.0.0"

@@ -1,0 +1,36 @@
+{
+  "name": "tanstack-router-app",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "clean": "rimraf dist src/.trelon src/server/.trelon",
+    "pretypecheck": "trelon generate",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "start": "srvx --prod dist/server/index.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@tanstack/react-router": "^1.171.0",
+    "@trelon/client": "workspace:*",
+    "@trelon/router": "workspace:*",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "srvx": "^1.0.11",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tanstack/router-plugin": "^1.170.1",
+    "@trelon/cli": "workspace:*",
+    "@trelon/plugin": "workspace:*",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "rimraf": "^6.1.4",
+    "typescript": "~6.0.3",
+    "vite": "^8.4.4"
+  }
+}

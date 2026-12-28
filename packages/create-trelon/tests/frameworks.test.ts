@@ -52,13 +52,15 @@ describe("create-trelon framework scaffolds", () => {
       expect(calls[0]?.args).toEqual(expect.arrayContaining(["dlx", generatorPackage]));
 
       expect(result.preset).toBe("node-server");
-      expect(read("vite.config.ts")).toMatch(/trelon\(\{\s*standalone: false,?\s*\}\)/);
+      expect(read("vite.config.ts")).toContain("trelon()");
       expect(read("vite.config.ts")).toContain("nitro()");
       expect(read("nitro.config.ts")).toContain('preset: "node-server"');
       expect(read(".gitignore")).toContain(".output");
 
       expect(read("trelon.config.ts")).toContain('serverDir: "src/server"');
-      expect(read("src/server/trelon.ts")).toContain('.basePath("/api")');
+      expect(read("trelon.config.ts")).not.toContain("context:");
+      expect(read("src/server/server.ts")).toContain('basePath: "/api"');
+      expect(read("src/server/server.ts")).toContain("AppContext: typeof context.$Infer;");
       expect(existsSync(join(targetDir, "src/server/routes/index.get.ts"))).toBe(true);
       expect(existsSync(join(targetDir, "src/server/.trelon/routes.gen.ts"))).toBe(true);
     });
@@ -116,7 +118,7 @@ describe("create-trelon framework scaffolds", () => {
   });
 
   describe("tanstack-start", () => {
-    it("deploys through the Node.js Nitro preset and mounts the API through a splat route", async () => {
+    it("deploys through the Node.js Nitro preset and mounts the api/$.tsx splat route", async () => {
       const { result, read, targetDir } = await scaffold("tanstack-start");
 
       expect(result.preset).toBe("node-server");
@@ -125,9 +127,10 @@ describe("create-trelon framework scaffolds", () => {
       expect(existsSync(join(targetDir, "nitro.config.ts"))).toBe(true);
       expect(result.devDependencies).toContain("nitro");
       expect(JSON.parse(read("package.json")).scripts.start).toBe("node .output/server/index.mjs");
-
-      expect(read("src/routes/api/$.tsx")).toContain('createFileRoute("/api/$")');
-      expect(read("src/routes/api/$.tsx")).toContain("POST: handle");
+      const apiRoute = read("src/routes/api/$.tsx");
+      expect(apiRoute).toContain('import app from "../../server/server"');
+      expect(apiRoute).toContain("ANY: ({ request }) => app.fetch(request)");
+      expect(read("src/server/server.ts")).toContain('basePath: "/api"');
     });
   });
 
@@ -148,8 +151,12 @@ describe("create-trelon framework scaffolds", () => {
       const { read } = await scaffold("nextjs", { db: "drizzle", logger: "pino" });
 
       expect(read("trelon.config.ts")).toContain("extension: false");
-      expect(read("src/server/trelon.ts")).toContain('from "./context"');
-      expect(read("src/server/.trelon/routes.gen.ts")).toContain('import trelon from "../trelon"');
+      expect(read("trelon.config.ts")).not.toContain("context:");
+      expect(read("src/server/server.ts")).toContain('from "./context"');
+      expect(read("src/server/server.ts")).toContain("AppContext: typeof context.$Infer;");
+      expect(read("src/server/.trelon/routes.gen.ts")).not.toContain("InferContext");
+      expect(read("src/server/.trelon/routes.gen.ts")).not.toContain('from "../context"');
+      expect(read("src/server/.trelon/routes.gen.ts")).toContain('from "../routes/index.get"');
       expect(read("src/server/context.ts")).toContain('from "./db/index"');
       expect(read("src/server/db/index.ts")).toContain('from "./schema"');
       expect(read("src/server/db/index.ts")).not.toMatch(/from "\.{1,2}\/[^"]*\.js"/);
@@ -177,7 +184,7 @@ describe("create-trelon framework scaffolds", () => {
         "export const fallback: RequestHandler",
       );
       expect(read("src/routes/api/[...path]/+server.ts")).toContain(
-        'from "../../../server/.trelon/routes.gen"',
+        'from "../../../server/server"',
       );
       expect(read("src/api.ts")).toContain('baseUrl: "/api"');
       expect(read("trelon.config.ts")).toContain('serverDir: "src/server"');
@@ -204,7 +211,7 @@ describe("create-trelon framework scaffolds", () => {
       );
       expect(read("app/routes.ts")).toContain('route("api/*", "routes/api.ts")');
       expect(read("app/routes/api.ts")).toContain("export const action = handle;");
-      expect(read("app/routes/api.ts")).toContain('from "../server/.trelon/routes.gen"');
+      expect(read("app/routes/api.ts")).toContain('from "../server/server"');
       expect(read("trelon.config.ts")).toContain('serverDir: "app/server"');
       expect(read("app/api.ts")).toContain(
         'import type { AppManifest } from "./server/.trelon/routes.gen"',
@@ -230,7 +237,7 @@ describe("create-trelon framework scaffolds", () => {
       expect(read("nuxt.config.ts")).toMatch(/plugins: \[trelon\(\{\s*cwd: process\.cwd\(\)/);
       expect(read("server/api/[...slug].ts")).toContain("app.fetch(toWebRequest(event))");
       expect(read("server/api/index.ts")).toContain('from "./[...slug]"');
-      expect(read("server/api/[...slug].ts")).toContain('from "../../api/.trelon/routes.gen"');
+      expect(read("server/api/[...slug].ts")).toContain('from "../../api/server"');
       expect(read("trelon.config.ts")).toContain('serverDir: "api"');
       expect(existsSync(join(targetDir, "api/routes/index.get.ts"))).toBe(true);
       expect(existsSync(join(targetDir, "server/routes"))).toBe(false);
@@ -289,14 +296,10 @@ describe("create-trelon framework scaffolds", () => {
   });
 
   it.each<[UiFramework, string, string]>([
-    ["vite", "tests/server/routes/index.get.test.ts", "../../../src/server/.trelon/routes.gen.js"],
-    ["nextjs", "tests/server/routes/index.get.test.ts", "../../../src/server/.trelon/routes.gen"],
-    ["nuxt", "tests/api/routes/index.get.test.ts", "../../../api/.trelon/routes.gen.js"],
-    [
-      "react-router",
-      "tests/server/routes/index.get.test.ts",
-      "../../../app/server/.trelon/routes.gen.js",
-    ],
+    ["vite", "tests/server/routes/index.get.test.ts", "../../../src/server/server.js"],
+    ["nextjs", "tests/server/routes/index.get.test.ts", "../../../src/server/server"],
+    ["nuxt", "tests/api/routes/index.get.test.ts", "../../../api/server.js"],
+    ["react-router", "tests/server/routes/index.get.test.ts", "../../../app/server/server.js"],
   ])(
     "%s mirrors serverDir inside tests/ and adds vitest config",
     async (framework, testFile, expectedImport) => {
@@ -310,7 +313,7 @@ describe("create-trelon framework scaffolds", () => {
 
       expect(existsSync(join(targetDir, testFile))).toBe(true);
       const content = read(testFile);
-      expect(content).toContain(`import { app } from "${expectedImport}"`);
+      expect(content).toContain(`import app from "${expectedImport}"`);
       expect(content).toContain('app.request("/api")');
       expect(content).toContain('app.request("/api/nope")');
     },

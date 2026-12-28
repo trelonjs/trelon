@@ -825,6 +825,7 @@ export interface ContextDefinition<
   TRequest extends Record<string, unknown> = {},
 > extends ContextOptions<TBoot, TRequest> {
   readonly kind: "context";
+  readonly $Infer: Simplify<TBoot & TRequest>;
 }
 
 export type NotFoundHandler<TContext = {}> = (args: {
@@ -862,19 +863,3 @@ export type InferHandlerReturn<TReturns> = [TReturns] extends [undefined]
     : InferReturnsResponse<TReturns> extends infer R extends Response
       ? R | Promise<R>
       : ValidRouteHandlerReturn;
-
-export interface TrelonAppOptions<TContext = {}> {
-  basePath?: string | undefined;
-  context?: ContextDefinition<any, any> | undefined;
-  notFound?: NotFoundHandler<TContext> | undefined;
-  onError?: OnErrorHandler | undefined;
-  response?: ResponseOptions | undefined;
-}
-
-export interface TrelonDefinition<TContext = {}> {
-  readonly _context?: TContext;
-  readonly $Infer: {
-    Context: TContext;
-  };
-  readonly options: TrelonAppOptions<TContext>;
-}

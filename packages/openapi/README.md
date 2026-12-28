@@ -12,7 +12,7 @@ pnpm add @trelon/openapi
 
 ## Usage
 
-Enable the plugin in `trelon.config.ts` to generate `.trelon/openapi.json` and serve the Scalar UI at `/.openapi`:
+Enable the build plugin in `trelon.config.ts` to generate `.trelon/openapi.json`:
 
 ```ts
 import { defineConfig } from "@trelon/cli";
@@ -43,9 +43,8 @@ export default t
 
 Subpath exports:
 
-- `@trelon/openapi` — `openapi`, `openapi.hide()`, and metadata types
+- `@trelon/openapi` — `openapi`, `openapi.hide()`, `defineOpenApiPlugin()`, and metadata/runtime types
 - `@trelon/openapi/plugin` — `openapi(options?)` `TrelonBuildPlugin` and `generateOpenApi()`
-- `@trelon/openapi/runtime` — `serveOpenApi(document, options?)` for manual runtime mounting
 
 ## Documentation
 

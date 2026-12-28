@@ -87,7 +87,7 @@ export const docsOpenGraphDescriptions: Record<string, string> = {
   "tutorials/build-a-protected-api":
     "End-to-end tutorial: wire dual-layer createContext(), cascade auth state in folder layouts, guard branches with middleware(), validate with Zod, and call via @trelon/client.",
   "guides/getting-started/application":
-    "Define your Trelon application with defineTrelon() (also t.app), mount a basePath, and attach boot and per-request context with createContext().",
+    "Configure your Trelon server with defineTrelon() in src/server.ts, mount a basePath, attach context with createContext(), and register runtime plugins.",
   "guides/getting-started/routing":
     "Create endpoints: file naming, verb suffixes, dynamic and optional params, catch-all splats, and multi-method routes with t.any() and t.all().",
   "guides/pipeline/layouts":
@@ -103,7 +103,7 @@ export const docsOpenGraphDescriptions: Record<string, string> = {
   "guides/pipeline/validation":
     "Validate path params, query strings, JSON bodies, and multipart file uploads using Zod, Valibot, ArkType, or any Standard Schema v1 library.",
   "guides/responses/error-handling":
-    "Customize 422 ValidationError envelopes in middleware try/catch, and handle unhandled crashes and 404s with defineTrelon().onError() and .notFound().",
+    "Customize 422 ValidationError envelopes in middleware try/catch, and handle unhandled crashes and 404s with defineTrelon()'s onError and notFound options.",
   "guides/responses/response":
     "Return data from a handler: reply helpers, streaming, SSE payloads, cookies, and compile-time .returns() contracts.",
   "guides/client/typed-client":
@@ -121,7 +121,7 @@ export const docsOpenGraphDescriptions: Record<string, string> = {
   "guides/deployment-and-testing/deployment":
     "Run Trelon standalone or deploy across Node.js, Bun, Deno, Cloudflare Workers, Vercel, AWS Lambda, and Netlify using Nitro presets.",
   "guides/deployment-and-testing/testing":
-    "Test Trelon routes with Vitest: call the compiled app in-process with app.request(), swap boot services with createTrelonApp, and assert on validated input and response contracts.",
+    "Test Trelon routes with Vitest: call the compiled app in-process with app.request(), swap boot services with defineTrelon, and assert on validated input and response contracts.",
   "guides/api-design":
     "Design resourceful REST URLs, keep handlers thin by moving guards into atomic middleware, and know when extraction has gone too far.",
   "ecosystem/frameworks/tanstack-start":
@@ -135,7 +135,7 @@ export const docsOpenGraphDescriptions: Record<string, string> = {
   "ecosystem/frameworks/react-router":
     "Mount a file-based Trelon REST API under /api in a React Router framework-mode app with a typed client for loaders.",
   "how-it-works/architecture":
-    "How a Trelon application is assembled: the TanStack-inspired mental model and the split between defineTrelon() and the generated routes.gen.ts entry.",
+    "How a Trelon application is assembled: the TanStack-inspired mental model and the split between src/server.ts and the generated routes.gen.ts manifest.",
   "how-it-works/request-lifecycle":
     "The compiled onion pipeline every request runs through, and the four handler facets that replace a single flattened context object.",
   "how-it-works/type-safety-model":

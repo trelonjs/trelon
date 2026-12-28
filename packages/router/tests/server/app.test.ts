@@ -3,9 +3,9 @@ import { Hono } from "hono";
 import { getQueryParams } from "hono/utils/url";
 import { describe, it, expect } from "vitest";
 
-import { defineTrelon, t } from "../../src/index.js";
+import { t } from "../../src/index.js";
 import { created, json } from "../../src/reply.js";
-import { createTrelonApp } from "../../src/server/index.js";
+import { defineTrelon } from "../../src/server/index.js";
 
 declare module "../../src/types.js" {
   interface RouterRegister {
@@ -17,9 +17,9 @@ declare module "../../src/types.js" {
   }
 }
 
-describe("createTrelonApp and Hono runtime dispatch", () => {
+describe("defineTrelon and Hono runtime dispatch", () => {
   it("returns a native Hono app instance", () => {
-    const app = createTrelonApp({
+    const app = defineTrelon({
       routes: {},
     });
     expect(app).toBeInstanceOf(Hono);
@@ -30,7 +30,7 @@ describe("createTrelonApp and Hono runtime dispatch", () => {
       .get("/hello")
       .handler(({ req }) => json({ message: "hello world", method: req.method }));
 
-    const app = createTrelonApp({
+    const app = defineTrelon({
       routes: {
         "/hello": {
           GET: helloRoute,
@@ -53,7 +53,7 @@ describe("createTrelonApp and Hono runtime dispatch", () => {
       });
     });
 
-    const app = createTrelonApp({
+    const app = defineTrelon({
       routes: {
         "/users/:id": {
           GET: userRoute,
@@ -76,7 +76,7 @@ describe("createTrelonApp and Hono runtime dispatch", () => {
       },
     } as any;
 
-    const queryEchoApp = createTrelonApp({
+    const queryEchoApp = defineTrelon({
       routes: {
         "/*": {
           GET: t
@@ -198,7 +198,7 @@ describe("createTrelonApp and Hono runtime dispatch", () => {
       });
     });
 
-    const app = createTrelonApp({
+    const app = defineTrelon({
       routes: {
         "/posts/:category?": {
           GET: postsRoute,
@@ -224,7 +224,7 @@ describe("createTrelonApp and Hono runtime dispatch", () => {
       });
     });
 
-    const app = createTrelonApp({
+    const app = defineTrelon({
       routes: {
         "/files/*": {
           GET: fileRoute,
@@ -253,7 +253,7 @@ describe("createTrelonApp and Hono runtime dispatch", () => {
         });
       });
 
-    const app = createTrelonApp({
+    const app = defineTrelon({
       routes: {
         "/admin/me": {
           GET: adminMeRoute,
@@ -281,7 +281,7 @@ describe("createTrelonApp and Hono runtime dispatch", () => {
 
     const route = t.get("/_auth/me").handler(({ req }) => json({ params: req.params }));
 
-    const app = createTrelonApp({
+    const app = defineTrelon({
       layouts: {
         "/*": rootLayout,
         "/_auth/*": authLayout,
@@ -315,7 +315,7 @@ describe("createTrelonApp and Hono runtime dispatch", () => {
       .use(useRole)
       .handler(({ req }) => json({ params: req.params }));
 
-    const app = createTrelonApp({
+    const app = defineTrelon({
       routes: {
         "/_auth/me": {
           GET: route,
@@ -341,7 +341,7 @@ describe("createTrelonApp and Hono runtime dispatch", () => {
       .use(useRole)
       .handler(({ req }) => json({ params: req.params }));
 
-    const app = createTrelonApp(
+    const app = defineTrelon(
       {
         routes: {
           "/_auth/me": {
@@ -349,7 +349,7 @@ describe("createTrelonApp and Hono runtime dispatch", () => {
           },
         },
       },
-      defineTrelon().basePath("/api"),
+      { basePath: "/api" },
     );
 
     const res = await app.request("/api/_auth/me");
@@ -368,7 +368,7 @@ describe("createTrelonApp and Hono runtime dispatch", () => {
       })
       .handler(({ req }) => json({ params: req.params }));
 
-    const app = createTrelonApp({
+    const app = defineTrelon({
       routes: {
         "/plain": {
           GET: route,
@@ -391,7 +391,7 @@ describe("createTrelonApp and Hono runtime dispatch", () => {
 
     const route = t.get("/admin/assets/*").handler(({ req }) => json({ splat: req.params._splat }));
 
-    const app = createTrelonApp({
+    const app = defineTrelon({
       layouts: {
         "/admin/*": adminLayout,
       },
@@ -413,7 +413,7 @@ describe("createTrelonApp and Hono runtime dispatch", () => {
       return created({ created: true, path: req.url });
     });
 
-    const app = createTrelonApp({
+    const app = defineTrelon({
       routes: {
         "/items": {
           POST: postRoute,
@@ -435,7 +435,7 @@ describe("createTrelonApp and Hono runtime dispatch", () => {
       return json({ ok: true });
     });
 
-    const app = createTrelonApp({
+    const app = defineTrelon({
       routes: {
         "/escape-hatch": {
           GET: route,
@@ -455,7 +455,7 @@ describe("createTrelonApp and Hono runtime dispatch", () => {
         return json({ method: req.method, path: req.path });
       });
 
-      const app = createTrelonApp({
+      const app = defineTrelon({
         routes: {
           "/proxy/*": {
             ALL: allRoute,
@@ -477,7 +477,7 @@ describe("createTrelonApp and Hono runtime dispatch", () => {
         return json({ webhookReceived: true, method: req.method });
       });
 
-      const app = createTrelonApp({
+      const app = defineTrelon({
         routes: {
           "/webhook": {
             ANY: webhookRoute,
@@ -511,7 +511,7 @@ describe("createTrelonApp and Hono runtime dispatch", () => {
         });
       });
 
-      const app = createTrelonApp({
+      const app = defineTrelon({
         routes: {
           "/search": {
             QUERY: queryRoute,
@@ -563,7 +563,7 @@ describe("createTrelonApp and Hono runtime dispatch", () => {
           });
         });
 
-      const app = createTrelonApp({
+      const app = defineTrelon({
         layouts: {
           "/admin/*": adminLayout,
         },
@@ -589,7 +589,7 @@ describe("createTrelonApp and Hono runtime dispatch", () => {
         return json({ type: "get-items" }, { headers: { "x-route": "get" } });
       });
 
-      const app = createTrelonApp({
+      const app = defineTrelon({
         layouts: {},
         routes: {
           "/api/items": {

@@ -17,7 +17,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 
-import { loadBuiltCreateTrelonApp } from "./load-runtime.ts";
+import { loadBuiltDefineTrelon } from "./load-runtime.ts";
 import { createBenchCases, type BenchCase } from "./scenarios.ts";
 
 const DEFAULT_ROUNDS = 7;
@@ -224,7 +224,7 @@ async function findRegressions(
 }
 
 async function main(): Promise<void> {
-  const allCases = createBenchCases(await loadBuiltCreateTrelonApp());
+  const allCases = createBenchCases(await loadBuiltDefineTrelon());
   const filter = options.filter?.toLowerCase();
   const cases = filter
     ? allCases.filter((benchCase) => caseId(benchCase).toLowerCase().includes(filter))

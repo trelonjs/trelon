@@ -2,7 +2,6 @@ import type { StandardSchemaV1 } from "@standard-schema/spec";
 
 import { hono } from "./hono.js";
 import { createMiddlewareDefinition, mergeMeta } from "./meta.js";
-import { defineTrelon } from "./trelon.js";
 import type {
   BodyMode,
   DefaultRouteBody,
@@ -863,5 +862,4 @@ export const t = {
   layout,
   middleware,
   hono,
-  app: defineTrelon,
 };

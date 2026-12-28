@@ -1,42 +1,74 @@
 import type { HostId } from "../core/types.js";
+import { APP_CONTEXT_AUGMENTATION } from "../templates/base.js";
 import type { HostDefinition } from "./types.js";
+
+function nodeFetchExport(handler: string): string {
+  return `const hostFetch = toFetchHandler(${handler});
+
+export default {
+  fetch(request: Request) {
+    const pathname = new URL(request.url).pathname;
+    if (pathname === "/api" || pathname.startsWith("/api/")) {
+      return api.fetch(request);
+    }
+    return hostFetch(request);
+  },
+};
+`;
+}
 
 export const HOSTS: Record<Exclude<HostId, "none">, HostDefinition> = {
   express: {
     id: "express",
     label: "Express",
     runtime: "node",
-    dependencies: ["express"],
+    dependencies: ["express", "srvx"],
     devDependencies: ["@types/express"],
-    template: `import express from "express";
+    template: `import type { IncomingMessage, ServerResponse } from "node:http";
 
-const app = express();
+import { defineTrelon } from "@trelon/router/server";
+import express from "express";
+import { toFetchHandler } from "srvx/node";
 
-app.use(express.json());
+import { routeManifest } from "./.trelon/routes.gen.js";
+import { context } from "./context.js";
 
-app.get("/host-info", (_request, response) => {
+const api = defineTrelon(routeManifest, { context, basePath: "/api" });
+const host = express();
+
+host.use(express.json());
+host.get("/host-info", (_request, response) => {
   response.json({ framework: "Express", status: "online" });
 });
 
-export default app;
+// Wrap as 2-arg handler so Express invokes its own 404 finalhandler instead of srvx ending unmatched 3-arg middleware with 200.
+${nodeFetchExport("(request: IncomingMessage, response: ServerResponse) => host(request, response)")}
+${APP_CONTEXT_AUGMENTATION}
 `,
   },
   fastify: {
     id: "fastify",
     label: "Fastify",
     runtime: "node",
-    dependencies: ["fastify"],
+    dependencies: ["fastify", "srvx"],
     devDependencies: [],
-    template: `import Fastify from "fastify";
+    template: `import { defineTrelon } from "@trelon/router/server";
+import Fastify from "fastify";
+import { toFetchHandler } from "srvx/node";
 
-const app = Fastify();
+import { routeManifest } from "./.trelon/routes.gen.js";
+import { context } from "./context.js";
 
-app.get("/host-info", async () => ({ framework: "Fastify", status: "online" }));
+const api = defineTrelon(routeManifest, { context, basePath: "/api" });
+const host = Fastify();
 
-// Plugins and routes must be loaded before Trelon can call into Fastify's router.
-await app.ready();
+host.get("/host-info", async () => ({ framework: "Fastify", status: "online" }));
 
-export default app.routing;
+// Plugins and routes must be loaded before dispatching into Fastify's router.
+await host.ready();
+
+${nodeFetchExport("host.routing")}
+${APP_CONTEXT_AUGMENTATION}
 `,
   },
   hono: {
@@ -45,13 +77,22 @@ export default app.routing;
     runtime: "fetch",
     dependencies: ["hono"],
     devDependencies: [],
-    template: `import { Hono } from "hono";
+    template: `import { defineTrelon } from "@trelon/router/server";
+import { Hono } from "hono";
 
-const app = new Hono();
+import { routeManifest } from "./.trelon/routes.gen.js";
+import { context } from "./context.js";
 
-app.get("/host-info", (context) => context.json({ framework: "Hono", status: "online" }));
+const api = defineTrelon(routeManifest, { context, basePath: "/api" });
+const host = new Hono();
 
-export default app;
+host.get("/host-info", (c) => c.json({ framework: "Hono", status: "online" }));
+host.all("/api", (c) => api.fetch(c.req.raw));
+host.all("/api/*", (c) => api.fetch(c.req.raw));
+
+export default host;
+
+${APP_CONTEXT_AUGMENTATION}
 `,
   },
   elysia: {
@@ -60,11 +101,20 @@ export default app;
     runtime: "fetch",
     dependencies: ["elysia"],
     devDependencies: [],
-    template: `import { Elysia } from "elysia";
+    template: `import { defineTrelon } from "@trelon/router/server";
+import { Elysia } from "elysia";
 
-const app = new Elysia().get("/host-info", () => ({ framework: "Elysia", status: "online" }));
+import { routeManifest } from "./.trelon/routes.gen.js";
+import { context } from "./context.js";
 
-export default app;
+const api = defineTrelon(routeManifest, { context, basePath: "/api" });
+
+export default new Elysia()
+  .get("/host-info", () => ({ framework: "Elysia", status: "online" }))
+  .all("/api", ({ request }) => api.fetch(request))
+  .all("/api/*", ({ request }) => api.fetch(request));
+
+${APP_CONTEXT_AUGMENTATION}
 `,
   },
 };

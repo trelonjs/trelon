@@ -5,7 +5,6 @@ import { basename, dirname, join, posix } from "node:path";
 import { collectBootBindings, resolveAddons } from "../addons/registry.js";
 import type { ConfigPatch } from "../frameworks/types.js";
 import { getHost } from "../hosts/registry.js";
-import { HOST_FILE_NAMES } from "../hosts/types.js";
 import {
   apiClientTemplate,
   contextTemplate,
@@ -15,9 +14,9 @@ import {
   nitroConfigTemplate,
   packageJsonTemplate,
   rootLayoutTemplate,
+  serverTsTemplate,
   staticRoutesGenTemplate,
   trelonConfigTemplate,
-  trelonTsTemplate,
   tsconfigTemplate,
   viteConfigTemplate,
   vitestConfigTemplate,
@@ -173,6 +172,7 @@ export async function scaffoldProject(options: ScaffoldOptions): Promise<Scaffol
 
   const { serverDir } = scaffold;
   const basePath = isApiOnly ? undefined : UI_API_BASE_PATH;
+  const testBasePath = host || !isApiOnly ? UI_API_BASE_PATH : undefined;
   await trackedWrite(
     "trelon.config.ts",
     trelonConfigTemplate(serverDir, framework.extensionlessImports),
@@ -182,7 +182,10 @@ export async function scaffoldProject(options: ScaffoldOptions): Promise<Scaffol
     `${serverDir}/context.ts`,
     contextTemplate(collectBootBindings(scaffold, addons)),
   );
-  await trackedWrite(`${serverDir}/trelon.ts`, trelonTsTemplate(basePath));
+  await trackedWrite(
+    `${serverDir}/server.ts`,
+    host ? host.template : serverTsTemplate(basePath, framework.extensionlessImports),
+  );
   await trackedWrite(`${serverDir}/routes/index.get.ts`, indexRouteTemplate());
   await trackedWrite(`${serverDir}/routes/$.ts`, rootLayoutTemplate());
   const testSubDir = serverDir.replace(/^(src|app)(?:\/|$)/, "");
@@ -190,14 +193,14 @@ export async function scaffoldProject(options: ScaffoldOptions): Promise<Scaffol
   await trackedWrite(
     indexTestFile,
     indexTestTemplate({
-      manifestImport: relativeImport(indexTestFile, `${serverDir}/.trelon/routes.gen.js`),
-      basePath,
+      serverImport: relativeImport(indexTestFile, `${serverDir}/server.js`),
+      basePath: testBasePath,
+      useFetch: Boolean(host),
       expectedMessage: scaffold.validator
         ? "Hello, Trelon!"
-        : `Welcome to Trelon! ${basePath ?? "/"}`,
+        : `Welcome to Trelon! ${testBasePath ?? "/"}`,
     }),
   );
-  if (host) await trackedWrite(`${serverDir}/${HOST_FILE_NAMES[host.runtime]}`, host.template);
 
   if (!isApiOnly) {
     const clientFile = framework.clientFile ?? DEFAULT_UI_CLIENT_FILE;
@@ -217,7 +220,10 @@ export async function scaffoldProject(options: ScaffoldOptions): Promise<Scaffol
     ),
   );
 
-  await trackedWrite(`${serverDir}/.trelon/routes.gen.ts`, staticRoutesGenTemplate());
+  await trackedWrite(
+    `${serverDir}/.trelon/routes.gen.ts`,
+    staticRoutesGenTemplate(framework.extensionlessImports),
+  );
 
   return {
     ...options,

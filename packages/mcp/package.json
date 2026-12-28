@@ -1,7 +1,7 @@
 {
   "name": "@trelon/mcp",
   "version": "0.5.1",
-  "description": "Model Context Protocol (MCP) integration and plugin for Trelon",
+  "description": "Model Context Protocol (MCP) integration for Trelon",
   "keywords": [
     "agents",
     "ai",
@@ -32,14 +32,6 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
-    "./plugin": {
-      "types": "./dist/plugin-entry.d.ts",
-      "default": "./dist/plugin-entry.js"
-    },
-    "./runtime": {
-      "types": "./dist/runtime.d.ts",
-      "default": "./dist/runtime.js"
-    },
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -55,15 +47,13 @@
     "prepublishOnly": "pnpm run build"
   },
   "dependencies": {
+    "@modelcontextprotocol/server": "^2.6.0",
     "@standard-community/standard-openapi": "^0.2.12",
-    "@standard-schema/spec": "catalog:",
-    "pathe": "^2.0.3"
+    "@standard-schema/spec": "catalog:"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "catalog:",
     "@modelcontextprotocol/client": "^2.4.0",
-    "@modelcontextprotocol/server": "^2.6.0",
-    "@trelon/cli": "workspace:*",
     "@trelon/router": "workspace:*",
     "@trelon/utils": "workspace:*",
     "hono": "catalog:",
@@ -75,18 +65,10 @@
     "zod": "^4.6.7"
   },
   "peerDependencies": {
-    "@modelcontextprotocol/server": ">=2.0.0",
-    "@trelon/cli": ">=0.5.1",
     "@trelon/router": ">=0.5.1",
     "hono": ">=4.12.5"
   },
   "peerDependenciesMeta": {
-    "@modelcontextprotocol/server": {
-      "optional": true
-    },
-    "@trelon/cli": {
-      "optional": true
-    },
     "@trelon/router": {
       "optional": true
     },

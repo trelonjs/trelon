@@ -8,7 +8,7 @@
     "pretypecheck": "trelon generate",
     "dev": "vite",
     "build": "vite build",
-    "start": "node dist/serve.mjs",
+    "start": "srvx --prod dist/server/index.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "trelon generate && vitest run",
     "test:watch": "vitest"
@@ -19,6 +19,7 @@
     "@trelon/mcp": "workspace:*",
     "@trelon/openapi": "workspace:*",
     "@trelon/router": "workspace:*",
+    "srvx": "^1.0.11",
     "zod": "^4.6.7"
   },
   "devDependencies": {

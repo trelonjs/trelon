@@ -1,7 +1,7 @@
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { describe, expect, it } from "vitest";
 
-import { app } from "../src/.trelon/routes.gen.js";
+import app from "../src/server.js";
 
 async function connectMcp(headers?: Record<string, string>) {
   const transport = new StreamableHTTPClientTransport(new URL("http://localhost/.mcp"), {

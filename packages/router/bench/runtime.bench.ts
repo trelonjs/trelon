@@ -1,6 +1,6 @@
 import { describe, test } from "vitest";
 
-import { loadBuiltCreateTrelonApp } from "./load-runtime.ts";
+import { loadBuiltDefineTrelon } from "./load-runtime.ts";
 import { createBenchCases } from "./scenarios.ts";
 
 /**
@@ -13,7 +13,7 @@ const BENCH_OPTIONS = {
   time: 1000,
 };
 
-const cases = createBenchCases(await loadBuiltCreateTrelonApp());
+const cases = createBenchCases(await loadBuiltDefineTrelon());
 
 const casesByGroup = new Map<string, typeof cases>();
 for (const benchCase of cases) {

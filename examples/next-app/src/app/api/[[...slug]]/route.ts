@@ -1,4 +1,4 @@
-import { app } from "@/server/.trelon/routes.gen";
+import app from "@/server/server";
 
 const handle = (request: Request) => {
   return app.fetch(request);

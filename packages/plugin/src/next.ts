@@ -1,7 +1,7 @@
 import { createManifestSession, type ManifestSession } from "@trelon/cli";
 import { resolve } from "pathe";
 
-import { trelonPlugin } from "./plugin.js";
+import { trelonUnplugin } from "./core.js";
 
 export interface NextTrelonOptions {
   cwd?: string | undefined;
@@ -79,7 +79,7 @@ export function createTrelon(options: NextTrelonOptions = {}) {
       ...userConfig,
       turbopack: userConfig.turbopack ?? {},
       webpack(config: any, webpackOptions: any) {
-        config.plugins = [...(config.plugins ?? []), trelonPlugin.webpack(pluginOptions)];
+        config.plugins = [...(config.plugins ?? []), trelonUnplugin.webpack(pluginOptions)];
         return userConfig.webpack?.(config, webpackOptions) ?? config;
       },
     });

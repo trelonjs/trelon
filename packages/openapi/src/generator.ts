@@ -1,4 +1,4 @@
-import type { RouteDefinition, TrelonDefinition } from "@trelon/router";
+import type { RouteDefinition } from "@trelon/router";
 import type { RouteManifest } from "@trelon/router/server";
 import { collectRouteChain, OPENAPI_META_KEY } from "@trelon/utils";
 import type { OpenAPIV3_1 } from "openapi-types";
@@ -26,8 +26,10 @@ import { createTsAnalyzer } from "./ts-analyzer.js";
 
 export interface GenerateOpenApiOptions {
   readonly manifest: RouteManifest;
-  readonly trelon?: TrelonDefinition<any> | undefined;
+  readonly pathPrefix?: string | undefined;
+  readonly hasOnError?: boolean | undefined;
   readonly routesGenPath?: string | undefined;
+  readonly serverFile?: string | undefined;
   readonly cwd?: string | undefined;
   readonly tsconfigPath?: string | undefined;
   readonly previousProgram?: ts.Program | undefined;
@@ -45,14 +47,15 @@ export interface GenerateOpenApiResult {
 export async function generateOpenApi(
   options: GenerateOpenApiOptions,
 ): Promise<GenerateOpenApiResult> {
-  const { manifest, trelon } = options;
-  const effectiveBasePath = resolveEffectiveBasePath(trelon?.options?.basePath, options.servers);
-  const hasOnError = Boolean(trelon?.options?.onError);
+  const { manifest } = options;
+  const effectiveBasePath = resolveEffectiveBasePath(options.pathPrefix, options.servers);
+  const hasOnError = Boolean(options.hasOnError);
 
   const analyzer =
     options.routesGenPath && options.cwd
       ? createTsAnalyzer({
           routesGenPath: options.routesGenPath,
+          serverFile: options.serverFile,
           cwd: options.cwd,
           tsconfigPath: options.tsconfigPath,
           previousProgram: options.previousProgram,

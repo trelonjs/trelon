@@ -81,10 +81,11 @@ const FRAMEWORK_SERVERS = {
 function smokeExpectations({ framework, host }) {
   if (FRAMEWORK_SERVERS[framework]) return [["/api", "Trelon", TRELON_WELCOME]];
   const isSpa = framework !== "none";
+  const apiPath = isSpa || host ? "/api" : "/";
   return [
     ...(host ? [["/host-info", "host"]] : []),
-    [isSpa ? "/api" : "/", "Trelon"],
-    ...(isSpa ? [["/", "UI"]] : []),
+    [apiPath, "Trelon", TRELON_WELCOME],
+    ...(isSpa ? [["/", "UI", "<html"]] : []),
   ];
 }
 

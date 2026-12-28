@@ -11,7 +11,7 @@ S3…).
 ## How it works
 
 ```
-tinymce-free VFS (localStorage + lz-string in the URL hash)
+tinymce-free VFS (lz-string-compressed JSON in the URL hash)
    │
    ├─ scan.ts        regex route scanner (see "Known limits")
    ├─ cli/codegen    the real @trelon/cli manifest renderer (see below)
@@ -35,8 +35,10 @@ tinymce-free VFS (localStorage + lz-string in the URL hash)
   third-party packages (`hono`, `@standard-schema/spec`, `zod`) stay pinned on
   esm.sh in `src/pins.ts`.
 - **Persistence** is `lz-string`-compressed project state in the location
-  hash, with a `localStorage` mirror as fallback. Share a link, get the
-  project. A corrupt hash is ignored and rewritten with the current state.
+  hash — the only persisted state. Share a link, get the project; reloads
+  restore from the hash alone. A corrupt hash is ignored and rewritten with
+  the current state, and a project too large for the URL is not persisted
+  (the editor warns instead of writing a partial hash).
 
 ### Type intelligence (the interesting part)
 

@@ -45,7 +45,7 @@ pnpm create trelon@latest orders-api \
   -y
 ```
 
-This produces `src/trelon.ts`, `src/context.ts` with `db` and `logger` already in boot context, `src/routes/` with a root layout and an index route, and a `trelon.config.ts`.
+This produces `src/server.ts`, `src/context.ts` with `db` and `logger` already in boot context, `src/routes/` with a root layout and an index route, and a `trelon.config.ts`.
 
 ---
 
@@ -79,7 +79,7 @@ pnpm create trelon@latest api \
   -y
 ```
 
-This writes `src/server.node.ts` and wires unmatched requests to your existing Express app. See [Host Pass-Through](/docs/ecosystem/host-passthrough-migration) for the migration playbook.
+This writes `src/server.ts` composing your existing Express app with Trelon via `toFetchHandler`. See [Host Pass-Through](/docs/ecosystem/host-passthrough-migration) for the migration playbook.
 
 ---
 

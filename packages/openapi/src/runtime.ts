@@ -7,7 +7,7 @@ import { DEFAULT_DOCS_PATH, DEFAULT_DOCS_TITLE, DEFAULT_SPEC_PATH } from "./cons
 export type ScalarOptions = Omit<ApiReferenceConfiguration, "url">;
 export type OpenApiDocumentLoader = () => Promise<unknown>;
 
-export interface ServeOpenApiOptions {
+export interface DefineOpenApiPluginOptions {
   readonly specPath?: string | undefined;
   readonly docsPath?: string | undefined;
   readonly scalar?: ScalarOptions | undefined;
@@ -17,9 +17,9 @@ export interface ServeOpenApiOptions {
  * Creates a `TrelonRuntimePlugin` that serves the OpenAPI JSON spec and Scalar API docs
  * under the application's configured `basePath`.
  */
-export function serveOpenApi(
+export function defineOpenApiPlugin(
   document: unknown | OpenApiDocumentLoader,
-  options: ServeOpenApiOptions = {},
+  options: DefineOpenApiPluginOptions = {},
 ): TrelonRuntimePlugin {
   const specPath = options.specPath ?? DEFAULT_SPEC_PATH;
   const docsPath = options.docsPath ?? DEFAULT_DOCS_PATH;

@@ -1,11 +1,28 @@
-import { trelonPlugin, type TrelonPluginOptions } from "./plugin.js";
+import { resolve } from "pathe";
+import type { Plugin } from "vite";
 
-type VitePlugin = ReturnType<typeof trelonPlugin.vite>;
+import type { TrelonPluginOptions } from "./core.js";
+import { trelonBuild } from "./vite/build.js";
+import type { VitePluginContext } from "./vite/context.js";
+import { trelonDev } from "./vite/dev.js";
+import { trelonManifest } from "./vite/manifest.js";
+import { trelonPreview } from "./vite/preview.js";
 
-/** The Vite plugin also carries the Nitro hook that Nitro's Vite integration looks for. */
-export const trelon = trelonPlugin.vite as (options?: TrelonPluginOptions) => VitePlugin & {
-  nitro: { setup: (nitro: any) => Promise<void> | void };
-};
+export function trelon(options: TrelonPluginOptions = {}): Plugin[] {
+  const ctx: VitePluginContext = {
+    options,
+    root: resolve(options.cwd ?? process.cwd()),
+    viteCommand: "serve",
+    buildGenerated: false,
+    usingBuildApp: false,
+    nitroMode: false,
+    codegenOnly: options.mode === "codegen",
+    clientEnabled: false,
+    buildOutDir: "dist",
+  };
+
+  return [trelonManifest(ctx), trelonBuild(ctx), trelonDev(ctx), trelonPreview(ctx)];
+}
 
 export default trelon;
 export type { TrelonPluginOptions };

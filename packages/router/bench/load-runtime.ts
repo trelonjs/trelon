@@ -1,4 +1,4 @@
-import type { CreateTrelonApp } from "./scenarios.ts";
+import type { DefineTrelon } from "./scenarios.ts";
 
 const BUILT_RUNTIME_URL = new URL("../dist/server/index.js", import.meta.url).href;
 
@@ -8,10 +8,10 @@ const BUILT_RUNTIME_URL = new URL("../dist/server/index.js", import.meta.url).hr
  * misleading. The URL is held in a variable so TypeScript does not require `dist` to exist at
  * typecheck time.
  */
-export async function loadBuiltCreateTrelonApp(): Promise<CreateTrelonApp> {
+export async function loadBuiltDefineTrelon(): Promise<DefineTrelon> {
   try {
-    const runtime = (await import(BUILT_RUNTIME_URL)) as { createTrelonApp: CreateTrelonApp };
-    return runtime.createTrelonApp;
+    const runtime = (await import(BUILT_RUNTIME_URL)) as { defineTrelon: DefineTrelon };
+    return runtime.defineTrelon;
   } catch (error) {
     throw new Error(
       "Could not load packages/router/dist/server. Run `pnpm --filter @trelon/router... build` first.",

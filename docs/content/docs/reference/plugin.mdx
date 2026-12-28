@@ -7,9 +7,9 @@ icon: Plug
 import { TypeTable } from "@/components/type-table";
 import { Callout } from "fumadocs-ui/components/callout";
 
-`@trelon/plugin` scans `routesDir`, generates `routes.gen.ts` with HMR in development, and compiles server/host entries during production builds.
+`@trelon/plugin` scans `routesDir`, generates pure `routes.gen.ts` with HMR in development, and bundles your `src/server.ts` entry in Vite and Nitro production builds (failing loudly if `src/server.ts` is missing).
 
-Path layout (`serverDir`, `routesDir`, `outputDir`, `app`) lives in [trelon.config.ts](/docs/reference/cli). URL prefixes use `defineTrelon().basePath(...)`.
+Path layout (`serverDir`, `routesDir`, `outputDir`, `server`) lives in [trelon.config.ts](/docs/reference/cli). URL prefixes use `defineTrelon(routeManifest, { basePath })`.
 
 ---
 
@@ -32,30 +32,30 @@ Path layout (`serverDir`, `routesDir`, `outputDir`, `app`) lives in [trelon.conf
 
 ---
 
-## 2. `TrelonPluginOptions` (Vite, Nitro & Bundlers)
+## 2. `TrelonPluginOptions` (Vite & Nitro)
 
 ```ts title="vite.config.ts"
 import { defineConfig } from "vite";
 import { trelon } from "@trelon/plugin/vite";
 
 export default defineConfig({
-  plugins: [trelon({ serve: true })],
+  plugins: [trelon()],
 });
 ```
 
 <TypeTable
   type={{
-    server: {
+    mode: {
       description:
-        "Enable dev server middleware and standalone `dist/serve.mjs` output where supported.",
-      type: "boolean",
-      default: "auto-detected",
+        'Vite plugin mode. `"auto"` (default) auto-detects fullstack meta-frameworks and switches to pure codegen; `"codegen"` forces codegen-only mode without dev middleware or server bundling.',
+      type: '"auto" | "codegen"',
+      default: '"auto"',
     },
-    serverEntry: {
+    standalone: {
       description:
-        "Optional host entry path. Auto-detects server.ts / server.node.ts when omitted.",
-      type: "string",
-      default: "undefined",
+        "Nitro only: replace Nitro's H3/rou3 internals with Trelon directly when no SSR service owns routing. Set `false` to register Trelon as a standard Nitro middleware handler alongside Nitro routes and `routeRules`.",
+      type: "boolean",
+      default: "true",
     },
     config: {
       description: "Path to trelon.config.ts (or .js/.mjs/.cjs).",
@@ -67,18 +67,24 @@ export default defineConfig({
       type: "string",
       default: "process.cwd()",
     },
-    standalone: {
-      description:
-        "With Nitro: whether Trelon owns the app pipeline (true) or registers as a handler (false).",
-      type: "boolean",
-      default: "auto-detected",
-    },
   }}
 />
 
+The codegen-only bundler adapters (`rollup`, `rolldown`, `webpack`, `rspack`, `esbuild`) accept `TrelonManifestOptions` (`cwd` and `config` only).
+
 ---
 
-## 3. `NextTrelonOptions` (`@trelon/plugin/next`)
+## 3. Runtime Modes (`@trelon/plugin/vite`)
+
+`@trelon/plugin/vite` adapts to the project setup without manual boilerplate:
+
+1. **Plain Vite API-only / Vite SPA (no Nitro)** — `plugins: [trelon()]` or `[trelon(), react()]`. Dev serves `src/server.ts` via Vite SSR middleware alongside the SPA. `vite build` emits `dist/server/index.mjs` (a pure Fetch handler) plus `dist/client/` for SPAs, automatically wrapping client builds with `srvx/static` and SPA `index.html` fallback (so `vite preview` and `srvx --prod dist/server/index.mjs` behave identically with no `--static` flag or manual catch-all route).
+2. **Vite + Nitro** — `plugins: [trelon(), nitro()]` or `[trelon(), vue(), nitro()]` (or standalone `nitro.config.ts` with `@trelon/plugin/nitro`). By default (`standalone: true`), Trelon overrides `#nitro/virtual/app` and `#nitro/virtual/routing` to bypass H3 and rou3 while preserving Nitro presets, polyfills, shutdown hooks, and cron runners (serving `#nitro/virtual/public-assets` and SPA `index.html` fallback when present). Set `standalone: false` to register Trelon as a `basePath`-scoped Nitro middleware handler instead.
+3. **Fullstack meta-frameworks (codegen-only)** — TanStack Start, Next.js, Nuxt, SvelteKit, and React Router are auto-detected (or pass `mode: "codegen"`). Trelon stays in pure codegen mode and does not touch the framework's dev server, SSR, build, preview, or Nitro setup. Each framework owns its catch-all API route calling `app.fetch(request)` (including TanStack Start's `src/routes/api/$.tsx`).
+
+---
+
+## 4. `NextTrelonOptions` (`@trelon/plugin/next`)
 
 ```ts title="next.config.ts"
 import { createTrelon } from "@trelon/plugin/next";

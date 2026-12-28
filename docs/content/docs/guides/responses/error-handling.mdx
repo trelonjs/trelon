@@ -1,34 +1,34 @@
 ---
 title: Error Handling
-description: "Customize 422 ValidationError envelopes in middleware try/catch, and handle unhandled crashes and 404s with defineTrelon().onError() and .notFound()."
+description: "Customize 422 ValidationError envelopes in middleware try/catch, and handle unhandled crashes and 404s with defineTrelon()'s onError and notFound options."
 icon: Bug
 ---
 
 import { Callout } from "fumadocs-ui/components/callout";
 import { Card, Cards } from "fumadocs-ui/components/card";
 
-Trelon separates **protocol/validation errors** (handled automatically or in middleware) from **unhandled runtime errors** (caught by `defineTrelon().onError()`).
+Trelon separates **protocol/validation errors** (handled automatically or in middleware) from **unhandled runtime errors** (caught by `defineTrelon()`'s `onError`).
 
-Three of the options on this page — `.onError()`, `.notFound()`, and the `response.validate` flag — live on the application definition from [Application](/docs/guides/getting-started/application). This page covers how they behave.
+Three of the options on this page — `onError`, `notFound`, and `response.validate` — live on `defineTrelon()` in [Application](/docs/guides/getting-started/application). This page covers how they behave.
 
 ---
 
-## 1. Which Errors Reach `.onError()`?
+## 1. Which Errors Reach `onError`?
 
-| Error                                    | Default Status    | Response body            | Reaches `.onError()`?       |
-| :--------------------------------------- | :---------------- | :----------------------- | :-------------------------- |
-| `ValidationError` (input schemas)        | `422`             | `{ "errors": [...] }`    | No (built-in JSON envelope) |
-| `ResponseValidationError` (`.returns()`) | `500`             | built-in JSON envelope   | No (built-in JSON envelope) |
-| `UnsupportedMediaTypeError`              | `415`             | built-in JSON envelope   | No (built-in JSON envelope) |
-| Thrown `Response`                        | As thrown         | As returned              | No (returned as-is)         |
-| Unhandled `Error` / domain exceptions    | `500` (or custom) | your `.onError()` output | **Yes**                     |
+| Error                                    | Default Status    | Response body          | Reaches `onError`?          |
+| :--------------------------------------- | :---------------- | :--------------------- | :-------------------------- |
+| `ValidationError` (input schemas)        | `422`             | `{ "errors": [...] }`  | No (built-in JSON envelope) |
+| `ResponseValidationError` (`.returns()`) | `500`             | built-in JSON envelope | No (built-in JSON envelope) |
+| `UnsupportedMediaTypeError`              | `415`             | built-in JSON envelope | No (built-in JSON envelope) |
+| Thrown `Response`                        | As thrown         | As returned            | No (returned as-is)         |
+| Unhandled `Error` / domain exceptions    | `500` (or custom) | your `onError` output  | **Yes**                     |
 
 ---
 
 ## 2. Customizing 422 Validation Envelopes
 
 The built-in envelope is minimal: `{ "errors": [...] }`, where `errors` is the raw Standard Schema
-issue list. Because `ValidationError` bypasses `.onError()`, catch it in a layout middleware with
+issue list. Because `ValidationError` bypasses `onError`, catch it in a layout middleware with
 `try/catch` around `await next()` to reshape it:
 
 ```ts title="src/routes/$.ts"
@@ -62,20 +62,21 @@ export default t.layout("/*").use(async ({ ctx }, next) => {
 
 ---
 
-## 3. Global `.onError()` and `.notFound()`
+## 3. Global `onError` and `notFound`
 
-Configure `.onError((error, req) => Response)` and `.notFound(({ req }) => Response)` on `defineTrelon()` in `src/trelon.ts`:
+Configure `onError: (error, req) => Response` and `notFound: ({ req, ctx }) => Response` on `defineTrelon()` in `src/server.ts`:
 
-```ts title="src/trelon.ts"
-import { defineTrelon } from "@trelon/router";
+```ts title="src/server.ts"
 import { internalServerError, notFound } from "@trelon/router/reply";
+import { defineTrelon } from "@trelon/router/server";
+import { routeManifest } from "./.trelon/routes.gen.js";
 import { context } from "./context.js";
 
 export class DomainNotFoundError extends Error {}
 
-export default defineTrelon()
-  .context(context)
-  .onError((error, req) => {
+export default defineTrelon(routeManifest, {
+  context,
+  onError(error, req) {
     if (error instanceof DomainNotFoundError) {
       return notFound({ message: error.message });
     }
@@ -89,15 +90,17 @@ export default defineTrelon()
             ? error.message
             : String(error),
     });
-  })
-  .notFound(({ req }) => {
+  },
+  notFound({ req }) {
     return notFound({ message: `No route for ${req.method} ${req.path}` });
-  });
+  },
+});
 ```
 
-<Callout type="info" title="Handler Signature">
-  `.onError((error, req) => Response)` receives `TrelonRequest` (`method`, `path`, `params`,
-  `query`, `headers`, `url`, `raw`), not the full `ctx` facet.
+<Callout type="info" title="Handler Signatures">
+  `onError(error, req)` receives `TrelonRequest` (`method`, `path`, `params`,
+  `query`, `headers`, `url`, `raw`), not the full `ctx` facet. `notFound({ req, ctx })` receives
+  both `req` and your typed `ctx` inferred from `options.context`.
 
 `error` is typed `unknown`, because anything can be thrown. Narrow it with `instanceof` before
 reading `.message`; under `strict`, bare `error.message` is a type error.
@@ -118,6 +121,6 @@ reading `.message`; under `strict`, bare `error.message` is a type error.
   <Card
     title="Application"
     href="/docs/guides/getting-started/application"
-    description="Where .onError() and .notFound() are attached to defineTrelon()."
+    description="Where onError and notFound are configured on defineTrelon()."
   />
 </Cards>

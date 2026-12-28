@@ -73,16 +73,14 @@ on top.
       "scripts": {
         "dev": "vite",
         "build": "vite build",
-        "start": "node dist/serve.mjs",
+        "start": "srvx --prod dist/server/index.mjs",
         "pretypecheck": "trelon generate",
         "typecheck": "tsc --noEmit -p tsconfig.json"
       }
     }
     ```
 
-    The `start` script points at `dist/serve.mjs`, emitted by the plugin during `vite build`. If you
-    deploy through Nitro or a fullstack framework instead, that platform owns the entry point and
-    `start` is unnecessary.
+    The `start` script runs `dist/server/index.mjs` (a pure Fetch handler emitted by the plugin during `vite build`) with `srvx` (or `bun dist/server/index.mjs` on Bun). For a plain Vite SPA without Nitro, client builds are wrapped automatically with `srvx/static` and SPA `index.html` fallback, so `srvx --prod dist/server/index.mjs` serves both static assets and API with no `--static` flag or manual catch-all route. If you deploy through Nitro or a fullstack framework instead, that platform owns the entry point and `start` is unnecessary.
 
   </Step>
 
@@ -128,8 +126,9 @@ on top.
     });
     ```
 
-    In dev the plugin installs middleware on the Vite server and watches `src/routes/`. In build it
-    emits the app and `dist/serve.mjs`.
+    In dev the plugin installs SSR middleware on the Vite server and watches `src/routes/`. In build it
+    emits `dist/server/index.mjs` (a pure Fetch handler ready for `srvx --prod dist/server/index.mjs`
+    or `bun dist/server/index.mjs`).
 
   </Step>
 
@@ -146,7 +145,7 @@ on top.
       serverDir: "src",
       routesDir: "routes",
       outputDir: ".trelon",
-      app: "trelon.ts",
+      server: "server.ts",
     });
     ```
 
@@ -177,18 +176,25 @@ on top.
   </Step>
 
   <Step>
-    ### Create the application definition
+    ### Create the server entry
 
-    ```ts title="src/trelon.ts"
-    import { defineTrelon } from "@trelon/router";
+    ```ts title="src/server.ts"
+    import { defineTrelon } from "@trelon/router/server";
 
+    import { routeManifest } from "./.trelon/routes.gen.js";
     import { context } from "./context.js";
 
-    export default defineTrelon().context(context);
+    declare module "@trelon/router" {
+      interface RouterRegister {
+        AppContext: typeof context.$Infer;
+      }
+    }
+
+    export default defineTrelon(routeManifest, { context });
     ```
 
-    This file must default-export `defineTrelon()`. It is deliberately uninstantiated: it imports no
-    routes, so it is safe to load from tests and tooling.
+    This file default-exports the compiled Trelon app. Mount runtime plugins (`plugins`), `basePath`,
+    `onError`, `notFound`, or host pass-through composition directly here.
 
   </Step>
 
@@ -220,9 +226,13 @@ on top.
 
 ## 2. Adding Nitro for Multi-Cloud Deployment
 
-Nitro is optional. Without it, `vite build` produces a Node server you run with `node dist/serve.mjs`.
-With it, the same code compiles to Cloudflare Workers, Vercel, Netlify, AWS Lambda, Bun, Deno, or a
-containerized Node server with no application changes.
+Nitro is optional. Without it, `vite build` produces `dist/server/index.mjs` you run with
+`srvx --prod dist/server/index.mjs` (or `bun dist/server/index.mjs` on Bun; client builds include
+bundled `srvx/static` and SPA `index.html` fallback automatically). With Nitro, Trelon defaults to
+`standalone: true` (overriding `#nitro/virtual/app` and `#nitro/virtual/routing` to bypass H3 and
+rou3 while preserving Nitro presets, polyfills, shutdown hooks, and cron runners, plus serving
+`#nitro/virtual/public-assets` and SPA fallback when present). Set `standalone: false` to register a
+`basePath`-scoped Nitro middleware handler instead.
 
 <Steps>
   <Step>
@@ -275,14 +285,12 @@ containerized Node server with no application changes.
 ## 3. Replacing an Existing Server
 
 If you already have an Express, Fastify, Hono, or Elysia app, you do not need to migrate it in one go.
-Add a host entry and Trelon will serve the routes it matches while forwarding everything else to your
-existing server:
+Compose your existing server inside `src/server.ts` so requests under `/api` go to Trelon and
+everything else falls through to your host app. For Node HTTP hosts (Express, Fastify), wrap the host
+with `toFetchHandler()` from `srvx/node`.
 
-- **`src/server.node.ts`** for Node HTTP hosts (Express, Fastify)
-- **`src/server.ts`** for Web Fetch hosts (Hono, Elysia, plain `fetch`)
-
-The plugin detects either file automatically. The incremental migration playbook, including an
-Express-to-Trelon concept table, is in [Host Pass-Through](/docs/ecosystem/host-passthrough-migration).
+The incremental migration playbook, including an Express-to-Trelon concept table, is in
+[Host Pass-Through](/docs/ecosystem/host-passthrough-migration).
 
 <Callout type="info" title="Node hosts cannot target edge runtimes">
   Express and Fastify depend on Node HTTP APIs and will not run on `cloudflare-module`. Use

@@ -1,51 +1,56 @@
 ---
 title: Application
-description: "Define your Trelon application with defineTrelon() (also exported as t.app), mount a basePath, and attach boot and per-request context with createContext()."
+description: "Configure your Trelon server entry with defineTrelon(), mount a basePath, attach runtime plugins, and define boot/request context with createContext()."
 icon: Box
 ---
 
 import { Callout } from "fumadocs-ui/components/callout";
 
-Every Trelon project has exactly one application definition. It is the file your bundler and CLI look for — `src/trelon.ts` by default — and it default-exports `defineTrelon()`.
+Every Trelon project keeps a pure Web-Standard server entry — `src/server.ts` by default — that default-exports `defineTrelon(routeManifest, options)`.
 
-This page covers what goes in that file. For how the definition is compiled into a runnable app, see [Architecture](/docs/how-it-works/architecture).
+This page covers what goes in `src/server.ts` and `src/context.ts`. For how the manifest and runtime fit together, see [Architecture](/docs/how-it-works/architecture).
 
 ---
 
-## 1. Create the Definition
+## 1. Create the Server Entry
 
-```ts title="src/trelon.ts"
-import { defineTrelon } from "@trelon/router";
+```ts title="src/server.ts"
+import { defineTrelon } from "@trelon/router/server";
 
+import { routeManifest } from "./.trelon/routes.gen.js";
 import { context } from "./context.js";
 
-export default defineTrelon().context(context);
+declare module "@trelon/router" {
+  interface RouterRegister {
+    AppContext: typeof context.$Infer;
+  }
+}
+
+export default defineTrelon(routeManifest, { context });
 ```
 
-`defineTrelon()` returns an uninstantiated `TrelonDefinition`: it describes configuration and imports no routes. Your route files are discovered separately and composed in at build time.
-
-<Callout type="info" title="`t.app` is an alias">
-  `t.app` and `defineTrelon` are the same function. Both are exported from `@trelon/router`, so
-  `export default t.app().context(context)` is equivalent.
-</Callout>
+`routes.gen.ts` is a pure data and type manifest — it imports no server entry or context file and creates no app instance, so there are zero circular imports.
 
 ---
 
 ## 2. Set a `basePath`
 
-When the API is mounted under a prefix (the common case for fullstack frameworks), declare it here — **not** on the plugin options:
+When the API is mounted under a prefix (the common case for fullstack frameworks), declare it in `defineTrelon()`:
 
-```ts title="src/trelon.ts"
-export default defineTrelon().basePath("/api").context(context);
+```ts title="src/server.ts"
+export default defineTrelon(routeManifest, {
+  basePath: "/api",
+  context,
+});
 ```
 
-With `basePath("/api")`, a `src/routes/users.get.ts` route serves `GET /api/users`. Every layout guard, validation error, and 404 applies under that prefix.
+With `basePath: "/api"`, a `src/routes/users.get.ts` route serves `GET /api/users`. Every layout guard, validation error, and scoped 404 applies under that prefix.
 
 ---
 
 ## 3. Attach Context
 
-Context is split into two layers that both merge onto `ctx` in every layout, middleware, and handler:
+Keep `context` in its own `src/context.ts` file, pass it to `defineTrelon()`, and register `AppContext` in `src/server.ts` via `declare module "@trelon/router"` so routes and layouts infer `ctx` without importing runtime server code:
 
 | Layer     | Runs                                       | Use for                                                |
 | :-------- | :----------------------------------------- | :----------------------------------------------------- |
@@ -90,26 +95,36 @@ At runtime `ctx.context` is the underlying Hono context. It is deliberately unty
 
 ---
 
-## 4. Redirect Everything Else
+## 4. Error & Not Found Boundaries
 
-`onError` and `notFound` are also `defineTrelon()` options, but they are covered with the rest of failure handling — see [Error Handling](/docs/guides/responses/error-handling).
+`onError` and `notFound` are also `defineTrelon()` options (with `notFound`'s `ctx` inferred directly from `context`), covered in [Error Handling](/docs/guides/responses/error-handling).
 
 ---
 
 ## Complete Example
 
-```ts title="src/trelon.ts"
-import { defineTrelon } from "@trelon/router";
+```ts title="src/server.ts"
+import { defineTrelon } from "@trelon/router/server";
 
+import { routeManifest } from "./.trelon/routes.gen.js";
 import { context } from "./context.js";
 
-export default defineTrelon()
-  .basePath("/api")
-  .context(context)
-  .onError((error) => {
+declare module "@trelon/router" {
+  interface RouterRegister {
+    AppContext: typeof context.$Infer;
+  }
+}
+
+export default defineTrelon(routeManifest, {
+  basePath: "/api",
+  context,
+  onError: (error) => {
     console.error(error);
     return new Response("Internal Server Error", { status: 500 });
-  });
+  },
+  notFound: ({ req, ctx }) =>
+    Response.json({ message: `Not Found: ${req.path}`, requestId: ctx.requestId }, { status: 404 }),
+});
 ```
 
 The next step is adding endpoints — see [Routing](/docs/guides/getting-started/routing).

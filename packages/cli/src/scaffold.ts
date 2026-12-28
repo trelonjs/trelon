@@ -20,8 +20,3 @@ export default t.layout(${JSON.stringify(layoutId)}).use(async ({ req }, next) =
 });
 `;
 }
-
-export const APP_STUB = `import { defineTrelon } from "@trelon/router";
-
-export default defineTrelon();
-`;

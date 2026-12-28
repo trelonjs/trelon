@@ -30,19 +30,23 @@ const nextConfig: NextConfig = {};
 export default withTrelon(nextConfig);
 ```
 
-2. **Set `basePath("/api")` in `src/server/trelon.ts`:**
+2. **Create `src/server/server.ts` with `basePath: "/api"`:**
 
-```ts title="src/server/trelon.ts"
-import { defineTrelon } from "@trelon/router";
-import { context } from "./context.js";
+```ts title="src/server/server.ts"
+import { defineTrelon } from "@trelon/router/server";
+import { routeManifest } from "./.trelon/routes.gen";
+import { context } from "./context";
 
-export default defineTrelon().basePath("/api").context(context);
+export default defineTrelon(routeManifest, {
+  context,
+  basePath: "/api",
+});
 ```
 
 3. **Mount the App Router catch-all at `src/app/api/[[...slug]]/route.ts`:**
 
 ```ts title="src/app/api/[[...slug]]/route.ts"
-import { app } from "@/server/.trelon/routes.gen";
+import app from "@/server/server";
 
 const handle = (request: Request) => app.fetch(request);
 

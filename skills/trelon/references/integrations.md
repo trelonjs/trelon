@@ -5,8 +5,10 @@ Nuxt, SvelteKit, Vite SPA) or in front of an existing Express, Fastify, Hono, or
 
 Two shapes, one rule:
 
-- **Inside a fullstack framework**: Trelon owns a URL prefix (`basePath("/api")`) and the framework
-  forwards that prefix to `app.fetch(request)`.
+- **Inside a fullstack framework**: Trelon owns a URL prefix (`basePath: "/api"`) and the framework
+  forwards that prefix to `app.fetch(request)`. `@trelon/plugin/vite` auto-detects meta-frameworks
+  (or pass `mode: "codegen"`) and stays in pure codegen mode without touching dev, SSR, build,
+  preview, or Nitro.
 - **In front of an existing server**: Trelon answers the routes it knows and forwards everything else to
   the host, so you can migrate endpoint by endpoint.
 
@@ -27,12 +29,17 @@ const nextConfig: NextConfig = {};
 export default withTrelon(nextConfig);
 ```
 
-```ts title="src/server/trelon.ts"
-export default defineTrelon().basePath("/api").context(context);
+```ts title="src/server/server.ts"
+import { defineTrelon } from "@trelon/router/server";
+
+import { routeManifest } from "./.trelon/routes.gen";
+import { context } from "./context";
+
+export default defineTrelon(routeManifest, { basePath: "/api", context });
 ```
 
 ```ts title="src/app/api/[[...slug]]/route.ts"
-import { app } from "@/server/.trelon/routes.gen";
+import app from "@/server/server";
 
 const handler = (req: Request) => app.fetch(req);
 
@@ -67,7 +74,7 @@ export default defineConfig({ plugins: [trelon(), tanstackStart()] });
 ```tsx title="src/routes/api/$.tsx"
 import { createFileRoute } from "@tanstack/react-router";
 
-import { app } from "../../server/.trelon/routes.gen.js";
+import app from "../../server/server.js";
 
 export const Route = createFileRoute("/api/$")({
   server: {
@@ -93,7 +100,7 @@ export default defineConfig({ plugins: [trelon(), reactRouter()] });
 ```
 
 ```ts title="app/routes/api.ts"
-import { app } from "../server/.trelon/routes.gen.js";
+import app from "../server/server.js";
 import type { Route } from "./+types/api";
 
 export const loader = ({ request }: Route.LoaderArgs) => app.fetch(request);
@@ -131,7 +138,7 @@ export default defineNuxtConfig({
 ```ts title="server/api/[...slug].ts"
 import { fromWebHandler } from "h3";
 
-import { app } from "../../api/.trelon/routes.gen";
+import app from "../../api/server";
 
 export default fromWebHandler((request) => app.fetch(request));
 ```
@@ -155,7 +162,7 @@ export default defineConfig({ plugins: [trelon(), sveltekit()] });
 ```
 
 ```ts title="src/routes/api/[...path]/+server.ts"
-import { app } from "../../../server/.trelon/routes.gen";
+import app from "../../../server/server";
 import type { RequestHandler } from "./$types";
 
 const handle: RequestHandler = ({ request }) => app.fetch(request);
@@ -171,7 +178,28 @@ export const DELETE = handle;
 
 ## 6. Vite SPA
 
-The API and the SPA share one dev server; Trelon must register as a handler rather than own the pipeline:
+The API and the SPA share one Vite dev server. Pick either plain Vite + `srvx` or Vite + Nitro:
+
+**Plain Vite SPA (no Nitro):**
+
+```ts title="vite.config.ts"
+import { trelon } from "@trelon/plugin/vite";
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
+
+export default defineConfig({
+  plugins: [trelon(), react()],
+});
+```
+
+`vite build` emits `dist/client/` and `dist/server/index.mjs` (wrapped automatically with bundled
+`srvx/static` and SPA `index.html` fallback). Start in production with:
+
+```bash
+srvx --prod dist/server/index.mjs
+```
+
+**Vite SPA + Nitro:**
 
 ```ts title="vite.config.ts"
 import { trelon } from "@trelon/plugin/vite";
@@ -180,53 +208,67 @@ import { nitro } from "nitro/vite";
 import { defineConfig } from "vite";
 
 export default defineConfig({
-  plugins: [trelon({ standalone: false }), react(), nitro()],
+  plugins: [trelon(), react(), nitro()],
 });
 ```
+
+Trelon reads `basePath` from `defineTrelon(..., { basePath })` (`TRELON_BASE_PATH`) automatically. By default (`standalone: true`), it overrides `#nitro/virtual/app` and `#nitro/virtual/routing` to bypass H3 and rou3 while preserving Nitro presets, polyfills, shutdown hooks, and cron runners. Set `standalone: false` to register a `basePath`-scoped Nitro middleware handler instead.
 
 ---
 
 ## 7. Host Pass-Through
 
-Create one host entry in `serverDir`; the plugin detects it and routes unmatched requests to it:
-
-| Runtime   | Entry file           | Hosts                             |
-| :-------- | :------------------- | :-------------------------------- |
-| Node HTTP | `src/server.node.ts` | Express, Fastify                  |
-| Web Fetch | `src/server.ts`      | Hono, Elysia, any `fetch` handler |
-
-```ts title="src/server.node.ts (Express)"
-import express from "express";
-
-const app = express();
-app.use(express.json());
-app.get("/legacy/health", (_req, res) => res.json({ host: "express" }));
-
-export default app;
-```
-
-```ts title="src/server.node.ts (Fastify)"
-import Fastify from "fastify";
-
-const app = Fastify();
-app.get("/legacy/health", async () => ({ host: "fastify" }));
-
-await app.ready();
-
-export default app.routing; // Fastify exposes its request listener here
-```
-
-Fastify's default export is not a request listener; export `app.routing` (after `await app.ready()`) or
-the plugin cannot mount it.
+Compose an existing server framework directly inside `src/server.ts` alongside `defineTrelon`:
 
 ```ts title="src/server.ts (Hono)"
+import { defineTrelon } from "@trelon/router/server";
 import { Hono } from "hono";
 
-export default new Hono().get("/legacy/health", (c) => c.json({ host: "hono" }));
+import { routeManifest } from "./.trelon/routes.gen.js";
+import { context } from "./context.js";
+
+const api = defineTrelon(routeManifest, { basePath: "/api", context });
+const host = new Hono();
+
+host.get("/legacy/health", (c) => c.json({ host: "hono" }));
+host.all("/api", (c) => api.fetch(c.req.raw));
+host.all("/api/*", (c) => api.fetch(c.req.raw));
+
+export default host;
 ```
 
-Migration order that keeps production stable: add the host entry, move new endpoints into `routes/`
-first, translate `app.use("/admin", auth)` into `src/routes/admin.ts`, then delete the host file when the
+```ts title="src/server.ts (Express)"
+import type { IncomingMessage, ServerResponse } from "node:http";
+
+import { defineTrelon } from "@trelon/router/server";
+import express from "express";
+import { toFetchHandler } from "srvx/node";
+
+import { routeManifest } from "./.trelon/routes.gen.js";
+import { context } from "./context.js";
+
+const api = defineTrelon(routeManifest, { basePath: "/api", context });
+const host = express();
+host.use(express.json());
+host.get("/legacy/health", (_req, res) => res.json({ host: "express" }));
+
+const hostFetch = toFetchHandler((request: IncomingMessage, response: ServerResponse) =>
+  host(request, response),
+);
+
+export default {
+  fetch(request: Request) {
+    const pathname = new URL(request.url).pathname;
+    if (pathname === "/api" || pathname.startsWith("/api/")) return api.fetch(request);
+    return hostFetch(request);
+  },
+};
+```
+
+For Fastify, call `await host.ready()` and pass `host.routing` to `toFetchHandler(host.routing)`.
+
+Migration order that keeps production stable: compose the host in `src/server.ts`, move new endpoints into `routes/`
+first, translate `app.use("/admin", auth)` into `src/routes/admin.ts`, then remove the host wrapper when the
 last legacy route is gone. See [migration.md](migration.md).
 
 Node hosts (Express, Fastify) cannot run on `cloudflare-module`; use `node-server` or a Fetch-native

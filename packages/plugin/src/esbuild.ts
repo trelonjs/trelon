@@ -1,5 +1,5 @@
-import { trelonPlugin, type TrelonPluginOptions } from "./plugin.js";
+import { trelonUnplugin, type TrelonManifestOptions } from "./core.js";
 
-export const trelon = trelonPlugin.esbuild;
+export const trelon = trelonUnplugin.esbuild;
 export default trelon;
-export type { TrelonPluginOptions };
+export type { TrelonManifestOptions };

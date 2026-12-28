@@ -15,16 +15,15 @@ import {
 import { vfs } from "./vfs";
 
 /**
- * Playground-compatible invocation of the shared CLI config: routes live at
- * `/routes`, the manifest is generated to `/.trelon/routes.gen.ts`, and the
- * app file is `/trelon.ts`. Imports are emitted extension-less; the playground
- * bundle resolver maps them to `.ts`.
+ * routes live at `/routes`, the manifest is generated to `/.trelon/routes.gen.ts`,
+ * and server entry lives at `/server.ts`.
+ * Imports are emitted extension-less; the playground bundle resolver maps them to `.ts`.
  */
 export const PLAYGROUND_CONFIG: ResolvedTrelonConfig = resolveConfig({
   serverDir: "/",
   routesDir: "routes",
   outputDir: ".trelon",
-  app: "trelon.ts",
+  server: "server.ts",
   extension: false,
 });
 

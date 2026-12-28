@@ -20,12 +20,14 @@ const IMPORT_TRELON_VITE = /import \{ trelon \} from ["']@trelon\/plugin\/vite["
 describe("patchViteConfig", () => {
   it("puts trelon() first and nitro() last in a TanStack Router config", () => {
     const patched = patchViteConfig(fixture("tanstack-router", "vite.config.ts"), {
-      trelonOptions: { standalone: false },
+      trelonOptions: { mode: "codegen" },
       nitro: true,
     });
 
     expect(patched).toContain("from '@trelon/plugin/vite'");
-    expect(patched).toMatch(/plugins: \[trelon\(\{\s*standalone: false,?\s*\}\), tanstackRouter\(/);
+    expect(patched).toMatch(
+      /plugins: \[trelon\(\{\s*mode: ['"]codegen['"],?\s*\}\), tanstackRouter\(/,
+    );
     expect(patched).toMatch(/viteReact\(\), nitro\(\)\]/);
     expect(patched).toContain("resolve: { tsconfigPaths: true }");
   });
@@ -38,7 +40,7 @@ describe("patchViteConfig", () => {
   });
 
   it("is idempotent", () => {
-    const options = { trelonOptions: { standalone: false }, nitro: true };
+    const options = { trelonOptions: { mode: "codegen" }, nitro: true };
     const once = patchViteConfig(fixture("vite", "vite.config.ts"), options);
 
     expect(patchViteConfig(once, options)).toBe(once);

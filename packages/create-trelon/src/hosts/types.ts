@@ -5,15 +5,10 @@ export type HostRuntime = "node" | "fetch";
 export interface HostDefinition {
   id: Exclude<HostId, "none">;
   label: string;
-  /** Node hosts are written to `server.node.ts`, fetch hosts to `server.ts`; Trelon detects them by name. */
+  /** Host runtime model; hosts are composed inside `src/server.ts`. */
   runtime: HostRuntime;
   dependencies: string[];
   devDependencies: string[];
-  /** Contents of the host entry; its default export is what Trelon falls through to. */
+  /** Host setup snippet composed into `src/server.ts` so unmatched requests fall through to it. */
   template: string;
 }
-
-export const HOST_FILE_NAMES: Record<HostRuntime, string> = {
-  node: "server.node.ts",
-  fetch: "server.ts",
-};

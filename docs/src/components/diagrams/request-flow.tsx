@@ -45,9 +45,12 @@ const FLOW_STEPS: FlowStep[] = [
     icon: Globe,
     tone: "blue",
     description:
-      "@trelon/plugin and @trelon/cli emit a static route manifest into routes.gen.ts. createTrelonApp() registers composed handlers on a Hono TrelonApp once; each request is served via the Web fetch API with no filesystem routing at runtime.",
+      "@trelon/plugin and @trelon/cli emit a static route manifest into routes.gen.ts. defineTrelon() registers composed handlers on a Hono TrelonApp once; each request is served via the Web fetch API with no filesystem routing at runtime.",
     details: [
-      { label: "Generated Entry", value: "src/.trelon/routes.gen.ts exports app and AppManifest" },
+      {
+        label: "Generated Manifest",
+        value: "src/.trelon/routes.gen.ts exports routeManifest and AppManifest",
+      },
       {
         label: "Host Integration",
         value:
@@ -56,27 +59,27 @@ const FLOW_STEPS: FlowStep[] = [
       { label: "Dispatch", value: "await app.fetch(request) → Web Standard Response" },
     ],
     codeSnippet: {
-      filename: "src/.trelon/routes.gen.ts",
-      code: `// createTrelonApp(routeManifest, trelon) at build time\nexport const app = /* Hono TrelonApp */\n\n// Per request (any host):\nconst response = await app.fetch(request)`,
+      filename: "src/server.ts",
+      code: `export default defineTrelon(routeManifest, { context })\n\n// Per request (any host):\nconst response = await app.fetch(request)`,
     },
   },
   {
     id: "context",
     number: 2,
     title: "Application Context (ctx)",
-    subtitle: "defineTrelon() + createContext() boot & request services",
+    subtitle: "createContext() boot & request services",
     icon: Database,
     tone: "indigo",
     description:
-      "TrelonDefinition from defineTrelon() attaches createContext() boot singletons (db, logger) and per-request fields (requestId). The runtime merges them into ctx for every composed handler.",
+      "defineTrelon() attaches createContext() boot singletons (db, logger) and per-request fields (requestId). The runtime merges them into ctx for every composed handler.",
     details: [
       { label: "Boot Scope", value: "Evaluated once at startup — pools, clients, config" },
       { label: "Request Scope", value: "Evaluated per request — IDs, tracing, tenancy" },
-      { label: "Services on ctx", value: "ctx.db, ctx.requestId inferred from trelon.ts" },
+      { label: "Services on ctx", value: "ctx.db, ctx.requestId inferred from context.ts" },
     ],
     codeSnippet: {
-      filename: "src/trelon.ts",
-      code: `export const context = createContext({\n  boot: () => ({ db: createDb(), logger: pino() }),\n  request: () => ({ requestId: crypto.randomUUID() }),\n})\n\nexport default defineTrelon()\n  .context(context)`,
+      filename: "src/context.ts",
+      code: `export const context = createContext({\n  boot: () => ({ db: createDb(), logger: pino() }),\n  request: () => ({ requestId: crypto.randomUUID() }),\n})`,
     },
   },
   {
@@ -121,7 +124,7 @@ const FLOW_STEPS: FlowStep[] = [
       },
       {
         label: "Error Handling",
-        value: "Structured 422 envelope (bypasses defineTrelon().onError())",
+        value: "Structured 422 envelope (bypasses defineTrelon() onError)",
       },
     ],
     codeSnippet: {

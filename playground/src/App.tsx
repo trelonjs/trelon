@@ -15,20 +15,13 @@ import {
   loadInitial,
   onExternalHash,
   setActivePathProvider,
+  setTemplateProvider,
   subscribeOversized,
   writeHash,
-  writeMirror,
 } from "./persist";
 import { getBuildStatus, rebuild, subscribeBuildStatus, syncManifest } from "./runner";
 import { DEFAULT_ACTIVE, starterProject } from "./starter";
-import {
-  fetchTemplateList,
-  getActiveTemplateId,
-  loadTemplate,
-  setActiveTemplateId,
-  type Template,
-  type TemplateSummary,
-} from "./templates";
+import { fetchTemplateList, loadTemplate, type Template, type TemplateSummary } from "./templates";
 import { useTheme } from "./theme";
 import { isHiddenPath, vfs } from "./vfs";
 
@@ -66,7 +59,6 @@ function persistSoon(): void {
   window.clearTimeout(persistTimer);
   persistTimer = window.setTimeout(() => {
     writeHash();
-    writeMirror();
   }, PERSIST_DEBOUNCE_MS);
 }
 
@@ -144,14 +136,19 @@ function PlaygroundShell(): React.JSX.Element {
   const [templates, setTemplates] = useState<TemplateSummary[]>([]);
   const [pendingTemplate, setPendingTemplate] = useState<Template | null>(null);
   const [activeTemplateId, setActiveTemplate] = useState<string>(
-    () => getActiveTemplateId() ?? "basic",
+    () => loadInitial().template ?? "basic",
   );
 
   const activeRef = useRef<string | null>(initialActive);
+  const activeTemplateRef = useRef<string>(activeTemplateId);
 
   useEffect(() => {
     activeRef.current = active;
   }, [active]);
+
+  useEffect(() => {
+    activeTemplateRef.current = activeTemplateId;
+  }, [activeTemplateId]);
 
   // VFS version drives re-renders of panels that read the file list directly.
   useSyncExternalStore(
@@ -210,20 +207,22 @@ function PlaygroundShell(): React.JSX.Element {
     [],
   );
 
-  const applyProject = useCallback((files: Record<string, string>, active: string): void => {
-    vfs.hydrate(files, "ui");
-    setTabState({ openFiles: [active], active });
-    ensureModelsInBackground();
-    syncManifest();
-    writeHash();
-    writeMirror();
-    void rebuild();
-  }, []);
+  const applyProject = useCallback(
+    (files: Record<string, string>, active: string, templateId = "basic"): void => {
+      vfs.hydrate(files, "ui");
+      setTabState({ openFiles: [active], active });
+      activeTemplateRef.current = templateId;
+      setActiveTemplate(templateId);
+      ensureModelsInBackground();
+      syncManifest();
+      writeHash();
+      void rebuild();
+    },
+    [],
+  );
 
   const handleReset = useCallback((): void => {
-    applyProject(starterProject(), DEFAULT_ACTIVE);
-    setActiveTemplateId("basic");
-    setActiveTemplate("basic");
+    applyProject(starterProject(), DEFAULT_ACTIVE, "basic");
   }, [applyProject]);
 
   const handleSelectTemplate = useCallback(
@@ -242,9 +241,8 @@ function PlaygroundShell(): React.JSX.Element {
 
   const handleConfirmTemplate = useCallback((): void => {
     if (!pendingTemplate) return;
-    applyProject(pendingTemplate.files, pendingTemplate.active);
-    setActiveTemplateId(pendingTemplate.id);
-    // Hard reload: the boot pipeline (hash/mirror → models → runtime worker)
+    applyProject(pendingTemplate.files, pendingTemplate.active, pendingTemplate.id);
+    // Hard reload: the boot pipeline (hash → models → runtime worker)
     // then starts entirely from the template's clean state.
     window.location.reload();
   }, [applyProject, pendingTemplate]);
@@ -266,6 +264,7 @@ function PlaygroundShell(): React.JSX.Element {
 
   useEffect(() => {
     setActivePathProvider(() => activeRef.current);
+    setTemplateProvider(() => activeTemplateRef.current);
 
     let scanTimer: number | undefined;
     let buildTimer: number | undefined;
@@ -284,7 +283,6 @@ function PlaygroundShell(): React.JSX.Element {
       window.clearTimeout(hashTimer);
       hashTimer = window.setTimeout(() => {
         writeHash();
-        writeMirror();
       }, BUILD_DEBOUNCE_MS);
     });
 
@@ -305,7 +303,6 @@ function PlaygroundShell(): React.JSX.Element {
     syncManifest();
     void rebuild();
     writeHash();
-    writeMirror();
 
     const stopOpener = registerOpenFile((path, line, column) => {
       if (isHiddenPath(path) || !vfs.has(path)) return false;
@@ -326,6 +323,9 @@ function PlaygroundShell(): React.JSX.Element {
           ? state.active
           : (visible[0] ?? null);
       setTabState({ openFiles: swappedActive ? [swappedActive] : [], active: swappedActive });
+      const swappedTemplate = state.template ?? "basic";
+      activeTemplateRef.current = swappedTemplate;
+      setActiveTemplate(swappedTemplate);
       ensureModelsInBackground();
       syncManifest();
       void rebuild();

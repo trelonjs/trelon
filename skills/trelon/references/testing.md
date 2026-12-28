@@ -3,7 +3,7 @@
 Read when writing unit, integration, or end-to-end tests for Trelon endpoints without starting an
 HTTP server.
 
-The compiled `app` in `${serverDir}/.trelon/routes.gen.ts` is a Hono instance. Tests run the real
+The compiled `app` exported from `${serverDir}/server.ts` is a Hono instance. Tests run the real
 pipeline — layouts, middleware, validation, contracts — in-process, in milliseconds.
 
 ---
@@ -40,7 +40,7 @@ Two equivalent entry points; use whichever reads better.
 ```ts title="tests/reports/$id.test.ts"
 import { describe, expect, it } from "vitest";
 
-import { app } from "../../src/.trelon/routes.gen.js";
+import app from "../../src/server.js";
 
 describe("GET /reports/:id", () => {
   it("answers a valid id", async () => {
@@ -67,7 +67,7 @@ describe("GET /reports/:id", () => {
 `Request` and is what hosts call, so it is the better choice when you are asserting on request headers
 or a streamed body.
 
-The origin is irrelevant — only the path is routed. If the app sets `basePath("/api")`, include it in
+The origin is irrelevant — only the path is routed. If the app sets `basePath: "/api"`, include it in
 the path.
 
 ---
@@ -80,7 +80,7 @@ guard is mounted on the right branch.
 ```ts title="tests/admin-reports.test.ts"
 import { expect, it } from "vitest";
 
-import { app } from "../src/.trelon/routes.gen.js";
+import app from "../src/server.js";
 
 const postReport = (token?: string) =>
   app.fetch(
@@ -129,18 +129,17 @@ Build the app with a substituted definition and the **real** route manifest, so 
 are the production ones.
 
 ```ts title="tests/orders.test.ts"
-import { createContext, defineTrelon } from "@trelon/router";
-import { createTrelonApp } from "@trelon/router/server";
+import { createContext } from "@trelon/router";
+import { defineTrelon } from "@trelon/router/server";
 import { expect, it, vi } from "vitest";
 
 import { routeManifest } from "../src/.trelon/routes.gen.js";
 
 const findOrder = vi.fn();
 
-const app = createTrelonApp(
-  routeManifest,
-  defineTrelon().context(createContext({ boot: () => ({ db: { findOrder } }) })),
-);
+const app = defineTrelon(routeManifest, {
+  context: createContext({ boot: () => ({ db: { findOrder } }) }),
+});
 
 it("returns the order from the injected db", async () => {
   findOrder.mockResolvedValue({ id: "ord_1", total: 4200 });
@@ -153,7 +152,7 @@ it("returns the order from the injected db", async () => {
 });
 ```
 
-Override at the definition. `vi.mock("@trelon/router")` or mocking `context.ts` leaves the real
+Override at `defineTrelon`. `vi.mock("@trelon/router")` or mocking `context.ts` leaves the real
 `createContext()` wiring untested and hides mistakes in the boot function. If a stub needs many methods,
 the handler is doing too much — extract a service instead.
 
@@ -169,7 +168,7 @@ Services injected per request are better tested through the middleware that prov
 ```ts title="tests/profile.test.ts"
 import { expect, it } from "vitest";
 
-import { app } from "../src/.trelon/routes.gen.js";
+import app from "../src/server.js";
 
 it("matches the declared 200 contract", async () => {
   const res = await app.request("/profile");
@@ -184,7 +183,7 @@ it("matches the declared 200 contract", async () => {
 Runtime validation is on by default outside production for every route with `.returns()`. That means a
 payload that drifts fails the test with a `500 ResponseValidationError` instead of your assertion — which
 obscures the real failure. Either assert the shape directly (above), or disable it in the test
-definition: `defineTrelon({ response: { validate: false } })`.
+options: `defineTrelon(routeManifest, { response: { validate: false } })`.
 
 ---
 
@@ -214,7 +213,8 @@ When the client itself is what you are testing, point `fetch` at the app:
 ```ts
 import { createClient } from "@trelon/client";
 
-import { app, type AppManifest } from "../src/.trelon/routes.gen.js";
+import type { AppManifest } from "../src/.trelon/routes.gen.js";
+import app from "../src/server.js";
 
 const client = createClient<AppManifest>({
   baseUrl: "http://localhost",

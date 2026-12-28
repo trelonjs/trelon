@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -9,7 +9,6 @@ import { describe, expect, it } from "vitest";
 
 import { resolveConfig } from "../src/config.js";
 import { generateManifest } from "../src/generator.js";
-import { APP_STUB } from "../src/scaffold.js";
 import { scanRoutes, type ScanResult } from "../src/scanner.js";
 
 const execFileAsync = promisify(execFile);
@@ -21,10 +20,7 @@ const TSC_BIN = join(
 );
 const TSC_TEST_TIMEOUT_MS = 120_000;
 
-// The manifest always imports the app file, so projects without a custom one get the stub.
 function generateInto(scan: ScanResult, cwd: string) {
-  const appFile = join(cwd, "src", "trelon.ts");
-  if (!existsSync(appFile)) writeFileSync(appFile, APP_STUB);
   return generateManifest(scan, resolveConfig(), cwd);
 }
 
@@ -66,8 +62,6 @@ describe.concurrent(
               "@trelon/router/middleware/*": [routerDir + "/middleware/*.ts"],
               "@trelon/router/*": [routerDir + "/*.ts"],
               "@trelon/router/server": [routerDir + "/server/index.ts"],
-              "@trelon/router/server/serve": [routerDir + "/server/serve.ts"],
-              "@trelon/router/server/serve/node": [routerDir + "/server/serve-node.ts"],
               "@trelon/utils": [utilsDir + "/index.ts"],
               "@trelon/utils/*": [utilsDir + "/*.ts"],
             },
@@ -97,14 +91,24 @@ describe.concurrent(
       const routesDir = join(tempDir, "src", "routes");
       mkdirSync(join(routesDir, "admin"), { recursive: true });
 
-      // 1. src/trelon.ts with defineTrelon and context
+      // 1. src/context.ts with createContext + RouterRegister augmentation in src/server.ts
       writeFileSync(
-        join(tempDir, "src", "trelon.ts"),
-        `import { createContext, defineTrelon } from "@trelon/router";
-export default defineTrelon().context(createContext({
+        join(tempDir, "src", "context.ts"),
+        `import { createContext } from "@trelon/router";
+export const context = createContext({
   boot: async () => ({ db: { findUser: (id: string) => ({ id, name: "Alice" }) } }),
-  request: (req) => ({ requestId: "req-123" }),
-}));
+  request: (_req) => ({ requestId: "req-123" }),
+});
+`,
+      );
+      writeFileSync(
+        join(tempDir, "src", "server.ts"),
+        `import type { context } from "./context.js";
+declare module "@trelon/router" {
+  interface RouterRegister {
+    AppContext: typeof context.$Infer;
+  }
+}
 `,
       );
 

@@ -5,22 +5,26 @@ Model Context Protocol (MCP) integration and plugin for Trelon. Expose your file
 ## Installation
 
 ```bash
-npm install @trelon/mcp @modelcontextprotocol/server
+npm install @trelon/mcp
 # or
-pnpm add @trelon/mcp @modelcontextprotocol/server
+pnpm add @trelon/mcp
 ```
 
 ## Usage
 
-Enable the plugin in `trelon.config.ts` to mount an MCP Streamable HTTP endpoint at `/.mcp` (under your app's `basePath`):
+Mount `defineMcpPlugin()` directly in `src/server.ts` to expose an MCP Streamable HTTP endpoint at `/.mcp` (under your app's `basePath`):
 
 ```ts
-import { defineConfig } from "@trelon/cli";
-import { mcp } from "@trelon/mcp/plugin";
+import { defineMcpPlugin } from "@trelon/mcp";
+import { defineTrelon } from "@trelon/router/server";
 
-export default defineConfig({
+import { routeManifest } from "./.trelon/routes.gen.js";
+import { context } from "./context.js";
+
+export default defineTrelon(routeManifest, {
+  context,
   plugins: [
-    mcp({
+    defineMcpPlugin({
       name: "my-api",
       version: "1.0.0",
     }),
@@ -51,11 +55,10 @@ export default t
   .handler(() => ok({ deleted: true }));
 ```
 
-Subpath exports:
+Exports (all from `@trelon/mcp`):
 
-- `@trelon/mcp` — `mcp.tool(...)`, `mcp.hide()`, `getMcpToolMeta()`, `MCP_META_KEY`, and metadata types
-- `@trelon/mcp/plugin` — `mcp(options?)` `TrelonBuildPlugin` for `trelon.config.ts`
-- `@trelon/mcp/runtime` — `serveMcp(options?)` runtime plugin and `McpRegistrar` for custom HTTP or stdio servers
+- `mcp.tool(...)`, `mcp.hide()`, `getMcpToolMeta()`, `MCP_META_KEY`, and metadata types
+- `defineMcpPlugin(options?)` runtime plugin and `McpRegistrar` for custom HTTP or stdio servers
 
 ## License
 

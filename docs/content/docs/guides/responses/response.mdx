@@ -135,17 +135,19 @@ for routes that opted into `.returns()`. Production is a hard gate in the runtim
 
 To silence it in development or staging, turn it off explicitly:
 
-```ts title="src/trelon.ts"
-import { defineTrelon } from "@trelon/router";
+```ts title="src/server.ts"
+import { defineTrelon } from "@trelon/router/server";
+import { routeManifest } from "./.trelon/routes.gen.js";
 import { context } from "./context.js";
 
-export default defineTrelon({
+export default defineTrelon(routeManifest, {
+  context,
   response: { validate: false },
-}).context(context);
+});
 ```
 
 A failed check raises `ResponseValidationError`, answered with a built-in **500** envelope that
-bypasses `.onError()` — see [Error Handling](/docs/guides/responses/error-handling).
+bypasses `onError` — see [Error Handling](/docs/guides/responses/error-handling).
 
 <Callout type="info" title="How this reaches the client">
   When `.returns()` is present, `@trelon/client` uses those schemas as the authoritative response

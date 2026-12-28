@@ -3,7 +3,7 @@ import type { ServerType } from "@hono/node-server";
 import type { StandardSchemaV1 } from "@standard-schema/spec";
 import { t } from "@trelon/router";
 import { json } from "@trelon/router/reply";
-import { createTrelonApp } from "@trelon/router/server";
+import { defineTrelon } from "@trelon/router/server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createClient } from "../src/index.js";
@@ -161,7 +161,7 @@ describe("@trelon/client integration with running Hono server", () => {
   } as const;
 
   beforeAll(async () => {
-    const app = createTrelonApp(routeManifest);
+    const app = defineTrelon(routeManifest);
 
     await new Promise<void>((resolve) => {
       server = serve(

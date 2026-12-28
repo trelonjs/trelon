@@ -211,7 +211,7 @@ const vfsPlugin: Plugin = {
   },
 };
 
-const HARNESS = `import app from "/.trelon/routes.gen.js";
+const HARNESS = `import app from "/server";
 
 function formatArg(value) {
   if (typeof value === "string") return value;

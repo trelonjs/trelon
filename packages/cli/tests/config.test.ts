@@ -22,7 +22,7 @@ describe("cli config", () => {
       serverDir: "src",
       routesDir: "routes",
       outputDir: ".trelon",
-      app: "trelon.ts",
+      server: "server.ts",
       importExt: ".js",
       plugins: [],
     });
@@ -43,25 +43,28 @@ describe("cli config", () => {
       serverDir: "src",
       routesDir: "routes",
       outputDir: ".trelon",
-      app: "trelon.ts",
+      server: "server.ts",
       importExt: ".js",
       plugins: [],
     });
   });
 
   it.each([
-    ["trelon.config.ts", "export default { routesDir: 'ts-routes', serve: false };"],
-    ["trelon.config.js", "export default { routesDir: 'ts-routes', serve: false };"],
-    ["trelon.config.mjs", "export default { routesDir: 'ts-routes', serve: false };"],
-    ["trelon.config.cjs", "module.exports = { routesDir: 'ts-routes', serve: false };"],
-    ["trelon.config.ts", "export default async () => ({ routesDir: 'ts-routes', serve: false });"],
+    ["trelon.config.ts", "export default { routesDir: 'ts-routes', server: 'entry.ts' };"],
+    ["trelon.config.js", "export default { routesDir: 'ts-routes', server: 'entry.ts' };"],
+    ["trelon.config.mjs", "export default { routesDir: 'ts-routes', server: 'entry.ts' };"],
+    ["trelon.config.cjs", "module.exports = { routesDir: 'ts-routes', server: 'entry.ts' };"],
+    [
+      "trelon.config.ts",
+      "export default async () => ({ routesDir: 'ts-routes', server: 'entry.ts' });",
+    ],
   ])("loads %s", async (fileName, source) => {
     writeFileSync(join(tempDir, fileName), source, "utf-8");
 
     const loaded = await loadConfig(tempDir);
     expect(loaded).toMatchObject({
       routesDir: "ts-routes",
-      serve: false,
+      server: "entry.ts",
       outputDir: ".trelon",
       configFile: join(tempDir, fileName),
     });
@@ -84,7 +87,7 @@ describe("cli config", () => {
         serverDir: join(tempDir, "src"),
         routesDir: join(tempDir, "src", "routes"),
         outputDir: join(tempDir, "src", ".trelon"),
-        appFile: join(tempDir, "src", "trelon.ts"),
+        serverFile: join(tempDir, "src", "server.ts"),
         manifestFile: join(tempDir, "src", ".trelon", "routes.gen.ts"),
       });
     });
@@ -95,14 +98,14 @@ describe("cli config", () => {
         resolveConfig({
           routesDir: "D:\\custom\\routes",
           outputDir: "gen\\out",
-          app: "D:\\custom\\app.ts",
+          server: "D:\\custom\\server.ts",
         }),
         cwd,
       );
 
       expect(paths.routesDir).toBe("D:/custom/routes");
       expect(paths.outputDir).toBe("C:/Users/alice/project/src/gen/out");
-      expect(paths.appFile).toBe("D:/custom/app.ts");
+      expect(paths.serverFile).toBe("D:/custom/server.ts");
     });
   });
 });
