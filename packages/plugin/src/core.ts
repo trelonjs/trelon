@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 import { createManifestSession, shouldRegenerateFile, type TrelonPaths } from "@trelon/cli";
 import { resolve } from "pathe";
@@ -23,6 +24,12 @@ export interface TrelonPluginOptions {
    * Set `false` to register Trelon as a standard Nitro middleware handler alongside Nitro routes and `routeRules`.
    */
   standalone?: boolean | undefined;
+}
+
+export function resolveRuntimeModule(name: "nitro" | "vite-client"): string {
+  const jsPath = fileURLToPath(new URL(`./runtime/${name}.js`, import.meta.url));
+  if (existsSync(jsPath)) return jsPath;
+  return fileURLToPath(new URL(`./runtime/${name}.ts`, import.meta.url));
 }
 
 export function normalizeBasePath(basePath?: string): string {

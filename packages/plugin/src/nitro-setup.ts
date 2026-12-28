@@ -6,6 +6,7 @@ import { resolve } from "pathe";
 import {
   assertServerEntry,
   normalizeBasePath,
+  resolveRuntimeModule,
   resolveServerFile,
   type TrelonPluginOptions,
 } from "./core.js";
@@ -44,45 +45,14 @@ const NITRO_APP_ID = "#nitro/virtual/app";
 const NITRO_ROUTING_ID = "#nitro/virtual/routing";
 const registeredNitros = new WeakSet<object>();
 
+const toPosix = (file: string) => JSON.stringify(file.replaceAll("\\", "/"));
+
 const NITRO_ROUTING_STUB = [
   "export const findRoute = () => undefined;",
   "export const findRouteRules = () => [];",
   "export const findRoutedMiddleware = () => [];",
   "export const globalMiddleware = [];",
   "",
-].join("\n");
-
-const NITRO_STATIC_READER = [
-  "const serveStatic = async (req) => {",
-  '  if (req.method !== "GET" && req.method !== "HEAD") return;',
-  "  let id = new URL(req.url).pathname;",
-  '  if (id.length > 1 && id.endsWith("/")) id = id.slice(0, -1);',
-  '  if (id.includes("%")) {',
-  '    try { id = decodeURIComponent(id); } catch { return new Response("Bad Request", { status: 400 }); }',
-  "  }",
-  '  const indexId = id === "/" ? "/index.html" : `${id}/index.html`;',
-  "  if (!hasAsset(id) && !hasAsset(indexId) && !isPublicAssetURL(id)) return;",
-  "  const assetId = getAsset(id) ? id : getAsset(indexId) ? indexId : undefined;",
-  "  const asset = assetId ? getAsset(assetId) : undefined;",
-  "  if (!asset) {",
-  "    return isPublicAssetURL(id)",
-  '      ? new Response("Not Found", { status: 404, headers: { "cache-control": "no-store" } })',
-  "      : undefined;",
-  "  }",
-  "  const headers = new Headers();",
-  '  if (asset.type) headers.set("content-type", asset.type);',
-  '  if (asset.etag) headers.set("etag", asset.etag);',
-  '  if (asset.mtime) headers.set("last-modified", asset.mtime);',
-  '  if (asset.encoding) headers.set("content-encoding", asset.encoding);',
-  "  const meta = getPublicAssetMeta(assetId);",
-  '  if (meta?.maxAge) headers.set("cache-control", `public, max-age=${meta.maxAge}, immutable`);',
-  '  if (asset.etag && req.headers.get("if-none-match") === asset.etag) {',
-  "    return new Response(null, { status: 304, headers });",
-  "  }",
-  "  const data = await readAsset(assetId);",
-  "  if (data == null) return undefined;",
-  '  return new Response(req.method === "HEAD" ? null : data, { status: 200, headers });',
-  "};",
 ].join("\n");
 
 async function readSpaHtml(nitro: NitroInstance): Promise<string | undefined> {
@@ -96,28 +66,15 @@ async function readSpaHtml(nitro: NitroInstance): Promise<string | undefined> {
 }
 
 function renderNitroHandler(serverFile: string, basePath: string, hasSpaRenderer: boolean): string {
-  const explicitBase = basePath ? JSON.stringify(basePath) : "undefined";
+  const runtimeFile = resolveRuntimeModule("nitro");
+  const options = JSON.stringify({
+    ...(basePath ? { basePath } : {}),
+    hasSpaRenderer,
+  });
   return [
-    "// @ts-nocheck",
-    `import app from "${serverFile.replaceAll("\\", "/")}";`,
-    `const explicitBase = ${explicitBase};`,
-    `const appBase = app[Symbol.for("trelon.basePath")];`,
-    `const basePath = explicitBase || (typeof appBase === "string" ? appBase : undefined);`,
-    `const hasSpaRenderer = ${String(hasSpaRenderer)};`,
-    "export default async (event) => {",
-    "  if (basePath) {",
-    "    const { pathname } = event.url;",
-    "    if (pathname !== basePath && !pathname.startsWith(`${basePath}/`)) return;",
-    "    return app.fetch(event.req);",
-    "  }",
-    '  const isProbe = hasSpaRenderer && (event.req.method === "GET" || event.req.method === "HEAD");',
-    "  // Clone GET/HEAD probes as plain Web Requests so Node hosts (e.g. Express via srvx) do not flush a 404 onto Nitro's live socket before SPA fallback.",
-    "  const req = isProbe",
-    "    ? new Request(event.req.url, { method: event.req.method, headers: event.req.headers })",
-    "    : event.req;",
-    "  const res = await app.fetch(req);",
-    "  return isProbe && res.status === 404 ? undefined : res;",
-    "};",
+    `import app from ${toPosix(serverFile)};`,
+    `import { createNitroHandler } from ${toPosix(runtimeFile)};`,
+    `export default createNitroHandler(app, ${options});`,
     "",
   ].join("\n");
 }
@@ -127,90 +84,22 @@ function renderStandaloneApp(
   basePath: string,
   options: { hasPublicAssets: boolean; hasSpa: boolean },
 ): string {
-  const appImport = `import app from "${serverFile.replaceAll("\\", "/")}";`;
+  const runtimeFile = resolveRuntimeModule("nitro");
   const { hasPublicAssets, hasSpa } = options;
+  const config = [
+    ...(basePath ? [`basePath: ${JSON.stringify(basePath)}`] : []),
+    ...(hasPublicAssets ? ["assets"] : []),
+    ...(hasSpa ? ["spaHtml"] : []),
+  ];
 
-  if (!hasPublicAssets && !hasSpa) {
-    return [
-      "// @ts-nocheck",
-      appImport,
-      "",
-      "export function createNitroApp() {",
-      "  return {",
-      "    fetch: (req) => app.fetch(req),",
-      "    captureError: (error) => console.error(error),",
-      "    hooks: undefined,",
-      "  };",
-      "}",
-      "",
-      "export function initNitroPlugins(nitroApp) {",
-      "  return nitroApp;",
-      "}",
-      "",
-    ].join("\n");
-  }
-
-  const explicitBase = basePath ? JSON.stringify(basePath) : "undefined";
-  const imports = [
-    "// @ts-nocheck",
-    appImport,
-    ...(hasPublicAssets
-      ? [
-          'import { getAsset, getPublicAssetMeta, hasAsset, isPublicAssetURL, readAsset } from "#nitro/virtual/public-assets";',
-        ]
-      : []),
+  return [
+    `import app from ${toPosix(serverFile)};`,
+    ...(hasPublicAssets ? ['import * as assets from "#nitro/virtual/public-assets";'] : []),
     ...(hasSpa ? [`import spaHtml from "${NITRO_SPA_HTML_ID}";`] : []),
-  ];
-
-  const staticCheck = hasPublicAssets
-    ? ["  const staticRes = await serveStatic(req);", "  if (staticRes) return staticRes;"]
-    : [];
-
-  const spaResponse =
-    'new Response(req.method === "HEAD" ? null : spaHtml, { status: 200, headers: { "content-type": "text/html; charset=utf-8" } })';
-
-  const body = [
-    `const explicitBase = ${explicitBase};`,
-    'const appBase = app[Symbol.for("trelon.basePath")];',
-    'const basePath = explicitBase || (typeof appBase === "string" ? appBase : undefined);',
-    ...(hasPublicAssets ? [NITRO_STATIC_READER] : []),
-    "const fetch = async (req) => {",
-    '  const isRead = req.method === "GET" || req.method === "HEAD";',
-    "  if (basePath) {",
-    "    const { pathname } = new URL(req.url);",
-    "    if (pathname === basePath || pathname.startsWith(`${basePath}/`)) return app.fetch(req);",
-    ...staticCheck,
-    ...(hasSpa ? [`    if (isRead) return ${spaResponse};`] : []),
-    '    return new Response("Not Found", { status: 404 });',
-    "  }",
-    ...staticCheck,
-    ...(hasSpa
-      ? [
-          "  if (isRead) {",
-          "    const probe = new Request(req.url, { method: req.method, headers: req.headers });",
-          "    const res = await app.fetch(probe);",
-          `    return res.status === 404 ? ${spaResponse} : res;`,
-          "  }",
-        ]
-      : []),
-    "  return app.fetch(req);",
-    "};",
+    `import { createNitroStandaloneApp } from ${toPosix(runtimeFile)};`,
+    `export const { createNitroApp, initNitroPlugins } = createNitroStandaloneApp(app${config.length ? `, { ${config.join(", ")} }` : ""});`,
     "",
-    "export function createNitroApp() {",
-    "  return {",
-    "    fetch,",
-    "    captureError: (error) => console.error(error),",
-    "    hooks: undefined,",
-    "  };",
-    "}",
-    "",
-    "export function initNitroPlugins(nitroApp) {",
-    "  return nitroApp;",
-    "}",
-    "",
-  ];
-
-  return [...imports, "", ...body].join("\n");
+  ].join("\n");
 }
 
 /** Registers Trelon on a Nitro instance at most once, even if multiple integrations invoke it. */
