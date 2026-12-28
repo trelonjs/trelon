@@ -17,13 +17,20 @@ export interface NitroHandlerConfig {
   handler: string;
 }
 
+export interface NitroPublicAssetDir {
+  baseURL?: string;
+  maxAge?: number;
+  fallthrough?: boolean;
+}
+
 export interface NitroInstance {
   options: {
     rootDir?: string;
+    baseURL?: string;
     dev?: boolean;
     services?: { ssr?: unknown };
     renderer?: { handler?: string; template?: string };
-    publicAssets?: unknown[];
+    publicAssets?: NitroPublicAssetDir[];
     serveStatic?: boolean | string;
     virtual?: Record<string, string | (() => string | Promise<string>)>;
     handlers?: NitroHandlerConfig[];
@@ -53,6 +60,21 @@ const NITRO_ROUTING_STUB = [
   "",
 ].join("\n");
 
+function collectAssetCache(nitro: NitroInstance): Array<{ base: string; maxAge: number }> {
+  const dirs = nitro.options.publicAssets;
+  if (!dirs?.length) return [];
+
+  const rootBase = (nitro.options.baseURL ?? "/").replace(/\/+$/, "");
+  const rules: Array<{ base: string; maxAge: number }> = [];
+  for (const dir of dirs) {
+    if (dir.fallthrough || !dir.baseURL || dir.baseURL === "/") continue;
+    if (!dir.maxAge || dir.maxAge <= 0) continue;
+    const prefix = dir.baseURL.startsWith("/") ? dir.baseURL : `/${dir.baseURL}`;
+    rules.push({ base: `${rootBase}${prefix}`.replace(/\/+$/, "") + "/", maxAge: dir.maxAge });
+  }
+  return rules;
+}
+
 async function readSpaHtml(nitro: NitroInstance): Promise<string | undefined> {
   const built = await nitro._pageTemplate?.html?.();
   if (typeof built === "string") return built;
@@ -75,12 +97,17 @@ function renderNitroHandler(serverFile: string, hasSpaRenderer: boolean): string
 
 function renderStandaloneApp(
   serverFile: string,
-  options: { hasPublicAssets: boolean; hasSpa: boolean },
+  options: {
+    hasPublicAssets: boolean;
+    assetCache: Array<{ base: string; maxAge: number }>;
+    hasSpa: boolean;
+  },
 ): string {
   const runtimeFile = resolveRuntimeModule("nitro");
-  const { hasPublicAssets, hasSpa } = options;
+  const { hasPublicAssets, assetCache, hasSpa } = options;
   const config = [
     ...(hasPublicAssets ? ["assets", "assetLookup"] : []),
+    ...(hasPublicAssets && assetCache.length ? [`assetCache: ${JSON.stringify(assetCache)}`] : []),
     ...(hasSpa ? ["spaHtml"] : []),
   ];
 
@@ -142,8 +169,9 @@ async function applyTrelonNitro(
         const hasPublicAssets = Boolean(
           nitro.options.publicAssets?.length && nitro.options.serveStatic !== false,
         );
+        const assetCache = hasPublicAssets ? collectAssetCache(nitro) : [];
         const hasSpa = Boolean(await readSpaHtml(nitro));
-        return renderStandaloneApp(serverFile, { hasPublicAssets, hasSpa });
+        return renderStandaloneApp(serverFile, { hasPublicAssets, assetCache, hasSpa });
       };
       nitro.options.virtual[NITRO_ROUTING_ID] = () => NITRO_ROUTING_STUB;
     } else {

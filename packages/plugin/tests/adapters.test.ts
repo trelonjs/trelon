@@ -115,7 +115,12 @@ describe("bundler subpath adapters", () => {
         options: {
           rootDir: tempDir,
           dev: false,
-          publicAssets: [{ dir: "./public" }],
+          publicAssets: [
+            { baseURL: "/" },
+            { baseURL: "/assets", maxAge: 3600 },
+            { baseURL: "/downloads" },
+            { baseURL: "/fallthrough", maxAge: 600, fallthrough: true },
+          ],
           virtual: {},
           handlers: [],
         },
@@ -133,6 +138,7 @@ describe("bundler subpath adapters", () => {
       expect(appSource).toContain("createNitroStandaloneApp");
       expect(appSource).toContain("#nitro/virtual/public-assets");
       expect(appSource).toContain("#nitro/runtime/public-assets");
+      expect(appSource).toContain('assetCache: [{"base":"/assets/","maxAge":3600}]');
       expect(appSource).toContain('import spaHtml from "#trelon/virtual/spa-html";');
       expect(appSource).not.toContain("#nitro/virtual/renderer-template");
       expect(htmlSource).toContain("<body>SPA</body>");
@@ -212,20 +218,32 @@ describe("bundler subpath adapters", () => {
           : Response.json({ error: "missing" }, { status: 404 }),
     };
 
-    const files = new Map([["/assets/app.js", "console.log(1);"]]);
+    const files = new Map([
+      ["/assets/app.js", "console.log(1);"],
+      ["/assets/app.js:gzip", "gzip-bytes"],
+      ["/downloads/a.txt", "mutable"],
+    ]);
     const assets: NitroPublicAssets = {
-      isPublicAssetBaseURL: (id) => id.startsWith("/assets/"),
-      readAsset: async (id) => files.get(id),
+      isPublicAssetBaseURL: (id) => id.startsWith("/assets/") || id.startsWith("/downloads/"),
+      readAsset: async (id, opts) => files.get(opts?.encoding ? `${id}:${opts.encoding}` : id),
     };
     const assetLookup: NitroPublicAssetLookup = {
-      hasAsset: (id) => files.has(id),
-      resolveAsset: (id) =>
-        files.has(id) ? { id, asset: { type: "text/javascript", etag: '"v1"' } } : undefined,
+      hasAsset: (id) => (id === "/assets/app.js.gz" ? true : files.has(id)),
+      resolveAsset: (id) => {
+        if (id === "/assets/app.js.gz") {
+          return {
+            id: "/assets/app.js",
+            asset: { type: "text/javascript", etag: '"v1-gz"', encoding: "gzip" },
+          };
+        }
+        return files.has(id) ? { id, asset: { type: "text/javascript", etag: '"v1"' } } : undefined;
+      },
     };
 
     const { createNitroApp, initNitroPlugins } = createNitroStandaloneApp(apiApp, {
       assets,
       assetLookup,
+      assetCache: [{ base: "/assets/", maxAge: 3600 }],
       spaHtml: "<html>SPA</html>",
     });
     const nitroApp = initNitroPlugins(createNitroApp());
@@ -240,7 +258,18 @@ describe("bundler subpath adapters", () => {
 
     const asset = await nitroApp.fetch(new Request("http://localhost/assets/app.js"));
     expect(asset.status).toBe(200);
-    expect(asset.headers.get("cache-control")).toContain("immutable");
+    expect(asset.headers.get("cache-control")).toBe("public, max-age=3600, immutable");
+    expect(await asset.text()).toBe("console.log(1);");
+
+    const gzipAsset = await nitroApp.fetch(new Request("http://localhost/assets/app.js.gz"));
+    expect(gzipAsset.status).toBe(200);
+    expect(gzipAsset.headers.get("content-encoding")).toBe("gzip");
+    expect(await gzipAsset.text()).toBe("gzip-bytes");
+
+    const mutableAsset = await nitroApp.fetch(new Request("http://localhost/downloads/a.txt"));
+    expect(mutableAsset.status).toBe(200);
+    expect(mutableAsset.headers.get("cache-control")).toBeNull();
+    expect(await mutableAsset.text()).toBe("mutable");
 
     const notModified = await nitroApp.fetch(
       new Request("http://localhost/assets/app.js", { headers: { "if-none-match": '"v1"' } }),

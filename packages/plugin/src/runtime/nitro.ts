@@ -28,6 +28,11 @@ export interface NitroPublicAssetLookup {
   ) => { id: string; asset: NitroPublicAsset } | undefined;
 }
 
+export interface NitroAssetCacheRule {
+  base: string;
+  maxAge: number;
+}
+
 export interface NitroEvent {
   url: URL;
   req: Request;
@@ -36,6 +41,7 @@ export interface NitroEvent {
 export interface NitroStandaloneAppOptions {
   assets?: NitroPublicAssets | undefined;
   assetLookup?: NitroPublicAssetLookup | undefined;
+  assetCache?: readonly NitroAssetCacheRule[] | undefined;
   spaHtml?: string | undefined;
 }
 
@@ -43,9 +49,21 @@ export interface NitroHandlerOptions {
   hasSpaRenderer?: boolean | undefined;
 }
 
+function resolveCacheControl(
+  id: string,
+  rules: readonly NitroAssetCacheRule[] | undefined,
+): string | undefined {
+  if (!rules?.length) return undefined;
+  for (const rule of rules) {
+    if (id.startsWith(rule.base)) return `public, max-age=${rule.maxAge}, immutable`;
+  }
+  return undefined;
+}
+
 export function createNitroStaticReader(
   assets: NitroPublicAssets,
   assetLookup: NitroPublicAssetLookup,
+  assetCache?: readonly NitroAssetCacheRule[],
 ): StaticHandler {
   return async (request) => {
     if (request.method !== "GET" && request.method !== "HEAD") return undefined;
@@ -76,13 +94,17 @@ export function createNitroStaticReader(
     if (asset.etag) headers.set("etag", asset.etag);
     if (asset.mtime) headers.set("last-modified", asset.mtime);
     if (asset.encoding) headers.set("content-encoding", asset.encoding);
-    if (isBaseUrl) headers.set("cache-control", "public, max-age=31536000, immutable");
+    const cacheControl = resolveCacheControl(id, assetCache);
+    if (cacheControl) headers.set("cache-control", cacheControl);
 
     if (asset.etag && request.headers.get("if-none-match") === asset.etag) {
       return new Response(null, { status: 304, headers });
     }
 
-    const data = await assets.readAsset?.(assetId);
+    const data = await assets.readAsset?.(
+      assetId,
+      asset.encoding ? { encoding: asset.encoding } : undefined,
+    );
     if (data == null) return undefined;
     return new Response(request.method === "HEAD" ? null : data, { status: 200, headers });
   };
@@ -92,10 +114,10 @@ function resolveStandaloneFetch(
   app: FetchApp,
   options: NitroStandaloneAppOptions,
 ): (request: Request) => Response | Promise<Response> {
-  const { assets, assetLookup, spaHtml } = options;
+  const { assets, assetLookup, assetCache, spaHtml } = options;
   let serveStatic: StaticHandler | undefined;
   if (assets && assetLookup && assets.readAsset) {
-    serveStatic = createNitroStaticReader(assets, assetLookup);
+    serveStatic = createNitroStaticReader(assets, assetLookup, assetCache);
   }
 
   if (!serveStatic && !spaHtml) return (request) => app.fetch(request);
