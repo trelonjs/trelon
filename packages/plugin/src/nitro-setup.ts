@@ -24,6 +24,7 @@ export interface NitroInstance {
     services?: { ssr?: unknown };
     renderer?: { handler?: string; template?: string };
     publicAssets?: unknown[];
+    serveStatic?: boolean | string;
     virtual?: Record<string, string | (() => string | Promise<string>)>;
     handlers?: NitroHandlerConfig[];
   };
@@ -78,11 +79,19 @@ function renderStandaloneApp(
 ): string {
   const runtimeFile = resolveRuntimeModule("nitro");
   const { hasPublicAssets, hasSpa } = options;
-  const config = [...(hasPublicAssets ? ["assets"] : []), ...(hasSpa ? ["spaHtml"] : [])];
+  const config = [
+    ...(hasPublicAssets ? ["assets", "assetLookup"] : []),
+    ...(hasSpa ? ["spaHtml"] : []),
+  ];
 
   return [
     `import app from ${quoteModulePath(serverFile)};`,
-    ...(hasPublicAssets ? ['import * as assets from "#nitro/virtual/public-assets";'] : []),
+    ...(hasPublicAssets
+      ? [
+          'import * as assets from "#nitro/virtual/public-assets";',
+          'import * as assetLookup from "#nitro/runtime/public-assets";',
+        ]
+      : []),
     ...(hasSpa ? [`import spaHtml from "${NITRO_SPA_HTML_ID}";`] : []),
     `import { createNitroStandaloneApp } from ${quoteModulePath(runtimeFile)};`,
     `export const { createNitroApp, initNitroPlugins } = createNitroStandaloneApp(app${config.length ? `, { ${config.join(", ")} }` : ""});`,
@@ -130,7 +139,9 @@ async function applyTrelonNitro(
       nitro.options.virtual[NITRO_SPA_HTML_ID] = async () =>
         `export default ${JSON.stringify((await readSpaHtml(nitro)) ?? "")};`;
       nitro.options.virtual[NITRO_APP_ID] = async () => {
-        const hasPublicAssets = Boolean(nitro.options.publicAssets?.length);
+        const hasPublicAssets = Boolean(
+          nitro.options.publicAssets?.length && nitro.options.serveStatic !== false,
+        );
         const hasSpa = Boolean(await readSpaHtml(nitro));
         return renderStandaloneApp(serverFile, { hasPublicAssets, hasSpa });
       };

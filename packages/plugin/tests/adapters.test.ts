@@ -13,6 +13,7 @@ import { trelon as rspackTrelon } from "../src/rspack.js";
 import {
   createNitroHandler,
   createNitroStandaloneApp,
+  type NitroPublicAssetLookup,
   type NitroPublicAssets,
 } from "../src/runtime/nitro.js";
 import { trelon as viteTrelon } from "../src/vite.js";
@@ -131,6 +132,7 @@ describe("bundler subpath adapters", () => {
 
       expect(appSource).toContain("createNitroStandaloneApp");
       expect(appSource).toContain("#nitro/virtual/public-assets");
+      expect(appSource).toContain("#nitro/runtime/public-assets");
       expect(appSource).toContain('import spaHtml from "#trelon/virtual/spa-html";');
       expect(appSource).not.toContain("#nitro/virtual/renderer-template");
       expect(htmlSource).toContain("<body>SPA</body>");
@@ -212,15 +214,18 @@ describe("bundler subpath adapters", () => {
 
     const files = new Map([["/assets/app.js", "console.log(1);"]]);
     const assets: NitroPublicAssets = {
-      hasAsset: (id) => files.has(id),
-      isPublicAssetURL: (id) => id.startsWith("/assets/"),
-      getAsset: (id) => (files.has(id) ? { type: "text/javascript", etag: '"v1"' } : undefined),
-      getPublicAssetMeta: (id) => (id.startsWith("/assets/") ? { maxAge: 3600 } : null),
+      isPublicAssetBaseURL: (id) => id.startsWith("/assets/"),
       readAsset: async (id) => files.get(id),
+    };
+    const assetLookup: NitroPublicAssetLookup = {
+      hasAsset: (id) => files.has(id),
+      resolveAsset: (id) =>
+        files.has(id) ? { id, asset: { type: "text/javascript", etag: '"v1"' } } : undefined,
     };
 
     const { createNitroApp, initNitroPlugins } = createNitroStandaloneApp(apiApp, {
       assets,
+      assetLookup,
       spaHtml: "<html>SPA</html>",
     });
     const nitroApp = initNitroPlugins(createNitroApp());
