@@ -10,7 +10,7 @@ catalog:
   "@types/node": ^26.6.11
   hono: ^5.0.3
   publint: ^0.3.25
-  tsdown: ^0.23.11
+  tsdown: ^0.23.13
   typescript: ~6.0.3
-  vite: ^8.4.4
+  vite: ^8.4.6
   vitest: ^5.1.2

@@ -60,7 +60,7 @@
     "@arethetypeswrong/cli": "catalog:",
     "create-trelon": "workspace:*",
     "publint": "catalog:",
-    "rimraf": "^6.1.4",
+    "rimraf": "^6.1.6",
     "tsdown": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",

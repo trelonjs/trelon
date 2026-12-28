@@ -18,7 +18,7 @@
     "@tanstack/react-start": "^1.170.0",
     "@trelon/client": "workspace:*",
     "@trelon/router": "workspace:*",
-    "nitro": "3.0.261103-rc",
+    "nitro": "3.0.26122300",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zod": "^4.6.7"
@@ -29,8 +29,8 @@
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.1",
-    "rimraf": "^6.1.4",
+    "@vitejs/plugin-react": "^6.4.0",
+    "rimraf": "^6.1.6",
     "typescript": "~6.0.3",
     "vite": "^8.4.4"
   }

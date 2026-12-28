@@ -16,11 +16,21 @@ export interface NitroPublicAsset {
 }
 
 export interface NitroPublicAssets {
+  isPublicAssetBaseURL: (id: string) => boolean;
+  readAsset?: (id: string, opts?: { encoding?: string }) => Promise<BodyInit | null | undefined>;
+}
+
+export interface NitroPublicAssetLookup {
   hasAsset: (id: string) => boolean;
-  isPublicAssetURL: (id: string) => boolean;
-  getAsset: (id: string) => NitroPublicAsset | null | undefined;
-  getPublicAssetMeta: (id: string) => { maxAge?: number | undefined } | null | undefined;
-  readAsset: (id: string) => Promise<BodyInit | null | undefined>;
+  resolveAsset: (
+    id: string,
+    encodings: readonly string[],
+  ) => { id: string; asset: NitroPublicAsset } | undefined;
+}
+
+export interface NitroAssetCacheRule {
+  base: string;
+  maxAge: number;
 }
 
 export interface NitroEvent {
@@ -30,6 +40,8 @@ export interface NitroEvent {
 
 export interface NitroStandaloneAppOptions {
   assets?: NitroPublicAssets | undefined;
+  assetLookup?: NitroPublicAssetLookup | undefined;
+  assetCache?: readonly NitroAssetCacheRule[] | undefined;
   spaHtml?: string | undefined;
 }
 
@@ -37,7 +49,22 @@ export interface NitroHandlerOptions {
   hasSpaRenderer?: boolean | undefined;
 }
 
-export function createNitroStaticReader(assets: NitroPublicAssets): StaticHandler {
+function resolveCacheControl(
+  id: string,
+  rules: readonly NitroAssetCacheRule[] | undefined,
+): string | undefined {
+  if (!rules?.length) return undefined;
+  for (const rule of rules) {
+    if (id.startsWith(rule.base)) return `public, max-age=${rule.maxAge}, immutable`;
+  }
+  return undefined;
+}
+
+export function createNitroStaticReader(
+  assets: NitroPublicAssets,
+  assetLookup: NitroPublicAssetLookup,
+  assetCache?: readonly NitroAssetCacheRule[],
+): StaticHandler {
   return async (request) => {
     if (request.method !== "GET" && request.method !== "HEAD") return undefined;
 
@@ -51,46 +78,55 @@ export function createNitroStaticReader(assets: NitroPublicAssets): StaticHandle
       }
     }
 
-    const indexId = id === "/" ? "/index.html" : `${id}/index.html`;
-    if (!assets.hasAsset(id) && !assets.hasAsset(indexId) && !assets.isPublicAssetURL(id)) {
-      return undefined;
-    }
+    const isBaseUrl = assets.isPublicAssetBaseURL(id);
+    if (!assetLookup.hasAsset(id) && !isBaseUrl) return undefined;
 
-    const assetId = assets.getAsset(id) ? id : assets.getAsset(indexId) ? indexId : undefined;
-    const asset = assetId ? assets.getAsset(assetId) : undefined;
-    if (!assetId || !asset) {
-      return assets.isPublicAssetURL(id)
+    const served = assetLookup.resolveAsset(id, [""]);
+    if (!served) {
+      return isBaseUrl
         ? new Response("Not Found", { status: 404, headers: { "cache-control": "no-store" } })
         : undefined;
     }
 
+    const { id: assetId, asset } = served;
     const headers = new Headers();
     if (asset.type) headers.set("content-type", asset.type);
     if (asset.etag) headers.set("etag", asset.etag);
     if (asset.mtime) headers.set("last-modified", asset.mtime);
     if (asset.encoding) headers.set("content-encoding", asset.encoding);
-    const meta = assets.getPublicAssetMeta(assetId);
-    if (meta?.maxAge) headers.set("cache-control", `public, max-age=${meta.maxAge}, immutable`);
+    const cacheControl = resolveCacheControl(id, assetCache);
+    if (cacheControl) headers.set("cache-control", cacheControl);
 
     if (asset.etag && request.headers.get("if-none-match") === asset.etag) {
       return new Response(null, { status: 304, headers });
     }
 
-    const data = await assets.readAsset(assetId);
+    const data = await assets.readAsset?.(
+      assetId,
+      asset.encoding ? { encoding: asset.encoding } : undefined,
+    );
     if (data == null) return undefined;
     return new Response(request.method === "HEAD" ? null : data, { status: 200, headers });
   };
 }
 
+function resolveStandaloneFetch(
+  app: FetchApp,
+  options: NitroStandaloneAppOptions,
+): (request: Request) => Response | Promise<Response> {
+  const { assets, assetLookup, assetCache, spaHtml } = options;
+  let serveStatic: StaticHandler | undefined;
+  if (assets && assetLookup && assets.readAsset) {
+    serveStatic = createNitroStaticReader(assets, assetLookup, assetCache);
+  }
+
+  if (!serveStatic && !spaHtml) return (request) => app.fetch(request);
+
+  return createFetchShell(app, { serveStatic, spaHtml, cloneProbe: true }).fetch;
+}
+
 export function createNitroStandaloneApp(app: FetchApp, options: NitroStandaloneAppOptions = {}) {
-  const hasFallback = Boolean(options.assets || options.spaHtml);
-  const fetch = hasFallback
-    ? createFetchShell(app, {
-        serveStatic: options.assets ? createNitroStaticReader(options.assets) : undefined,
-        spaHtml: options.spaHtml,
-        cloneProbe: true,
-      }).fetch
-    : (request: Request) => app.fetch(request);
+  const fetch = resolveStandaloneFetch(app, options);
 
   return {
     createNitroApp: () => ({

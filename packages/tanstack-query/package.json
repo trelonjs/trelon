@@ -53,11 +53,11 @@
   "devDependencies": {
     "@arethetypeswrong/cli": "catalog:",
     "@standard-schema/spec": "catalog:",
-    "@tanstack/query-core": "^5.108.9",
+    "@tanstack/query-core": "^5.109.0",
     "@trelon/router": "workspace:*",
     "@trelon/utils": "workspace:*",
     "publint": "catalog:",
-    "rimraf": "^6.1.4",
+    "rimraf": "^6.1.6",
     "tsdown": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
