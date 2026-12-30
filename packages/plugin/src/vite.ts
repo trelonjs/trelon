@@ -20,7 +20,7 @@ export type TrelonVitePlugin = Plugin & {
 };
 
 export interface TrelonVitePluginOptions extends TrelonPluginOptions {
-  /** Options forwarded to the internal Nitro Vite plugin when no explicit `nitro()` plugin is present. */
+  /** Options passed to the internal Nitro Vite plugin, or forwarded via the `config` hook when an explicit `nitro()` plugin is present (in either plugin order). */
   nitro?: NitroPluginConfig | undefined;
 }
 

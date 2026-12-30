@@ -66,6 +66,6 @@
     "@tanstack/query-core": ">=5.80.2"
   },
   "engines": {
-    "node": ">=22.0.0"
+    "node": ">=22.22.0"
   }
 }

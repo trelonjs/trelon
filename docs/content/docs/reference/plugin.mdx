@@ -65,7 +65,7 @@ export default defineConfig({
     },
     nitro: {
       description:
-        "Vite plugin only: options passed to the internal `nitro()` plugin when no explicit `nitro()` plugin is present in `vite.config.ts`.",
+        "Vite plugin only: options passed to the internal `nitro()` plugin, or forwarded via the `config` hook when an explicit `nitro()` plugin is present in `vite.config.ts` (in either plugin order).",
       type: "NitroPluginConfig",
       default: "undefined",
     },
@@ -90,8 +90,8 @@ The codegen-only bundler adapters (`rollup`, `rolldown`, `webpack`, `rspack`, `e
 
 `@trelon/plugin/vite` wraps **Nitro 3** (`nitro/vite`) internally and adapts to the project setup without manual boilerplate:
 
-1. **API-only / SPA / SSR via internal Nitro** — `plugins: [trelon()]` or `[trelon(), react()]`. Pass deployment overrides via `trelon({ nitro: { preset: "bun" } })`, or add an explicit `nitro()` plugin (Trelon automatically deduplicates its internal Nitro instance in either plugin order so the user's `nitro()` wins). By default (`standalone: true`), Trelon overrides `#nitro/virtual/app` and `#nitro/virtual/routing` to bypass H3 and rou3 while preserving Nitro presets, polyfills, shutdown hooks, and cron runners, emitting `.output/server/index.mjs` and `.output/public/`. Set `standalone: false` to register Trelon as a `basePath`-scoped Nitro middleware handler instead. When `index.html` is present, `#trelon/virtual/html-template` exposes the Vite-transformed HTML in both dev and prod.
-2. **Server-rendered HTML / Inertia (`spa: false`)** — Inferred automatically when `"@inertiajs/vite"` is in `vite.config.ts` or `"@trelon/inertia"` is in `trelon.config.ts` (or pass `trelon({ spa: false })` explicitly). Omits the `index.html` `404` fallback so real `404` responses pass through, keeps `#trelon/virtual/html-template` available, and enables `build.manifest: true` automatically when `index.html` exists.
+1. **API-only / SPA / SSR via internal Nitro** — `plugins: [trelon()]` or `[trelon(), react()]`. Pass deployment overrides via `trelon({ nitro: { preset: "bun" } })`, or add an explicit `nitro()` plugin (Trelon automatically deduplicates its internal Nitro instance in either plugin order so the user's `nitro()` wins). By default (`standalone: true`), Trelon overrides `#nitro/virtual/app` and `#nitro/virtual/routing` to bypass H3 and rou3 while preserving Nitro presets, polyfills, shutdown hooks, and cron runners, emitting `.output/server/index.mjs` and `.output/public/`. Set `standalone: false` to register Trelon as a `basePath`-scoped Nitro middleware handler instead. In standalone mode, when `index.html` is present, `#trelon/virtual/html-template` exposes the Vite-transformed HTML in both dev and prod (`#trelon/virtual/html-template` is not registered when `standalone: false`).
+2. **Server-rendered HTML / Inertia (`spa: false`)** — Inferred automatically when `"@inertiajs/vite"` is in `vite.config.ts` or `"@trelon/inertia"` is in `trelon.config.ts` (or pass `trelon({ spa: false })` explicitly). Omits the `index.html` `404` fallback so real `404` responses pass through, keeps `#trelon/virtual/html-template` available in standalone mode (`standalone: true`), and enables `build.manifest: true` automatically when `index.html` exists.
 3. **Standalone Nitro module (`@trelon/plugin/nitro`)** — Use `modules: [trelon()]` in `nitro.config.ts` for Nitro-only projects without Vite.
 4. **Fullstack meta-frameworks (codegen-only)** — TanStack Start, Next.js, Nuxt, SvelteKit, and React Router are auto-detected (or pass `mode: "codegen"`). Trelon skips activating Nitro and stays in pure codegen mode without touching the framework's dev server, SSR, build, preview, or Nitro setup. Each framework owns its catch-all API route calling `app.fetch(request)` (including TanStack Start's `src/routes/api/$.tsx`).
 

@@ -150,9 +150,6 @@ importers:
       '@trelon/router':
         specifier: workspace:*
         version: link:../../packages/router
-      srvx:
-        specifier: ^1.0.11
-        version: 1.0.11
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -445,9 +442,6 @@ importers:
       react-dom:
         specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
-      srvx:
-        specifier: ^1.0.11
-        version: 1.0.11
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -771,7 +765,7 @@ importers:
         specifier: workspace:^
         version: link:../router
       nitro:
-        specifier: 3.0.26122300
+        specifier: ^3.0.26122300
         version: 3.0.26122300
       pathe:
         specifier: ^2.0.3

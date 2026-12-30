@@ -192,6 +192,46 @@ export default t.get("/greet").handler(() => Response.json({ version: greeting()
     );
   });
 
+  it("supports custom Fetch host composition directly inside src/server.ts in dev", async () => {
+    writeFileSync(
+      join(tempDir, "src", "routes", "hello.get.ts"),
+      'import { t } from "@trelon/router";\nexport default t.get("/hello").handler(() => Response.json({ from: "trelon" }));',
+      "utf-8",
+    );
+    writeFileSync(
+      join(tempDir, "src", "server.ts"),
+      `import { defineTrelon } from "@trelon/router/server";
+import { routeManifest } from "./.trelon/routes.gen.js";
+
+const api = defineTrelon(routeManifest, { basePath: "/api" });
+
+export default {
+  fetch(req: Request) {
+    const url = new URL(req.url);
+    if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
+      return api.fetch(req);
+    }
+    if (url.pathname === "/host") {
+      return Response.json({ from: "host" });
+    }
+    return new Response("Not Found", { status: 404 });
+  },
+};
+`,
+      "utf-8",
+    );
+
+    server = await createServer(getViteConfig({ plugins: [trelon({ cwd: tempDir })] }));
+    await server.listen();
+    const port = serverPort(server);
+
+    expect(await (await fetch(`http://127.0.0.1:${port}/api/hello`)).json()).toEqual({
+      from: "trelon",
+    });
+    expect(await (await fetch(`http://127.0.0.1:${port}/host`)).json()).toEqual({ from: "host" });
+    expect((await fetch(`http://127.0.0.1:${port}/api/missing`)).status).toBe(404);
+  });
+
   it("keeps 404s under basePath from falling through to the SPA in dev", async () => {
     writeFileSync(
       join(tempDir, "index.html"),
@@ -318,6 +358,11 @@ export default defineTrelon(routeManifest, { basePath: "/api" });
       const deepLinkRes = await fetch(`${live.baseUrl}/about`);
       expect(deepLinkRes.status).toBe(200);
       expect(await deepLinkRes.text()).toContain("Client App");
+
+      const headRes = await fetch(`${live.baseUrl}/about`, { method: "HEAD" });
+      expect(headRes.status).toBe(200);
+      expect(headRes.headers.get("content-type")).toContain("text/html");
+      expect(await headRes.text()).toBe("");
     } finally {
       live.stop();
     }
