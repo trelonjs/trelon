@@ -37,7 +37,7 @@ const INTERNAL_NITRO_PLUGINS = new WeakSet<object>();
 
 type ViteConfigLike = UserConfig | ResolvedConfig;
 
-function flattenNamedPlugins(plugins: readonly PluginOption[] | undefined): Array<Plugin> {
+function flattenNamedPlugins(plugins: readonly PluginOption[] | undefined): Plugin[] {
   const result: Plugin[] = [];
   const stack: PluginOption[] = [...(plugins ?? [])];
   while (stack.length > 0) {
@@ -54,8 +54,27 @@ function flattenNamedPlugins(plugins: readonly PluginOption[] | undefined): Arra
   return result;
 }
 
-function hasExternalNitro(config: ViteConfigLike): boolean {
-  return flattenNamedPlugins(config.plugins).some(
+async function resolveNamedPlugins(
+  plugins: readonly PluginOption[] | undefined,
+): Promise<Plugin[]> {
+  const result: Plugin[] = [];
+  const visit = async (option: PluginOption | undefined): Promise<void> => {
+    const resolved = await option;
+    if (!resolved) return;
+    if (Array.isArray(resolved)) {
+      await Promise.all(resolved.map((entry) => visit(entry)));
+      return;
+    }
+    if (typeof resolved === "object" && "name" in resolved && typeof resolved.name === "string") {
+      result.push(resolved);
+    }
+  };
+  await Promise.all((plugins ?? []).map((entry) => visit(entry)));
+  return result;
+}
+
+function hasExternalNitro(plugins: readonly Plugin[]): boolean {
+  return plugins.some(
     (plugin) => plugin.name.startsWith("nitro:") && !INTERNAL_NITRO_PLUGINS.has(plugin),
   );
 }
@@ -83,10 +102,13 @@ function isServerEnv(name: string, env: EnvironmentOptions | undefined): boolean
   return env?.consumer === "server" || (env?.consumer === undefined && name !== "client");
 }
 
-function hasMetaFramework(config: ViteConfigLike | undefined): boolean {
+function hasMetaFramework(
+  config: ViteConfigLike | undefined,
+  plugins: readonly Plugin[] = flattenNamedPlugins(config?.plugins),
+): boolean {
   if (!config) return false;
   if (
-    flattenNamedPlugins(config.plugins).some(({ name }) =>
+    plugins.some(({ name }) =>
       META_FRAMEWORK_PLUGIN_PREFIXES.some((prefix) => name.startsWith(prefix)),
     )
   ) {
@@ -114,18 +136,54 @@ function invalidateManifest(server: ViteDevServer, manifestFile: string): void {
   server.ws.send({ type: "full-reload" });
 }
 
-function createInternalNitroPlugins(options: TrelonVitePluginOptions): Plugin[] {
+const NON_HOOK_PLUGIN_KEYS = new Set(["name", "apply", "enforce", "sharedDuringBuild", "api"]);
+
+// Vite's sync `apply()` misses promised plugins (e.g. async `sveltekit()`), so hooks also check `isDisabled()` set in `config` (order: "pre").
+function guardPluginHooks(plugin: Plugin, isDisabled: () => boolean): void {
+  const record = plugin as unknown as Record<string, unknown>;
+  for (const [key, value] of Object.entries(record)) {
+    if (NON_HOOK_PLUGIN_KEYS.has(key)) continue;
+    if (typeof value === "function") {
+      record[key] = function guardedHook(this: unknown, ...args: unknown[]) {
+        if (isDisabled()) return;
+        return (value as (...hookArgs: unknown[]) => unknown).apply(this, args);
+      };
+    } else if (
+      value &&
+      typeof value === "object" &&
+      "handler" in value &&
+      typeof value.handler === "function"
+    ) {
+      const handler = value.handler as (...hookArgs: unknown[]) => unknown;
+      record[key] = {
+        ...value,
+        handler: function guardedHandler(this: unknown, ...args: unknown[]) {
+          if (isDisabled()) return;
+          return handler.apply(this, args);
+        },
+      };
+    }
+  }
+}
+
+function createInternalNitroPlugins(
+  options: TrelonVitePluginOptions,
+  isDisabled: () => boolean,
+): Plugin[] {
   if (options.mode === "codegen") return [];
   const wrappedPlugins: Plugin[] = [];
   for (const rawPlugin of nitro(options.nitro)) {
     const plugin = rawPlugin as unknown as Plugin;
     const originalApply = plugin.apply;
     plugin.apply = function applyInternalNitro(config, env) {
-      if (hasMetaFramework(config) || hasExternalNitro(config)) return false;
+      if (hasMetaFramework(config) || hasExternalNitro(flattenNamedPlugins(config.plugins))) {
+        return false;
+      }
       if (typeof originalApply === "function") return originalApply.call(this, config, env);
       if (originalApply) return originalApply === env.command;
       return true;
     };
+    guardPluginHooks(plugin, isDisabled);
     INTERNAL_NITRO_PLUGINS.add(plugin);
     wrappedPlugins.push(plugin);
   }
@@ -138,6 +196,7 @@ export function trelon(options: TrelonVitePluginOptions = {}): Plugin[] {
   let viteCommand: "serve" | "build" = "serve";
   let buildGenerated = false;
   let codegenOnly = options.mode === "codegen";
+  let internalNitroDisabled = codegenOnly;
   let hasInertiaVite = false;
   let viteServer: ViteDevServer | undefined;
 
@@ -193,13 +252,13 @@ export function trelon(options: TrelonVitePluginOptions = {}): Plugin[] {
           root = resolve(userConfig.root);
           session = undefined;
         }
-        codegenOnly = options.mode === "codegen" || hasMetaFramework(userConfig);
-        hasInertiaVite = flattenNamedPlugins(userConfig.plugins).some(
-          (plugin) => plugin.name === INERTIA_VITE_PLUGIN_NAME,
-        );
+        const resolvedPlugins = await resolveNamedPlugins(userConfig.plugins);
+        const hasExternal = hasExternalNitro(resolvedPlugins);
+        codegenOnly = options.mode === "codegen" || hasMetaFramework(userConfig, resolvedPlugins);
+        internalNitroDisabled = codegenOnly || hasExternal;
+        hasInertiaVite = resolvedPlugins.some((plugin) => plugin.name === INERTIA_VITE_PLUGIN_NAME);
 
         const viteRoot = resolve(userConfig.root ?? process.cwd());
-        const hasExternal = hasExternalNitro(userConfig);
         const manifestConfig =
           !codegenOnly &&
           userConfig.build?.manifest === undefined &&
@@ -230,10 +289,10 @@ export function trelon(options: TrelonVitePluginOptions = {}): Plugin[] {
 
     configResolved(resolvedConfig) {
       if (viteCommand === "build") return;
-      codegenOnly = options.mode === "codegen" || hasMetaFramework(resolvedConfig);
-      hasInertiaVite = flattenNamedPlugins(resolvedConfig.plugins).some(
-        (plugin) => plugin.name === INERTIA_VITE_PLUGIN_NAME,
-      );
+      const plugins = flattenNamedPlugins(resolvedConfig.plugins);
+      codegenOnly = options.mode === "codegen" || hasMetaFramework(resolvedConfig, plugins);
+      internalNitroDisabled = codegenOnly || hasExternalNitro(plugins);
+      hasInertiaVite = plugins.some((plugin) => plugin.name === INERTIA_VITE_PLUGIN_NAME);
     },
 
     async buildStart() {
@@ -266,7 +325,7 @@ export function trelon(options: TrelonVitePluginOptions = {}): Plugin[] {
     },
   };
 
-  return [manifestPlugin, ...createInternalNitroPlugins(options)];
+  return [manifestPlugin, ...createInternalNitroPlugins(options, () => internalNitroDisabled)];
 }
 
 export default trelon;

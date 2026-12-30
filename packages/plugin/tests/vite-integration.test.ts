@@ -18,6 +18,7 @@ import {
   createServer,
   resolveConfig,
   type InlineConfig,
+  type Plugin,
   type ViteDevServer,
 } from "vite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -493,4 +494,44 @@ export default t.get("/").handler(() =>
       expect(existsSync(join(tempDir, ".output", "server", "index.mjs"))).toBe(false);
     },
   );
+
+  it("handles promised plugins (e.g. async sveltekit(), promised @inertiajs/vite, promised nitro())", async () => {
+    writeFileSync(
+      join(tempDir, "index.html"),
+      "<!doctype html><html><body><div>Async App</div></body></html>\n",
+      "utf-8",
+    );
+    writeFileSync(
+      join(tempDir, "src", "routes", "async.get.ts"),
+      'import { t } from "@trelon/router";\nexport default t.get("/async").handler(() => Response.json({ ok: true }));',
+      "utf-8",
+    );
+
+    const promisedInertia = Promise.resolve({ name: "@inertiajs/vite" });
+    const inertiaResolved = await resolveConfig(
+      getViteConfig({ plugins: [trelon({ cwd: tempDir }), promisedInertia] }),
+      "build",
+    );
+    expect(inertiaResolved.build.manifest).toBe(true);
+
+    const promisedSvelteKit = Promise.resolve({ name: "vite-plugin-sveltekit-setup" });
+    await build(
+      getViteConfig({
+        plugins: [trelon({ cwd: tempDir }), promisedSvelteKit],
+        build: { outDir: join(tempDir, "dist") },
+      }),
+    );
+    expect(existsSync(join(tempDir, "dist", "index.html"))).toBe(true);
+    expect(existsSync(join(tempDir, ".output", "server", "index.mjs"))).toBe(false);
+    expect(existsSync(join(tempDir, "node_modules", ".nitro"))).toBe(false);
+
+    const promisedNitro = Promise.resolve(nitro({ preset: "bun" }) as unknown as Plugin);
+    const nitroResolved = await resolveConfig(
+      getViteConfig({
+        plugins: [trelon({ cwd: tempDir, nitro: { baseURL: "/custom" } }), promisedNitro],
+      }),
+      "build",
+    );
+    expect((nitroResolved as { nitro?: { baseURL?: string } }).nitro?.baseURL).toBe("/custom");
+  });
 });
