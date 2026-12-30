@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 
 import { createManifestSession, shouldRegenerateFile, type ManifestSession } from "@trelon/cli";
 import { nitro, type NitroPluginConfig } from "nitro/vite";
@@ -54,10 +54,6 @@ function flattenNamedPlugins(plugins: readonly PluginOption[] | undefined): Arra
   return result;
 }
 
-function collectPluginNames(plugins: readonly PluginOption[] | undefined): string[] {
-  return flattenNamedPlugins(plugins).map((plugin) => plugin.name);
-}
-
 function hasExternalNitro(config: ViteConfigLike): boolean {
   return flattenNamedPlugins(config.plugins).some(
     (plugin) => plugin.name.startsWith("nitro:") && !INTERNAL_NITRO_PLUGINS.has(plugin),
@@ -89,9 +85,10 @@ function isServerEnv(name: string, env: EnvironmentOptions | undefined): boolean
 
 function hasMetaFramework(config: ViteConfigLike | undefined): boolean {
   if (!config) return false;
-  const names = collectPluginNames(config.plugins);
   if (
-    names.some((name) => META_FRAMEWORK_PLUGIN_PREFIXES.some((prefix) => name.startsWith(prefix)))
+    flattenNamedPlugins(config.plugins).some(({ name }) =>
+      META_FRAMEWORK_PLUGIN_PREFIXES.some((prefix) => name.startsWith(prefix)),
+    )
   ) {
     return true;
   }
@@ -105,23 +102,12 @@ function hasMetaFramework(config: ViteConfigLike | undefined): boolean {
   });
 }
 
-function safeRealpath(file: string): string {
-  const resolved = resolve(file);
-  try {
-    return realpathSync.native(resolved);
-  } catch {
-    return resolved;
-  }
-}
-
-function isSameFile(a: string, b: string): boolean {
-  const resolvedA = resolve(a);
-  const resolvedB = resolve(b);
-  return resolvedA === resolvedB || safeRealpath(resolvedA) === safeRealpath(resolvedB);
-}
-
 function invalidateManifest(server: ViteDevServer, manifestFile: string): void {
-  const id = safeRealpath(manifestFile);
+  const resolved = resolve(manifestFile);
+  let id = resolved;
+  try {
+    id = realpathSync.native(resolved);
+  } catch {}
   for (const environment of Object.values(server.environments)) {
     environment.moduleGraph.onFileChange(id);
   }
@@ -154,7 +140,6 @@ export function trelon(options: TrelonVitePluginOptions = {}): Plugin[] {
   let codegenOnly = options.mode === "codegen";
   let hasInertiaVite = false;
   let viteServer: ViteDevServer | undefined;
-  let lastManifestContent: string | undefined;
 
   const getSession = (): ManifestSession =>
     (session ??= createManifestSession({ cwd: root, configPath: options.config }));
@@ -168,25 +153,12 @@ export function trelon(options: TrelonVitePluginOptions = {}): Plugin[] {
   const resolveSpaOption = (): boolean | undefined =>
     options.spa ?? (hasInertiaVite ? false : undefined);
 
-  function isSelfWrittenManifest(file: string, manifestFile: string): boolean {
-    if (!isSameFile(file, manifestFile) || lastManifestContent === undefined) return false;
-    try {
-      const current = readFileSync(manifestFile, "utf-8");
-      if (current === lastManifestContent) return true;
-      lastManifestContent = current;
-      return false;
-    } catch {
-      return false;
-    }
-  }
-
   async function regenerate(isDev: boolean): Promise<void> {
     try {
       const active = getSession();
       const { paths } = await active.load();
       const result = await active.generate({ scaffold: isDev, fix: isDev, watch: isDev });
       if (!result) return;
-      lastManifestContent = result.generateResult.content;
       if (viteServer) invalidateManifest(viteServer, paths.manifestFile);
     } catch (error) {
       if (!isDev) throw error;
@@ -222,7 +194,9 @@ export function trelon(options: TrelonVitePluginOptions = {}): Plugin[] {
           session = undefined;
         }
         codegenOnly = options.mode === "codegen" || hasMetaFramework(userConfig);
-        hasInertiaVite = collectPluginNames(userConfig.plugins).includes(INERTIA_VITE_PLUGIN_NAME);
+        hasInertiaVite = flattenNamedPlugins(userConfig.plugins).some(
+          (plugin) => plugin.name === INERTIA_VITE_PLUGIN_NAME,
+        );
 
         const viteRoot = resolve(userConfig.root ?? process.cwd());
         const hasExternal = hasExternalNitro(userConfig);
@@ -257,8 +231,8 @@ export function trelon(options: TrelonVitePluginOptions = {}): Plugin[] {
     configResolved(resolvedConfig) {
       if (viteCommand === "build") return;
       codegenOnly = options.mode === "codegen" || hasMetaFramework(resolvedConfig);
-      hasInertiaVite = collectPluginNames(resolvedConfig.plugins).includes(
-        INERTIA_VITE_PLUGIN_NAME,
+      hasInertiaVite = flattenNamedPlugins(resolvedConfig.plugins).some(
+        (plugin) => plugin.name === INERTIA_VITE_PLUGIN_NAME,
       );
     },
 
@@ -283,7 +257,6 @@ export function trelon(options: TrelonVitePluginOptions = {}): Plugin[] {
       viteServer = server;
       const { paths } = await getSession().load();
       const onFileEvent = async (file: string) => {
-        if (isSelfWrittenManifest(file, paths.manifestFile)) return;
         if (shouldRegenerateFile(file, paths)) await regenerate(true);
       };
       for (const event of ["add", "unlink", "change", "addDir", "unlinkDir"]) {
