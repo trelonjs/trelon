@@ -13,20 +13,26 @@ Trelon compiles to a standard Web Fetch `app`. `@trelon/plugin/vite` wraps **Nit
 
 ## 1. Choose a Deployment Mode
 
-There are three ways to ship a Trelon server. Pick one per project.
+There are four ways to ship a Trelon server. Pick one per project.
 
-| Mode                      | What it produces                                                                                           | How to set it up                                                              |
-| :------------------------ | :--------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------- |
-| **Vite (built-in Nitro)** | A platform-specific bundle in `.output/` (default: `node-server`)                                          | `plugins: [trelon()]` or `trelon({ nitro: { preset: "cloudflare-module" } })` |
-| **Nitro-only**            | A platform-specific bundle in `.output/`                                                                   | `nitro.config.ts` with `modules: [trelon()]` from `@trelon/plugin/nitro`      |
-| **Fullstack framework**   | Pure codegen mode; API mounted as a route inside Next.js, Nuxt, SvelteKit, React Router, or TanStack Start | The framework's own build command and catch-all API route                     |
+| Mode                            | What it produces                                                                                           | How to set it up                                                                                                                                                                                                                              |
+| :------------------------------ | :--------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Standalone (default)**        | A platform-specific bundle in `.output/` (default: `node-server`)                                          | `plugins: [trelon()]` or `trelon({ nitro: { preset: "cloudflare-module" } })` — Trelon wraps Nitro 3 internally                                                                                                                               |
+| **Hybrid Nitro (codegen-only)** | A platform-specific bundle from your own Nitro instance                                                    | `plugins: [trelon(), nitro()]`; Nitro owns the server. Without `index.html` / `mode: "codegen"` / custom `ssr` input, `src/server.ts` auto-mounts as `environments.ssr`; otherwise mount `app.fetch(request)` in `server/routes/api/[...].ts` |
+| **Nitro-only**                  | A platform-specific bundle in `.output/`                                                                   | `nitro.config.ts` with `modules: [trelon()]` from `@trelon/plugin/nitro`                                                                                                                                                                      |
+| **Fullstack framework**         | Pure codegen mode; API mounted as a route inside Next.js, Nuxt, SvelteKit, React Router, or TanStack Start | The framework's own build command and catch-all API route                                                                                                                                                                                     |
 
-<Callout type="info" title="Standalone Nitro by default">
-  Trelon defaults to `standalone: true` (bypassing H3 and rou3 while preserving Nitro presets,
-  polyfills, shutdown hooks, cron runners, `#nitro/virtual/public-assets`, and
-  `#trelon/virtual/html-template`). Set `standalone: false` to register a `basePath`-scoped Nitro
-  middleware handler alongside Nitro routes and `routeRules`. For Inertia / server-rendered HTML
-  apps, `spa: false` is inferred automatically from `"@inertiajs/vite"` or `"@trelon/inertia"`.
+<Callout type="info" title="Two modes: standalone or codegen-only">
+  By default `trelon()` runs **standalone**: it wraps Nitro 3 internally, bypassing H3 and rou3
+  while preserving Nitro presets, polyfills, shutdown hooks, cron runners,
+  `#nitro/virtual/public-assets`, and `#trelon/virtual/html-template`. Adding an explicit `nitro()`
+  plugin — or a fullstack meta-framework plugin — disables internal Nitro and stops forwarding the
+  `nitro` option. With an explicit `nitro()` and no `index.html`, meta-framework, `mode: "codegen"`,
+  or existing `environments.ssr` input, Trelon auto-registers `src/server.ts` (when it exists) as
+  Nitro's `environments.ssr` service so Nitro routes match first and unmatched requests fall through
+  to Trelon. Otherwise it stays pure codegen + watcher + HMR and you mount `app.fetch(request)` on
+  an API route such as `server/routes/api/[...].ts`. For Inertia / server-rendered HTML apps, `spa:
+  false` is inferred automatically from `"@inertiajs/vite"` or `"@trelon/inertia"`.
 </Callout>
 
 ---
@@ -47,24 +53,26 @@ Available prompt choices are `node-server`, `cloudflare-module`, `vercel`, `netl
 
 ## 3. Configuring a Nitro Preset
 
-Pass the preset directly to `trelon()` in `vite.config.ts`:
+In standalone mode the default preset is `node-server`, so plain `trelon()` needs no preset option. For any other target, pass the preset directly to `trelon()` in `vite.config.ts`:
 
 ```ts title="vite.config.ts"
 import { defineConfig } from "vite";
 import { trelon } from "@trelon/plugin/vite";
 
 export default defineConfig({
-  plugins: [trelon({ nitro: { preset: "node-server" } })],
+  plugins: [trelon({ nitro: { preset: "cloudflare-module" } })],
 });
 ```
 
-Or override it per build without touching the config:
+<Callout type="warn" title="Inline preset beats NITRO_PRESET">
+  An inline `preset` in `trelon({ nitro: { preset } })` takes precedence over the `NITRO_PRESET`
+  environment variable, so `NITRO_PRESET=cloudflare-module pnpm build` will not override a
+  hard-coded inline preset. To override per build via the environment, omit the inline `preset`
+  (plain `trelon()` uses the `node-server` default) or read the variable yourself:
+  `trelon({ nitro: { preset: process.env.NITRO_PRESET ?? "node-server" } })`.
+</Callout>
 
-```bash
-NITRO_PRESET=cloudflare-module pnpm build
-```
-
-If you install `nitro` explicitly or use `@trelon/plugin/nitro`, you can configure `nitro.config.ts` instead.
+If you add an explicit `nitro()` plugin (hybrid codegen-only mode) or use `@trelon/plugin/nitro`, Trelon does not forward the `nitro` option — configure the preset on your own Nitro instance, for example in `nitro.config.ts`.
 
 ---
 
@@ -111,11 +119,12 @@ The `node-server` preset serves on `PORT` (default `3000`); Nitro's Node listene
 </Tab>
 
 <Tab value="Cloudflare Workers">
-```ts title="nitro.config.ts"
-import { defineConfig } from "nitro/config";
+```ts title="vite.config.ts"
+import { defineConfig } from "vite";
+import { trelon } from "@trelon/plugin/vite";
 
 export default defineConfig({
-  preset: "cloudflare-module",
+  plugins: [trelon({ nitro: { preset: "cloudflare-module" } })],
 });
 ```
 
@@ -140,11 +149,12 @@ npx wrangler deploy
 </Tab>
 
 <Tab value="Vercel">
-```ts title="nitro.config.ts"
-import { defineConfig } from "nitro/config";
+```ts title="vite.config.ts"
+import { defineConfig } from "vite";
+import { trelon } from "@trelon/plugin/vite";
 
 export default defineConfig({
-  preset: "vercel",
+  plugins: [trelon({ nitro: { preset: "vercel" } })],
 });
 ```
 
@@ -153,11 +163,12 @@ Push the repository and import it in the Vercel dashboard. Nitro writes the func
 </Tab>
 
 <Tab value="AWS Lambda">
-```ts title="nitro.config.ts"
-import { defineConfig } from "nitro/config";
+```ts title="vite.config.ts"
+import { defineConfig } from "vite";
+import { trelon } from "@trelon/plugin/vite";
 
 export default defineConfig({
-  preset: "aws-lambda",
+  plugins: [trelon({ nitro: { preset: "aws-lambda" } })],
 });
 ```
 
@@ -166,11 +177,12 @@ The build emits a standard Lambda handler at `.output/server/index.mjs`. Package
 </Tab>
 
 <Tab value="Bun">
-```ts title="nitro.config.ts"
-import { defineConfig } from "nitro/config";
+```ts title="vite.config.ts"
+import { defineConfig } from "vite";
+import { trelon } from "@trelon/plugin/vite";
 
 export default defineConfig({
-  preset: "bun",
+  plugins: [trelon({ nitro: { preset: "bun" } })],
 });
 ```
 
@@ -188,7 +200,9 @@ Prefer the `bun` preset over running `node-server` output on Bun: it targets Bun
 
 ## 6. Fullstack Framework Deployments
 
-When Trelon is mounted inside a fullstack framework, `@trelon/plugin/vite` stays in pure codegen mode (auto-detected, or explicit `mode: "codegen"`) and the framework's adapter owns dev, SSR, build, preview, and deployment — do **not** add a standalone `nitro.config.ts`.
+The same codegen-only mode applies to a hybrid Nitro setup: adding an explicit `nitro()` plugin next to `trelon()` yields server ownership to your Nitro instance (configure the preset in your `nitro.config.ts`). Without `index.html`, `mode: "codegen"`, a meta-framework, or an existing `environments.ssr` input, Trelon auto-registers `src/server.ts` (when it exists) as Nitro's `environments.ssr` service; otherwise mount `app.fetch(request)` in `server/routes/api/[...].ts`.
+
+When Trelon is mounted inside a fullstack framework, `@trelon/plugin/vite` likewise stays in pure codegen mode (auto-detected, or explicit `mode: "codegen"`) and the framework's adapter owns dev, SSR, build, preview, and deployment — do **not** add a standalone `nitro.config.ts`.
 
 | Framework          | Deploy target              | API route file                        |
 | :----------------- | :------------------------- | :------------------------------------ |

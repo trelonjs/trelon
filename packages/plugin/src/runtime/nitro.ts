@@ -1,12 +1,13 @@
-import {
-  cloneReadProbe,
-  createFetchShell,
-  isReadRequest,
-  matchesBasePath,
-  resolveBasePath,
-  type FetchApp,
-  type StaticHandler,
-} from "./fetch-shell.js";
+import { createStandaloneApp } from "./direct.js";
+
+const TRELON_BASE_PATH = Symbol.for("trelon.basePath");
+
+export interface FetchApp {
+  fetch: (request: Request) => Response | Promise<Response>;
+  [key: symbol]: unknown;
+}
+
+type StaticHandler = (request: Request) => Response | undefined | Promise<Response | undefined>;
 
 export interface NitroPublicAsset {
   type?: string | undefined;
@@ -33,11 +34,6 @@ export interface NitroAssetCacheRule {
   maxAge: number;
 }
 
-export interface NitroEvent {
-  url: URL;
-  req: Request;
-}
-
 export interface NitroStandaloneAppOptions {
   assets?: NitroPublicAssets | undefined;
   assetLookup?: NitroPublicAssetLookup | undefined;
@@ -45,8 +41,77 @@ export interface NitroStandaloneAppOptions {
   spaHtml?: string | undefined;
 }
 
-export interface NitroHandlerOptions {
-  hasSpaRenderer?: boolean | undefined;
+function normalizeBasePath(basePath?: string): string {
+  if (!basePath) return "";
+  const trimmed = basePath.trim().replace(/\/+$/, "");
+  if (!trimmed || trimmed === "/") return "";
+  return trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
+}
+
+function resolveBasePath(app: unknown): string | undefined {
+  if (app && typeof app === "object" && TRELON_BASE_PATH in app) {
+    const appBase = (app as Record<symbol, unknown>)[TRELON_BASE_PATH];
+    if (typeof appBase === "string") return normalizeBasePath(appBase) || undefined;
+  }
+  return undefined;
+}
+
+function matchesBasePath(pathname: string, basePath: string): boolean {
+  return pathname === basePath || pathname.startsWith(`${basePath}/`);
+}
+
+function isReadRequest(method: string | undefined): boolean {
+  return method === "GET" || method === "HEAD";
+}
+
+function createSpaResponse(request: Request, spaHtml: string): Response {
+  return new Response(request.method === "HEAD" ? null : spaHtml, {
+    status: 200,
+    headers: { "content-type": "text/html; charset=utf-8" },
+  });
+}
+
+interface FetchShellOptions {
+  serveStatic?: StaticHandler | undefined;
+  spaHtml?: string | undefined;
+}
+
+function createFetchShell(
+  app: FetchApp,
+  { serveStatic, spaHtml }: FetchShellOptions,
+): { fetch: (request: Request) => Promise<Response> } {
+  const basePath = resolveBasePath(app);
+
+  const fetch = async (request: Request): Promise<Response> => {
+    const isRead = isReadRequest(request.method);
+
+    if (basePath) {
+      const { pathname } = new URL(request.url);
+      if (matchesBasePath(pathname, basePath)) return app.fetch(request);
+      if (serveStatic) {
+        const staticRes = await serveStatic(request);
+        if (staticRes) return staticRes;
+      }
+      if (spaHtml && isRead) return createSpaResponse(request, spaHtml);
+      return new Response("Not Found", { status: 404 });
+    }
+
+    if (serveStatic) {
+      const staticRes = await serveStatic(request);
+      if (staticRes) return staticRes;
+    }
+
+    if (spaHtml && isRead) {
+      // Probe with a plain Web Request so Node hosts do not flush a 404 onto the live socket before the SPA fallback.
+      const probe = new Request(request.url, { method: request.method, headers: request.headers });
+      const res = await app.fetch(probe);
+      return res.status === 404 ? createSpaResponse(request, spaHtml) : res;
+    }
+
+    return app.fetch(request);
+  };
+
+  return { fetch };
 }
 
 function resolveCacheControl(
@@ -60,7 +125,7 @@ function resolveCacheControl(
   return undefined;
 }
 
-export function createNitroStaticReader(
+function createNitroStaticReader(
   assets: NitroPublicAssets,
   assetLookup: NitroPublicAssetLookup,
   assetCache?: readonly NitroAssetCacheRule[],
@@ -115,43 +180,16 @@ function resolveStandaloneFetch(
   options: NitroStandaloneAppOptions,
 ): (request: Request) => Response | Promise<Response> {
   const { assets, assetLookup, assetCache, spaHtml } = options;
-  let serveStatic: StaticHandler | undefined;
-  if (assets && assetLookup && assets.readAsset) {
-    serveStatic = createNitroStaticReader(assets, assetLookup, assetCache);
-  }
+  const serveStatic =
+    assets && assetLookup && assets.readAsset
+      ? createNitroStaticReader(assets, assetLookup, assetCache)
+      : undefined;
 
   if (!serveStatic && !spaHtml) return (request) => app.fetch(request);
 
-  return createFetchShell(app, { serveStatic, spaHtml, cloneProbe: true }).fetch;
+  return createFetchShell(app, { serveStatic, spaHtml }).fetch;
 }
 
 export function createNitroStandaloneApp(app: FetchApp, options: NitroStandaloneAppOptions = {}) {
-  const fetch = resolveStandaloneFetch(app, options);
-
-  return {
-    createNitroApp: () => ({
-      fetch,
-      captureError: (error: unknown) => console.error(error),
-      hooks: undefined,
-    }),
-    initNitroPlugins: <T>(nitroApp: T): T => nitroApp,
-  };
-}
-
-export function createNitroHandler(app: FetchApp, options: NitroHandlerOptions = {}) {
-  const basePath = resolveBasePath(app);
-  const hasSpaRenderer = Boolean(options.hasSpaRenderer);
-
-  return async (event: NitroEvent): Promise<Response | undefined> => {
-    if (basePath) {
-      if (!matchesBasePath(event.url.pathname, basePath)) return undefined;
-      return app.fetch(event.req);
-    }
-
-    const isProbe = hasSpaRenderer && isReadRequest(event.req.method);
-    // Clone GET/HEAD probes as plain Web Requests so Node hosts (e.g. Express via srvx) do not flush a 404 onto Nitro's live socket before SPA fallback.
-    const request = isProbe ? cloneReadProbe(event.req) : event.req;
-    const response = await app.fetch(request);
-    return isProbe && response.status === 404 ? undefined : response;
-  };
+  return createStandaloneApp(resolveStandaloneFetch(app, options));
 }

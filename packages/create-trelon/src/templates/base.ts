@@ -1,4 +1,5 @@
 import type { BootBinding } from "../addons/types.js";
+import { DEFAULT_NITRO_PRESET } from "../core/presets.js";
 
 export function packageJsonTemplate(
   projectName: string,
@@ -77,9 +78,11 @@ export default defineConfig({
 `;
 }
 
-export function viteConfigTemplate(preset?: string, defaultPreset = "node-server"): string {
+export function viteConfigTemplate(preset?: string): string {
   const pluginCall =
-    preset && preset !== defaultPreset ? `trelon({ nitro: { preset: "${preset}" } })` : "trelon()";
+    preset && preset !== DEFAULT_NITRO_PRESET
+      ? `trelon({ nitro: { preset: "${preset}" } })`
+      : "trelon()";
   return `import { defineConfig } from "vite";
 import { trelon } from "@trelon/plugin/vite";
 

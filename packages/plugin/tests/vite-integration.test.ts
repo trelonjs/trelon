@@ -89,6 +89,56 @@ describe("vite integration with @trelon/plugin/vite", () => {
     return address.port;
   };
 
+  // Nitro owns `server/routes/*`; Trelon routes live outside Nitro's scan dirs and mount at the `/api` catch-all.
+  const setupHybridApp = (): void => {
+    writeFileSync(
+      join(tempDir, "trelon.config.ts"),
+      'export default { serverDir: "server", routesDir: "trelon", outputDir: ".trelon" };\n',
+      "utf-8",
+    );
+    mkdirSync(join(tempDir, "server", "routes", "api"), { recursive: true });
+    mkdirSync(join(tempDir, "server", "trelon"), { recursive: true });
+    writeFileSync(
+      join(tempDir, "server", "routes", "hello.get.ts"),
+      'export default () => Response.json({ from: "nitro" });\n',
+      "utf-8",
+    );
+    writeFileSync(
+      join(tempDir, "server", "routes", "api", "[...].ts"),
+      `import { defineTrelon } from "@trelon/router/server";
+import { routeManifest } from "../../.trelon/routes.gen.js";
+
+const app = defineTrelon(routeManifest, { basePath: "/api" });
+
+export default (event: { req?: Request }) => app.fetch(event.req ?? (event as unknown as Request));
+`,
+      "utf-8",
+    );
+    writeFileSync(
+      join(tempDir, "server", "trelon", "ping.get.ts"),
+      'import { t } from "@trelon/router";\nexport default t.get("/ping").handler(() => Response.json({ pong: true }));',
+      "utf-8",
+    );
+  };
+
+  const expectHybridRoutes = async (baseUrl: string): Promise<void> => {
+    const nitroRoute = await fetch(`${baseUrl}/hello`);
+    expect(nitroRoute.status).toBe(200);
+    expect(await nitroRoute.json()).toEqual({ from: "nitro" });
+
+    const trelonRoute = await fetch(`${baseUrl}/api/ping`);
+    expect(trelonRoute.status).toBe(200);
+    expect(await trelonRoute.json()).toEqual({ pong: true });
+
+    expect((await fetch(`${baseUrl}/api/missing`)).status).toBe(404);
+  };
+
+  const hybridPlugins = (trelonFirst: boolean): NonNullable<InlineConfig["plugins"]> => {
+    const external = nitro({ serverDir: "server" }) as unknown as Plugin[];
+    const internal = trelon({ cwd: tempDir });
+    return trelonFirst ? [...internal, ...external] : [...external, ...internal];
+  };
+
   it("fails loudly when src/server.ts is missing in API-only dev/build", async () => {
     unlinkSync(join(tempDir, "src", "server.ts"));
 
@@ -292,6 +342,8 @@ export default defineTrelon(routeManifest, {
     expect(bundled).not.toContain('"h3"');
     expect(bundled).not.toContain('"rou3"');
     expect(bundled).not.toContain("H3Core");
+    expect(bundled).not.toContain("isPublicAssetBaseURL");
+    expect(bundled).not.toContain("createNitroStaticReader");
 
     const live = await startBuiltServer(entryPath);
     try {
@@ -316,9 +368,10 @@ export default defineTrelon(routeManifest, {
     );
     writeFileSync(
       join(tempDir, "index.html"),
-      '<!doctype html><html><body><div id="app">Client App</div></body></html>\n',
+      '<!doctype html><html><body><div id="app">Client App</div><script type="module" src="/client.js"></script></body></html>\n',
       "utf-8",
     );
+    writeFileSync(join(tempDir, "client.js"), 'console.log("client-marker");\n', "utf-8");
     writeFileSync(
       join(routesDir, "status.get.ts"),
       'import { t } from "@trelon/router";\nexport default t.get("/status").handler(() => Response.json({ ok: true }));',
@@ -340,9 +393,19 @@ export default defineTrelon(routeManifest, { basePath: "/api" });
     const entryPath = join(tempDir, ".output", "server", "index.mjs");
     expect(existsSync(entryPath)).toBe(true);
     expect(existsSync(join(tempDir, ".output", "public", "index.html"))).toBe(false);
+    expect(serverBundleText(join(tempDir, ".output", "server"))).toContain("isPublicAssetBaseURL");
+
+    const clientAsset = readdirSync(join(tempDir, ".output", "public", "assets")).find((name) =>
+      name.endsWith(".js"),
+    );
+    expect(clientAsset).toBeDefined();
 
     const live = await startBuiltServer(entryPath);
     try {
+      const assetRes = await fetch(`${live.baseUrl}/assets/${clientAsset}`);
+      expect(assetRes.status).toBe(200);
+      expect(await assetRes.text()).toContain("client-marker");
+
       const apiRes = await fetch(`${live.baseUrl}/api/status`);
       expect(apiRes.status).toBe(200);
       expect(await apiRes.json()).toEqual({ ok: true });
@@ -369,15 +432,20 @@ export default defineTrelon(routeManifest, { basePath: "/api" });
     }
   });
 
-  it("auto-infers spa: false and build.manifest: true when @inertiajs/vite is present", async () => {
-    writeFileSync(
-      join(tempDir, "index.html"),
-      '<!doctype html><html><head><!--head--></head><body><div id="app"></div></body></html>\n',
-      "utf-8",
-    );
-    writeFileSync(
-      join(tempDir, "src", "routes", "index.get.ts"),
-      `import { t } from "@trelon/router";
+  it.each([
+    { label: "@inertiajs/vite plugin", buildPlugin: false },
+    { label: "@trelon/inertia build plugin", buildPlugin: true },
+  ])(
+    "auto-infers spa: false and build.manifest: true when the $label is present",
+    async ({ buildPlugin }) => {
+      writeFileSync(
+        join(tempDir, "index.html"),
+        '<!doctype html><html><head><!--head--></head><body><div id="app"></div></body></html>\n',
+        "utf-8",
+      );
+      writeFileSync(
+        join(tempDir, "src", "routes", "index.get.ts"),
+        `import { t } from "@trelon/router";
 import tpl from "#trelon/virtual/html-template";
 export default t.get("/").handler(() =>
   new Response(tpl.replace("<!--head-->", "<title>SSR Home</title>"), {
@@ -385,56 +453,122 @@ export default t.get("/").handler(() =>
   })
 );
 `,
-      "utf-8",
-    );
-    const fakeInertiaVite = { name: "@inertiajs/vite" };
+        "utf-8",
+      );
+      if (buildPlugin) {
+        writeFileSync(
+          join(tempDir, "trelon.config.ts"),
+          'export default { plugins: [{ name: "@trelon/inertia" }] };\n',
+          "utf-8",
+        );
+      }
+      const inertiaPlugins: InlineConfig["plugins"] = buildPlugin
+        ? []
+        : [{ name: "@inertiajs/vite" }];
+      const plugins = () => [...trelon({ cwd: tempDir }), ...inertiaPlugins];
 
-    const resolved = await resolveConfig(
-      getViteConfig({ plugins: [trelon({ cwd: tempDir }), fakeInertiaVite] }),
-      "build",
-    );
-    expect(resolved.build.manifest).toBe(true);
+      const resolved = await resolveConfig(getViteConfig({ plugins: plugins() }), "build");
+      expect(resolved.build.manifest).toBe(true);
 
-    const builder = await createBuilder(
-      getViteConfig({ plugins: [trelon({ cwd: tempDir }), fakeInertiaVite] }),
-    );
-    await builder.buildApp();
+      const builder = await createBuilder(getViteConfig({ plugins: plugins() }));
+      await builder.buildApp();
 
-    expect(existsSync(join(tempDir, ".output", "public", ".vite", "manifest.json"))).toBe(true);
-    const live = await startBuiltServer(join(tempDir, ".output", "server", "index.mjs"));
-    try {
-      const root = await fetch(`${live.baseUrl}/`);
-      expect(root.status).toBe(200);
-      expect(await root.text()).toContain("<title>SSR Home</title>");
+      expect(existsSync(join(tempDir, ".output", "public", ".vite", "manifest.json"))).toBe(true);
+      const live = await startBuiltServer(join(tempDir, ".output", "server", "index.mjs"));
+      try {
+        const root = await fetch(`${live.baseUrl}/`);
+        expect(root.status).toBe(200);
+        expect(await root.text()).toContain("<title>SSR Home</title>");
 
-      const missing = await fetch(`${live.baseUrl}/does-not-exist`);
-      expect(missing.status).toBe(404);
-      const htmlFile = await fetch(`${live.baseUrl}/index.html`);
-      expect(htmlFile.status).toBe(404);
-    } finally {
-      live.stop();
-    }
-  });
+        const missing = await fetch(`${live.baseUrl}/does-not-exist`);
+        expect(missing.status).toBe(404);
+        const htmlFile = await fetch(`${live.baseUrl}/index.html`);
+        expect(htmlFile.status).toBe(404);
+      } finally {
+        live.stop();
+      }
+    },
+  );
 
-  it("deduplicates internal nitro() when user passes an explicit nitro() plugin in either order and applies Trelon settings", async () => {
-    const userNitro = nitro({ preset: "bun" }) as unknown as InlineConfig["plugins"];
+  it("auto-switches to codegen-only with an explicit nitro() plugin in either order without forwarding options", async () => {
+    const makeExternal = () => nitro({ preset: "bun" }) as unknown as Plugin[];
+
     const cfgUserFirst = await resolveConfig(
       getViteConfig({
-        plugins: [userNitro, trelon({ cwd: tempDir, nitro: { baseURL: "/custom" } })],
+        plugins: [...makeExternal(), ...trelon({ cwd: tempDir, nitro: { baseURL: "/custom" } })],
       }),
       "build",
     );
     expect(cfgUserFirst.plugins.filter((p) => p.name === "nitro:init")).toHaveLength(1);
-    expect((cfgUserFirst as { nitro?: { baseURL?: string } }).nitro?.baseURL).toBe("/custom");
+    expect((cfgUserFirst as { nitro?: unknown }).nitro).toBeUndefined();
 
     const cfgTrelonFirst = await resolveConfig(
       getViteConfig({
-        plugins: [trelon({ cwd: tempDir, spa: false, nitro: { baseURL: "/custom" } }), userNitro],
+        plugins: [
+          ...trelon({ cwd: tempDir, spa: false, nitro: { baseURL: "/custom" } }),
+          ...makeExternal(),
+        ],
       }),
       "build",
     );
     expect(cfgTrelonFirst.plugins.filter((p) => p.name === "nitro:init")).toHaveLength(1);
-    expect((cfgTrelonFirst as { nitro?: { baseURL?: string } }).nitro?.baseURL).toBe("/custom");
+    expect((cfgTrelonFirst as { nitro?: unknown }).nitro).toBeUndefined();
+  });
+
+  it.each([{ trelonFirst: true }, { trelonFirst: false }])(
+    "serves Nitro routes and Trelon at the /api catch-all in dev and build with an explicit nitro() plugin (trelonFirst: $trelonFirst)",
+    async ({ trelonFirst }) => {
+      setupHybridApp();
+
+      server = await createServer(getViteConfig({ plugins: hybridPlugins(trelonFirst) }));
+      await server.listen();
+      await expectHybridRoutes(`http://127.0.0.1:${serverPort(server)}`);
+      await server.close();
+      server = null;
+
+      expect(readFileSync(join(tempDir, "server", ".trelon", "routes.gen.ts"), "utf-8")).toContain(
+        '"/ping"',
+      );
+
+      const builder = await createBuilder(getViteConfig({ plugins: hybridPlugins(trelonFirst) }));
+      await builder.buildApp();
+
+      const entryPath = join(tempDir, ".output", "server", "index.mjs");
+      expect(existsSync(entryPath)).toBe(true);
+      const live = await startBuiltServer(entryPath);
+      try {
+        await expectHybridRoutes(live.baseUrl);
+      } finally {
+        live.stop();
+      }
+    },
+  );
+
+  it("does not kill the internal Nitro dev server when src/entry-server.ts exists", async () => {
+    writeFileSync(
+      join(tempDir, "src", "routes", "ping.get.ts"),
+      'import { t } from "@trelon/router";\nexport default t.get("/ping").handler(() => Response.json({ pong: true }));',
+      "utf-8",
+    );
+    writeFileSync(
+      join(tempDir, "src", "entry-server.ts"),
+      `export default {
+  fetch: () =>
+    new Response("<!doctype html><html><body>SSR Page</body></html>", {
+      headers: { "content-type": "text/html" },
+    }),
+};
+`,
+      "utf-8",
+    );
+
+    server = await createServer(getViteConfig({ plugins: [trelon({ cwd: tempDir })] }));
+    await server.listen();
+    const port = serverPort(server);
+
+    const ping = await fetch(`http://127.0.0.1:${port}/ping`);
+    expect(ping.status).toBe(200);
+    expect(await ping.json()).toEqual({ pong: true });
   });
 
   it.each([
@@ -450,6 +584,13 @@ export default t.get("/").handler(() =>
       routePath: "/meta",
       routeFile: "meta.get.ts",
       extraPlugins: () => [{ name: "tanstack-start:config" }],
+      mode: undefined,
+    },
+    {
+      label: "auto-detected solid-start plugin",
+      routePath: "/solid",
+      routeFile: "solid.get.ts",
+      extraPlugins: () => [{ name: "solid-start" }],
       mode: undefined,
     },
   ])(
@@ -495,7 +636,19 @@ export default t.get("/").handler(() =>
     },
   );
 
-  it("handles promised plugins (e.g. async sveltekit(), promised @inertiajs/vite, promised nitro())", async () => {
+  it("stays in codegen-only mode when build.ssr is set", async () => {
+    const resolved = await resolveConfig(
+      getViteConfig({
+        plugins: [trelon({ cwd: tempDir })],
+        build: { ssr: true },
+      }),
+      "build",
+    );
+    expect(resolved.plugins.some((p) => p.name === "trelon:plugin")).toBe(true);
+    expect(resolved.plugins.filter((p) => p.name === "nitro:init")).toHaveLength(0);
+  });
+
+  it("handles promised plugins (async sveltekit() and promised @inertiajs/vite)", async () => {
     writeFileSync(
       join(tempDir, "index.html"),
       "<!doctype html><html><body><div>Async App</div></body></html>\n",
@@ -524,14 +677,121 @@ export default t.get("/").handler(() =>
     expect(existsSync(join(tempDir, "dist", "index.html"))).toBe(true);
     expect(existsSync(join(tempDir, ".output", "server", "index.mjs"))).toBe(false);
     expect(existsSync(join(tempDir, "node_modules", ".nitro"))).toBe(false);
+  });
 
-    const promisedNitro = Promise.resolve(nitro({ preset: "bun" }) as unknown as Plugin);
-    const nitroResolved = await resolveConfig(
+  it("handles a promised nitro() plugin cleanly in hybrid mode", async () => {
+    setupHybridApp();
+    const promisedNitro = Promise.resolve(nitro({ serverDir: "server" }) as unknown as Plugin[]);
+
+    const builder = await createBuilder(
+      getViteConfig({ plugins: [trelon({ cwd: tempDir }), promisedNitro] }),
+    );
+    await builder.buildApp();
+
+    const live = await startBuiltServer(join(tempDir, ".output", "server", "index.mjs"));
+    try {
+      await expectHybridRoutes(live.baseUrl);
+    } finally {
+      live.stop();
+    }
+  });
+
+  it.each([{ trelonFirst: true }, { trelonFirst: false }])(
+    "auto-mounts src/server.ts via Nitro's ssr service when nitro() is explicit without a catch-all route (trelonFirst: $trelonFirst)",
+    async ({ trelonFirst }) => {
+      mkdirSync(join(tempDir, "server", "routes"), { recursive: true });
+      writeFileSync(
+        join(tempDir, "server", "routes", "nitro-ping.get.ts"),
+        'export default () => Response.json({ from: "nitro" });\n',
+        "utf-8",
+      );
+      writeFileSync(
+        join(tempDir, "src", "routes", "ping.get.ts"),
+        'import { t } from "@trelon/router";\nexport default t.get("/ping").handler(() => Response.json({ pong: true }));',
+        "utf-8",
+      );
+      writeFileSync(
+        join(tempDir, "src", "server.ts"),
+        `import { defineTrelon } from "@trelon/router/server";
+import { routeManifest } from "./.trelon/routes.gen.js";
+
+const api = defineTrelon(routeManifest, { basePath: "/api" });
+
+export default {
+  fetch(req: Request) {
+    const { pathname } = new URL(req.url);
+    if (pathname === "/api" || pathname.startsWith("/api/")) return api.fetch(req);
+    if (pathname === "/host") return Response.json({ from: "host" });
+    return new Response("Not Found", { status: 404 });
+  },
+};
+`,
+        "utf-8",
+      );
+
+      const plugins = () => {
+        const external = nitro({ serverDir: "server" }) as unknown as Plugin[];
+        const internal = trelon({ cwd: tempDir });
+        return trelonFirst ? [...internal, ...external] : [...external, ...internal];
+      };
+
+      const expectRoutes = async (baseUrl: string) => {
+        expect(await (await fetch(`${baseUrl}/nitro-ping`)).json()).toEqual({ from: "nitro" });
+        expect(await (await fetch(`${baseUrl}/host`)).json()).toEqual({ from: "host" });
+        expect(await (await fetch(`${baseUrl}/api/ping`)).json()).toEqual({ pong: true });
+        expect((await fetch(`${baseUrl}/missing`)).status).toBe(404);
+      };
+
+      server = await createServer(getViteConfig({ plugins: plugins() }));
+      await server.listen();
+      await expectRoutes(`http://127.0.0.1:${serverPort(server)}`);
+      await server.close();
+      server = null;
+
+      const builder = await createBuilder(getViteConfig({ plugins: plugins() }));
+      await builder.buildApp();
+
+      const live = await startBuiltServer(join(tempDir, ".output", "server", "index.mjs"));
+      try {
+        await expectRoutes(live.baseUrl);
+      } finally {
+        live.stop();
+      }
+    },
+  );
+
+  it("skips auto-mounting environments.ssr when mode is codegen, index.html exists, or ssr input is already set", async () => {
+    const ext = () => nitro({ serverDir: "server" }) as unknown as Plugin[];
+
+    const codegenCfg = await resolveConfig(
+      getViteConfig({ plugins: [trelon({ cwd: tempDir, mode: "codegen" }), ...ext()] }),
+      "build",
+    );
+    expect(codegenCfg.environments.ssr?.build.rolldownOptions.input).toBeUndefined();
+
+    const customInput = join(tempDir, "src", "custom-ssr.ts");
+    const customCfg = await resolveConfig(
       getViteConfig({
-        plugins: [trelon({ cwd: tempDir, nitro: { baseURL: "/custom" } }), promisedNitro],
+        plugins: [trelon({ cwd: tempDir }), ...ext()],
+        environments: {
+          ssr: { consumer: "server", build: { rolldownOptions: { input: customInput } } },
+        },
       }),
       "build",
     );
-    expect((nitroResolved as { nitro?: { baseURL?: string } }).nitro?.baseURL).toBe("/custom");
+    expect(customCfg.environments.ssr?.build.rolldownOptions.input).toEqual({
+      index: customInput,
+    });
+
+    writeFileSync(
+      join(tempDir, "index.html"),
+      "<!doctype html><html><body>SPA</body></html>\n",
+      "utf-8",
+    );
+    const spaCfg = await resolveConfig(
+      getViteConfig({ plugins: [trelon({ cwd: tempDir }), ...ext()] }),
+      "build",
+    );
+    expect(spaCfg.environments.ssr?.build.rolldownOptions.input).toBeUndefined();
   });
 });

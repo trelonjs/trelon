@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 
 import { createManifestSession, type ManifestSession } from "@trelon/cli";
 import { resolve } from "pathe";
@@ -10,13 +10,6 @@ import {
   resolveRuntimeModule,
   type TrelonPluginOptions,
 } from "./core.js";
-
-export interface NitroHandlerConfig {
-  route?: string;
-  middleware?: boolean;
-  lazy?: boolean;
-  handler: string;
-}
 
 export interface NitroPublicAssetDir {
   baseURL?: string;
@@ -33,8 +26,8 @@ export interface NitroInstance {
     renderer?: { handler?: string; template?: string };
     publicAssets?: NitroPublicAssetDir[];
     serveStatic?: boolean | string;
+    output?: { publicDir?: string };
     virtual?: Record<string, string | (() => string | Promise<string>)>;
-    handlers?: NitroHandlerConfig[];
   };
   hooks: {
     hook(name: "close", fn: () => Promise<void> | void): unknown;
@@ -47,7 +40,6 @@ export interface NitroInstance {
   };
 }
 
-const NITRO_HANDLER_ID = "#trelon/virtual/nitro-handler";
 const NITRO_HTML_TEMPLATE_ID = "#trelon/virtual/html-template";
 const NITRO_APP_ID = "#nitro/virtual/app";
 const NITRO_ROUTING_ID = "#nitro/virtual/routing";
@@ -76,6 +68,17 @@ function collectAssetCache(nitro: NitroInstance): Array<{ base: string; maxAge: 
   return rules;
 }
 
+// Nitro pushes a public-assets dir onto `publicAssets` for every production build, even API-only ones,
+// so production detection inspects the built output dir instead (populated before the nitro env builds).
+function resolveHasPublicAssets(nitro: NitroInstance): boolean {
+  if (nitro.options.serveStatic === false) return false;
+  if (!nitro.options.dev && nitro.options.output?.publicDir) {
+    const { publicDir } = nitro.options.output;
+    return existsSync(publicDir) && readdirSync(publicDir).length > 0;
+  }
+  return Boolean(nitro.options.publicAssets?.length);
+}
+
 async function readHtmlTemplate(nitro: NitroInstance): Promise<string | undefined> {
   const built = await nitro._pageTemplate?.html?.();
   if (typeof built === "string") return built;
@@ -86,16 +89,6 @@ async function readHtmlTemplate(nitro: NitroInstance): Promise<string | undefine
   return undefined;
 }
 
-function renderNitroHandler(serverFile: string, hasSpaRenderer: boolean): string {
-  const runtimeFile = resolveRuntimeModule("nitro");
-  return [
-    `import app from ${quoteModulePath(serverFile)};`,
-    `import { createNitroHandler } from ${quoteModulePath(runtimeFile)};`,
-    `export default createNitroHandler(app, ${JSON.stringify({ hasSpaRenderer })});`,
-    "",
-  ].join("\n");
-}
-
 function renderStandaloneApp(
   serverFile: string,
   options: {
@@ -104,13 +97,14 @@ function renderStandaloneApp(
     hasSpaFallback: boolean;
   },
 ): string {
-  const runtimeFile = resolveRuntimeModule("nitro");
   const { hasPublicAssets, assetCache, hasSpaFallback } = options;
   const config = [
     ...(hasPublicAssets ? ["assets", "assetLookup"] : []),
     ...(hasPublicAssets && assetCache.length ? [`assetCache: ${JSON.stringify(assetCache)}`] : []),
     ...(hasSpaFallback ? ["spaHtml"] : []),
   ];
+  // A dedicated pass-through module keeps the static reader (and its public-assets references) out of API-only bundles.
+  const runtimeFile = resolveRuntimeModule(config.length ? "nitro" : "direct");
 
   return [
     `import app from ${quoteModulePath(serverFile)};`,
@@ -167,32 +161,15 @@ async function applyTrelonNitro(
     const spaEnabled = options.spa ?? !hasInertiaPlugin;
 
     nitro.options.virtual ??= {};
-
-    if (options.standalone !== false) {
-      nitro.options.virtual[NITRO_HTML_TEMPLATE_ID] = async () =>
-        `export default ${JSON.stringify((await readHtmlTemplate(nitro)) ?? "")};`;
-      nitro.options.virtual[NITRO_APP_ID] = async () => {
-        const hasPublicAssets = Boolean(
-          nitro.options.publicAssets?.length && nitro.options.serveStatic !== false,
-        );
-        const assetCache = hasPublicAssets ? collectAssetCache(nitro) : [];
-        const hasSpaFallback = spaEnabled && Boolean(await readHtmlTemplate(nitro));
-        return renderStandaloneApp(serverFile, { hasPublicAssets, assetCache, hasSpaFallback });
-      };
-      nitro.options.virtual[NITRO_ROUTING_ID] = () => NITRO_ROUTING_STUB;
-    } else {
-      const hasSpaRenderer =
-        spaEnabled && Boolean(nitro.options.renderer?.handler || nitro.options.renderer?.template);
-      nitro.options.virtual[NITRO_HANDLER_ID] = () =>
-        renderNitroHandler(serverFile, hasSpaRenderer);
-      nitro.options.handlers ??= [];
-      nitro.options.handlers.unshift({
-        route: "/**",
-        middleware: true,
-        lazy: false,
-        handler: NITRO_HANDLER_ID,
-      });
-    }
+    nitro.options.virtual[NITRO_HTML_TEMPLATE_ID] = async () =>
+      `export default ${JSON.stringify((await readHtmlTemplate(nitro)) ?? "")};`;
+    nitro.options.virtual[NITRO_APP_ID] = async () => {
+      const hasPublicAssets = resolveHasPublicAssets(nitro);
+      const assetCache = hasPublicAssets ? collectAssetCache(nitro) : [];
+      const hasSpaFallback = spaEnabled && Boolean(await readHtmlTemplate(nitro));
+      return renderStandaloneApp(serverFile, { hasPublicAssets, assetCache, hasSpaFallback });
+    };
+    nitro.options.virtual[NITRO_ROUTING_ID] = () => NITRO_ROUTING_STUB;
     syncRouting();
   }
 

@@ -223,12 +223,26 @@ on top.
 
 ---
 
-## 2. Configuring Nitro Presets (or Explicit Nitro)
+## 2. Configuring Nitro Presets (Standalone vs. Explicit Nitro)
 
-`@trelon/plugin/vite` already wraps **Nitro 3** (`nitro/vite`) internally with `standalone: true`
-(bypassing H3 and rou3 while preserving Nitro presets, polyfills, shutdown hooks, cron runners,
-`#nitro/virtual/public-assets`, and `#trelon/virtual/html-template`). Pass preset overrides directly
-via `trelon({ nitro: { preset: "..." } })` or `NITRO_PRESET=... pnpm build`.
+`@trelon/plugin/vite` has two modes. **Standalone (default):** `plugins: [trelon()]` wraps
+**Nitro 3** (`nitro/vite`) internally, bypassing H3 and rou3 while preserving Nitro presets,
+polyfills, shutdown hooks, cron runners, `#nitro/virtual/public-assets`, and
+`#trelon/virtual/html-template`. The default `node-server` preset needs no option — plain
+`trelon()` is the minimal config. For another target, pass the preset directly via
+`trelon({ nitro: { preset: "..." } })`. An inline `preset` there takes precedence over
+`NITRO_PRESET`, so to override per build omit the inline preset or use
+`trelon({ nitro: { preset: process.env.NITRO_PRESET ?? "node-server" } })`.
+
+**Hybrid Nitro (codegen-only):** adding an explicit `nitro()` plugin (or a fullstack
+meta-framework plugin) disables Trelon's internal Nitro and stops forwarding the `nitro` option —
+your Nitro instance owns the server and you configure its preset in `nitro.config.ts`. For
+API/host apps with no `index.html`, no meta-framework, no `mode: "codegen"`, and no existing
+`environments.ssr` input, Trelon auto-registers `src/server.ts` (when it exists) as Nitro's
+`environments.ssr` service so Nitro routes match first and unmatched requests fall through to
+Trelon automatically. Otherwise (for example with `index.html`, or when you keep `server.ts`
+out of `environments.ssr`), Trelon stays pure codegen + watcher + HMR and you mount
+`app.fetch(request)` on an API route such as `server/routes/api/[...].ts`.
 
 If you want to manage `nitro.config.ts` or `@trelon/plugin/nitro` directly, install Nitro explicitly:
 
@@ -257,10 +271,19 @@ If you want to manage `nitro.config.ts` or `@trelon/plugin/nitro` directly, inst
     });
     ```
 
-    Plugin order does not matter: Trelon automatically deduplicates its internal Nitro instance and
-    forwards `options.nitro` to your explicit `nitro()` plugin in either order. Set
-    `standalone: false` on `trelon()` to register a `basePath`-scoped Nitro middleware handler
-    instead (`#trelon/virtual/html-template` is standalone-only).
+    With an explicit `nitro()` present, `trelon()` yields server ownership to it (in either plugin
+    order) and does not forward its `nitro` option. If you have no `index.html` and no existing
+    `environments.ssr` input, `src/server.ts` is auto-registered as Nitro's `environments.ssr`
+    service (no catch-all needed). With `index.html`, `mode: "codegen"`, or no `src/server.ts`,
+    mount the Trelon app on a Nitro API route explicitly:
+
+    ```ts title="server/routes/api/[...].ts"
+    import { defineHandler } from "nitro";
+
+    import app from "../../../src/server";
+
+    export default defineHandler((event) => app.fetch(event.req));
+    ```
 
   </Step>
 
@@ -275,7 +298,7 @@ If you want to manage `nitro.config.ts` or `@trelon/plugin/nitro` directly, inst
     });
     ```
 
-    You can also override per build without editing the file: `NITRO_PRESET=node-server pnpm build`.
+    This preset lives on your explicit Nitro instance (in codegen-only mode Trelon does not forward its `nitro` option to it). You can also override per build without editing the file: `NITRO_PRESET=node-server pnpm build`.
 
   </Step>
 </Steps>

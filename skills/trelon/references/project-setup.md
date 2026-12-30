@@ -93,10 +93,19 @@ import { defineConfig } from "vite";
 export default defineConfig({ plugins: [trelon()] });
 ```
 
-Pass Nitro overrides directly via `trelon({ nitro: { preset: "cloudflare-module" } })` (no separate
-`nitro.config.ts` or `nitro()` plugin needed). If you install `nitro` explicitly and add `nitro()`
-to `vite.config.ts`, plugin order does not matter — Trelon deduplicates its internal Nitro instance
-and forwards `options.nitro` to yours:
+Two modes. **Standalone (default):** plain `trelon()` wraps Nitro 3 internally (default preset
+`node-server`, so no option needed); pass other targets via
+`trelon({ nitro: { preset: "cloudflare-module" } })` (no separate `nitro.config.ts` or `nitro()`
+plugin needed). An inline `preset` takes precedence over `NITRO_PRESET`, so to override per build
+via the environment omit the inline preset or use
+`trelon({ nitro: { preset: process.env.NITRO_PRESET ?? "node-server" } })`.
+**Hybrid Nitro (codegen-only):** if you install `nitro` explicitly and add `nitro()` to
+`vite.config.ts` (in either order), `trelon()` yields server ownership to it and does not
+forward its `nitro` option; set the preset in `nitro.config.ts`. Without `index.html`,
+`mode: "codegen"`, a meta-framework, or an existing `environments.ssr` input, `src/server.ts`
+(when it exists) auto-mounts as Nitro's `environments.ssr` service so Nitro routes match first
+and unmatched requests fall through to Trelon. Otherwise mount `app.fetch(request)` in
+`server/routes/api/[...].ts`:
 
 ```ts title="vite.config.ts"
 import { trelon } from "@trelon/plugin/vite";

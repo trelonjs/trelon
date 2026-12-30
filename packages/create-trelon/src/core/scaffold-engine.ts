@@ -27,7 +27,7 @@ import {
   resolveUserAgent,
   runGenerator,
 } from "./package-manager.js";
-import { DEFAULT_NITRO_PRESET, startScriptFor } from "./presets.js";
+import { startScriptFor } from "./presets.js";
 import { resolveScaffold } from "./resolve.js";
 import type { ScaffoldOptions, ScaffoldResult } from "./types.js";
 
@@ -151,7 +151,7 @@ export async function scaffoldProject(options: ScaffoldOptions): Promise<Scaffol
     await trackedWrite("package.json", packageJsonTemplate(options.projectName, scripts));
     await trackedWrite("tsconfig.json", tsconfigTemplate());
     await trackedWrite(".gitignore", gitignoreTemplate());
-    await trackedWrite("vite.config.ts", viteConfigTemplate(preset, DEFAULT_NITRO_PRESET));
+    await trackedWrite("vite.config.ts", viteConfigTemplate(preset));
   } else {
     await mergeScripts(root, scripts);
   }

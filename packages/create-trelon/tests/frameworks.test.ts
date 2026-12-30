@@ -115,6 +115,19 @@ describe("create-trelon framework scaffolds", () => {
       );
     });
 
+    it.each(["react", "vue", "svelte", "solid", "preact"])(
+      "emits minimal trelon() with no explicit Nitro for the %s template",
+      async (template) => {
+        const { result, read, targetDir } = await scaffold("vite", { template });
+
+        expect(read("vite.config.ts")).toContain("trelon()");
+        expect(read("vite.config.ts")).not.toContain("nitro()");
+        expect(read("vite.config.ts")).not.toContain("preset:");
+        expect(existsSync(join(targetDir, "nitro.config.ts"))).toBe(false);
+        expect(result.devDependencies).not.toContain("nitro");
+      },
+    );
+
     it("defaults to the React template", async () => {
       const { result, calls } = await scaffold("vite");
 
@@ -144,6 +157,18 @@ describe("create-trelon framework scaffolds", () => {
       expect(apiRoute).toContain('import app from "../../server/server"');
       expect(apiRoute).toContain("ANY: ({ request }) => app.fetch(request)");
       expect(read("src/server/server.ts")).toContain('basePath: "/api"');
+    });
+
+    it("carries a non-default preset in nitro.config.ts without forwarding options.nitro", async () => {
+      const { result, read } = await scaffold("tanstack-start", {
+        preset: "cloudflare-module",
+      });
+
+      expect(read("vite.config.ts")).toContain("trelon()");
+      expect(read("vite.config.ts")).toContain("nitro()");
+      expect(read("vite.config.ts")).not.toContain("preset:");
+      expect(read("nitro.config.ts")).toContain('preset: "cloudflare-module"');
+      expect(result.devDependencies).toContain("nitro");
     });
   });
 
