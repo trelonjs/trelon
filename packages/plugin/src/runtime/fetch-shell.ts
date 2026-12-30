@@ -1,5 +1,4 @@
 export const TRELON_BASE_PATH = Symbol.for("trelon.basePath");
-export const TRELON_FETCH_SHELL = Symbol.for("trelon.fetchShell");
 
 export interface FetchApp {
   fetch: (request: Request) => Response | Promise<Response>;
@@ -86,7 +85,5 @@ export function createFetchShell(
     return app.fetch(request);
   };
 
-  return basePath
-    ? { fetch, [TRELON_BASE_PATH]: basePath, [TRELON_FETCH_SHELL]: true }
-    : { fetch, [TRELON_FETCH_SHELL]: true };
+  return basePath ? { fetch, [TRELON_BASE_PATH]: basePath } : { fetch };
 }

@@ -770,12 +770,12 @@ importers:
       '@trelon/router':
         specifier: workspace:^
         version: link:../router
+      nitro:
+        specifier: 3.0.26122300
+        version: 3.0.26122300
       pathe:
         specifier: ^2.0.3
         version: 2.0.3
-      srvx:
-        specifier: ^1.0.11
-        version: 1.0.11
       unplugin:
         specifier: ^3.8.0
         version: 3.8.0(esbuild@0.28.2)(rolldown@1.6.0)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))

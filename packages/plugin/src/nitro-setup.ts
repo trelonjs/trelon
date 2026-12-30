@@ -5,6 +5,7 @@ import { resolve } from "pathe";
 
 import {
   assertServerEntry,
+  INERTIA_BUILD_PLUGIN_NAME,
   quoteModulePath,
   resolveRuntimeModule,
   type TrelonPluginOptions,
@@ -47,7 +48,7 @@ export interface NitroInstance {
 }
 
 const NITRO_HANDLER_ID = "#trelon/virtual/nitro-handler";
-const NITRO_SPA_HTML_ID = "#trelon/virtual/spa-html";
+const NITRO_HTML_TEMPLATE_ID = "#trelon/virtual/html-template";
 const NITRO_APP_ID = "#nitro/virtual/app";
 const NITRO_ROUTING_ID = "#nitro/virtual/routing";
 const registeredNitros = new WeakSet<object>();
@@ -75,7 +76,7 @@ function collectAssetCache(nitro: NitroInstance): Array<{ base: string; maxAge: 
   return rules;
 }
 
-async function readSpaHtml(nitro: NitroInstance): Promise<string | undefined> {
+async function readHtmlTemplate(nitro: NitroInstance): Promise<string | undefined> {
   const built = await nitro._pageTemplate?.html?.();
   if (typeof built === "string") return built;
   const template = nitro.options.renderer?.template;
@@ -100,15 +101,15 @@ function renderStandaloneApp(
   options: {
     hasPublicAssets: boolean;
     assetCache: Array<{ base: string; maxAge: number }>;
-    hasSpa: boolean;
+    hasSpaFallback: boolean;
   },
 ): string {
   const runtimeFile = resolveRuntimeModule("nitro");
-  const { hasPublicAssets, assetCache, hasSpa } = options;
+  const { hasPublicAssets, assetCache, hasSpaFallback } = options;
   const config = [
     ...(hasPublicAssets ? ["assets", "assetLookup"] : []),
     ...(hasPublicAssets && assetCache.length ? [`assetCache: ${JSON.stringify(assetCache)}`] : []),
-    ...(hasSpa ? ["spaHtml"] : []),
+    ...(hasSpaFallback ? ["spaHtml"] : []),
   ];
 
   return [
@@ -119,7 +120,7 @@ function renderStandaloneApp(
           'import * as assetLookup from "#nitro/runtime/public-assets";',
         ]
       : []),
-    ...(hasSpa ? [`import spaHtml from "${NITRO_SPA_HTML_ID}";`] : []),
+    ...(hasSpaFallback ? [`import spaHtml from "${NITRO_HTML_TEMPLATE_ID}";`] : []),
     `import { createNitroStandaloneApp } from ${quoteModulePath(runtimeFile)};`,
     `export const { createNitroApp, initNitroPlugins } = createNitroStandaloneApp(app${config.length ? `, { ${config.join(", ")} }` : ""});`,
     "",
@@ -153,31 +154,35 @@ async function applyTrelonNitro(
 
   if (ownsSession) nitro.hooks.hook("close", () => session.dispose());
 
-  const { paths } = await session.load();
+  const { config, paths } = await session.load();
   const serverFile = paths.serverFile;
   if (!hasSsrService) assertServerEntry(serverFile);
 
   await session.generate({ scaffold: isDev, fix: isDev, watch: isDev });
 
   if (!hasSsrService) {
+    const hasInertiaPlugin = config.plugins.some(
+      (plugin) => plugin.name === INERTIA_BUILD_PLUGIN_NAME,
+    );
+    const spaEnabled = options.spa ?? !hasInertiaPlugin;
+
     nitro.options.virtual ??= {};
 
     if (options.standalone !== false) {
-      nitro.options.virtual[NITRO_SPA_HTML_ID] = async () =>
-        `export default ${JSON.stringify((await readSpaHtml(nitro)) ?? "")};`;
+      nitro.options.virtual[NITRO_HTML_TEMPLATE_ID] = async () =>
+        `export default ${JSON.stringify((await readHtmlTemplate(nitro)) ?? "")};`;
       nitro.options.virtual[NITRO_APP_ID] = async () => {
         const hasPublicAssets = Boolean(
           nitro.options.publicAssets?.length && nitro.options.serveStatic !== false,
         );
         const assetCache = hasPublicAssets ? collectAssetCache(nitro) : [];
-        const hasSpa = Boolean(await readSpaHtml(nitro));
-        return renderStandaloneApp(serverFile, { hasPublicAssets, assetCache, hasSpa });
+        const hasSpaFallback = spaEnabled && Boolean(await readHtmlTemplate(nitro));
+        return renderStandaloneApp(serverFile, { hasPublicAssets, assetCache, hasSpaFallback });
       };
       nitro.options.virtual[NITRO_ROUTING_ID] = () => NITRO_ROUTING_STUB;
     } else {
-      const hasSpaRenderer = Boolean(
-        nitro.options.renderer?.handler || nitro.options.renderer?.template,
-      );
+      const hasSpaRenderer =
+        spaEnabled && Boolean(nitro.options.renderer?.handler || nitro.options.renderer?.template);
       nitro.options.virtual[NITRO_HANDLER_ID] = () =>
         renderNitroHandler(serverFile, hasSpaRenderer);
       nitro.options.handlers ??= [];

@@ -18,15 +18,22 @@ export interface TrelonPluginOptions extends TrelonManifestOptions {
    */
   mode?: "auto" | "codegen" | undefined;
   /**
-   * Nitro only: replace Nitro's H3/rou3 internals with Trelon directly (default `true` when no SSR service owns routing).
+   * Replace Nitro's H3/rou3 internals with Trelon directly (default `true` when no SSR service owns routing).
    * Set `false` to register Trelon as a standard Nitro middleware handler alongside Nitro routes and `routeRules`.
    */
   standalone?: boolean | undefined;
+  /**
+   * Serve `index.html` as a fallback for unmatched `GET`/`HEAD` requests (SPA mode).
+   * Defaults to `false` when `"@inertiajs/vite"` or `"@trelon/inertia"` is present; otherwise `true` when `index.html` exists.
+   */
+  spa?: boolean | undefined;
 }
+
+export const INERTIA_BUILD_PLUGIN_NAME = "@trelon/inertia";
 
 export const quoteModulePath = (file: string): string => JSON.stringify(file.replaceAll("\\", "/"));
 
-export function resolveRuntimeModule(name: "nitro" | "vite-client"): string {
+export function resolveRuntimeModule(name: "nitro"): string {
   const jsPath = fileURLToPath(new URL(`./runtime/${name}.js`, import.meta.url));
   if (existsSync(jsPath)) return jsPath;
   return fileURLToPath(new URL(`./runtime/${name}.ts`, import.meta.url));

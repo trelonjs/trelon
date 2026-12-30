@@ -16,8 +16,7 @@ import {
   type NitroPublicAssetLookup,
   type NitroPublicAssets,
 } from "../src/runtime/nitro.js";
-import { trelon as viteTrelon } from "../src/vite.js";
-import type { TrelonVitePlugin } from "../src/vite/manifest.js";
+import { trelon as viteTrelon, type TrelonVitePlugin } from "../src/vite.js";
 import { trelon as webpackTrelon } from "../src/webpack.js";
 
 const pluginName = (plugin: unknown) => {
@@ -91,7 +90,7 @@ describe("bundler subpath adapters", () => {
       expect(appSource).toContain("createNitroStandaloneApp");
       expect(appSource).toContain("createNitroApp, initNitroPlugins");
       expect(appSource).not.toContain("#nitro/virtual/public-assets");
-      expect(appSource).not.toContain("#trelon/virtual/spa-html");
+      expect(appSource).not.toContain("#trelon/virtual/html-template");
       expect(appSource).not.toContain("#nitro/virtual/renderer-template");
       expect(appSource).not.toContain("\\");
 
@@ -103,7 +102,7 @@ describe("bundler subpath adapters", () => {
     }
   });
 
-  it("nitro standalone wires public-assets and spa-html without importing Nitro renderer-template", async () => {
+  it("nitro standalone wires public-assets and html-template without importing Nitro renderer-template", async () => {
     const tempDir = mkdtempSync(join(tmpdir(), "trelon-nitro-standalone-spa-"));
     try {
       mkdirSync(join(tempDir, "src", "routes"), { recursive: true });
@@ -131,7 +130,7 @@ describe("bundler subpath adapters", () => {
       await nitroTrelon().setup(nitro);
 
       const appRender = nitro.options.virtual?.["#nitro/virtual/app"];
-      const htmlRender = nitro.options.virtual?.["#trelon/virtual/spa-html"];
+      const htmlRender = nitro.options.virtual?.["#trelon/virtual/html-template"];
       const appSource = typeof appRender === "function" ? await appRender() : "";
       const htmlSource = typeof htmlRender === "function" ? await htmlRender() : "";
 
@@ -139,9 +138,48 @@ describe("bundler subpath adapters", () => {
       expect(appSource).toContain("#nitro/virtual/public-assets");
       expect(appSource).toContain("#nitro/runtime/public-assets");
       expect(appSource).toContain('assetCache: [{"base":"/assets/","maxAge":3600}]');
-      expect(appSource).toContain('import spaHtml from "#trelon/virtual/spa-html";');
+      expect(appSource).toContain('import spaHtml from "#trelon/virtual/html-template";');
       expect(appSource).not.toContain("#nitro/virtual/renderer-template");
       expect(htmlSource).toContain("<body>SPA</body>");
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it("omits spaHtml fallback when spa is false or @trelon/inertia build plugin is present while keeping #trelon/virtual/html-template", async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), "trelon-nitro-no-spa-"));
+    try {
+      mkdirSync(join(tempDir, "src", "routes"), { recursive: true });
+      writeFileSync(
+        join(tempDir, "src", "server.ts"),
+        'export default { fetch: () => new Response("ok") };\n',
+      );
+      const makeNitro = (): NitroInstance => ({
+        options: { rootDir: tempDir, dev: false, virtual: {}, handlers: [] },
+        hooks: { hook: () => {} },
+        _pageTemplate: { html: async () => "<!doctype html><html><body>Template</body></html>" },
+      });
+
+      const readVirtual = async (instance: NitroInstance, id: string): Promise<string> => {
+        const entry = instance.options.virtual?.[id];
+        return typeof entry === "function" ? await entry() : "";
+      };
+
+      const explicit = makeNitro();
+      await nitroTrelon({ spa: false }).setup(explicit);
+      const explicitApp = await readVirtual(explicit, "#nitro/virtual/app");
+      const explicitHtml = await readVirtual(explicit, "#trelon/virtual/html-template");
+      expect(explicitApp).not.toContain("spaHtml");
+      expect(explicitHtml).toContain("<body>Template</body>");
+
+      writeFileSync(
+        join(tempDir, "trelon.config.ts"),
+        'export default { plugins: [{ name: "@trelon/inertia" }] };\n',
+      );
+      const inferred = makeNitro();
+      await nitroTrelon().setup(inferred);
+      const inferredApp = await readVirtual(inferred, "#nitro/virtual/app");
+      expect(inferredApp).not.toContain("spaHtml");
     } finally {
       rmSync(tempDir, { recursive: true, force: true });
     }

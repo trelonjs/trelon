@@ -142,7 +142,7 @@ typechecking, and do it in a `pretypecheck` hook so nobody can forget:
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "start": "srvx --prod dist/server/index.mjs",
+    "start": "node .output/server/index.mjs",
     "pretypecheck": "trelon generate",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "trelon generate && vitest run"
@@ -150,11 +150,10 @@ typechecking, and do it in a `pretypecheck` hook so nobody can forget:
 }
 ```
 
-The CI gate for this repo's shape is `trelon generate && tsc --noEmit && vitest run`. On a plain Vite
-API-only or SPA build without Nitro, `srvx --prod dist/server/index.mjs` serves the app (client
-builds automatically bundle `srvx/static` and SPA `index.html` fallback; API-only also runs with
-`bun dist/server/index.mjs`). On a Nitro build the entry point comes from Nitro,
-so `start` becomes `node .output/server/index.mjs` instead.
+The CI gate for this repo's shape is `trelon generate && tsc --noEmit && vitest run`. Because
+`@trelon/plugin/vite` wraps Nitro 3 internally, `vite build` emits `.output/server/index.mjs` (run
+with `node .output/server/index.mjs`, or `bun .output/server/index.mjs` with
+`trelon({ nitro: { preset: "bun" } })`).
 
 ---
 

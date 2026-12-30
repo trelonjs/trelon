@@ -2,6 +2,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   unlinkSync,
@@ -9,19 +10,20 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 
+import { nitro } from "nitro/vite";
 import {
   build,
   createBuilder,
   createServer,
-  preview,
+  resolveConfig,
   type InlineConfig,
   type ViteDevServer,
 } from "vite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { trelon } from "../src/vite.js";
+import { startBuiltServer } from "./helpers.js";
 
 const WATCHER_SETTLE_MS = 500;
 
@@ -31,15 +33,19 @@ ${extra}
 export default defineTrelon(routeManifest);
 `;
 
-async function importFetchApp(
-  entryPath: string,
-): Promise<{ fetch: (req: Request) => Response | Promise<Response> }> {
-  const mod: unknown = await import(`${pathToFileURL(entryPath).href}?t=${Date.now()}`);
-  const app: unknown = mod && typeof mod === "object" && "default" in mod ? mod.default : mod;
-  if (!app || typeof app !== "object" || !("fetch" in app) || typeof app.fetch !== "function") {
-    throw new Error(`Expected ${entryPath} to export a default Fetch handler.`);
-  }
-  return app as { fetch: (req: Request) => Response | Promise<Response> };
+function serverBundleText(outputServerDir: string): string {
+  const chunks: string[] = [];
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.name.endsWith(".mjs") || entry.name.endsWith(".js")) {
+        chunks.push(readFileSync(full, "utf-8"));
+      }
+    }
+  };
+  walk(outputServerDir);
+  return chunks.join("\n");
 }
 
 describe("vite integration with @trelon/plugin/vite", () => {
@@ -64,13 +70,14 @@ describe("vite integration with @trelon/plugin/vite", () => {
 
   const getViteConfig = (extra: InlineConfig = {}): InlineConfig => ({
     root: tempDir,
+    configFile: false,
     resolve: {
       alias: {
         "@trelon/router/server": resolve(process.cwd(), "../router/src/server/index.ts"),
         "@trelon/router": resolve(process.cwd(), "../router/src/index.ts"),
       },
     },
-    server: { port: 0 },
+    server: { host: "127.0.0.1", port: 0 },
     logLevel: "silent",
     ...extra,
   });
@@ -81,16 +88,11 @@ describe("vite integration with @trelon/plugin/vite", () => {
     return address.port;
   };
 
-  it("fails loudly when src/server.ts is missing in API-only build", async () => {
+  it("fails loudly when src/server.ts is missing in API-only dev/build", async () => {
     unlinkSync(join(tempDir, "src", "server.ts"));
 
     await expect(
-      build(
-        getViteConfig({
-          plugins: [trelon({ cwd: tempDir })],
-          build: { outDir: join(tempDir, "dist") },
-        }),
-      ),
+      createBuilder(getViteConfig({ plugins: [trelon({ cwd: tempDir })] })),
     ).rejects.toThrow(/Server entry not found/);
   });
 
@@ -145,36 +147,23 @@ export default t.get("/greet").handler(() => Response.json({ version: greeting()
 `,
       "utf-8",
     );
-    const clientStyle = join(tempDir, "src", "styles.css");
-    writeFileSync(clientStyle, "body { color: black; }\n", "utf-8");
 
     server = await createServer(getViteConfig({ plugins: [trelon({ cwd: tempDir })] }));
     await server.listen();
     const port = serverPort(server);
 
-    const r1 = await fetch(`http://localhost:${port}/greet`);
+    const r1 = await fetch(`http://127.0.0.1:${port}/greet`);
     expect(r1.status).toBe(200);
     expect(await r1.json()).toEqual({ version: "v1" });
 
-    // Editing a client-only file must not reload the server module graph.
-    const ssrLoadSpy = vi.spyOn(server, "ssrLoadModule");
-    writeFileSync(clientStyle, "body { color: blue; }\n", "utf-8");
-    server.watcher.emit("change", clientStyle);
-    const rClient = await fetch(`http://localhost:${port}/greet`);
-    expect(await rClient.json()).toEqual({ version: "v1" });
-    expect(ssrLoadSpy).not.toHaveBeenCalled();
-
     writeFileSync(helperPath, 'export const greeting = () => "v2";\n', "utf-8");
-    server.watcher.emit("change", helperPath);
     await vi.waitFor(
       async () => {
-        const r2 = await fetch(`http://localhost:${port}/greet`);
+        const r2 = await fetch(`http://127.0.0.1:${port}/greet`);
         expect(await r2.json()).toEqual({ version: "v2" });
       },
       { timeout: 5000 },
     );
-    expect(ssrLoadSpy).toHaveBeenCalled();
-    ssrLoadSpy.mockRestore();
 
     const route2 = join(tempDir, "src", "routes", "two.get.ts");
     writeFileSync(
@@ -185,7 +174,7 @@ export default t.get("/greet").handler(() => Response.json({ version: greeting()
     server.watcher.emit("add", route2);
     await vi.waitFor(
       async () => {
-        const r = await fetch(`http://localhost:${port}/two`);
+        const r = await fetch(`http://127.0.0.1:${port}/two`);
         expect(r.status).toBe(200);
         expect(await r.json()).toEqual({ two: true });
       },
@@ -196,51 +185,11 @@ export default t.get("/greet").handler(() => Response.json({ version: greeting()
     server.watcher.emit("unlink", route1);
     await vi.waitFor(
       async () => {
-        const r = await fetch(`http://localhost:${port}/greet`);
+        const r = await fetch(`http://127.0.0.1:${port}/greet`);
         expect(r.status).toBe(404);
       },
       { timeout: 5000 },
     );
-  });
-
-  it("supports custom Fetch host composition directly inside src/server.ts in dev", async () => {
-    writeFileSync(
-      join(tempDir, "src", "routes", "hello.get.ts"),
-      'import { t } from "@trelon/router";\nexport default t.get("/hello").handler(() => Response.json({ from: "trelon" }));',
-      "utf-8",
-    );
-    writeFileSync(
-      join(tempDir, "src", "server.ts"),
-      `import { defineTrelon } from "@trelon/router/server";
-import { routeManifest } from "./.trelon/routes.gen.js";
-
-const api = defineTrelon(routeManifest, { basePath: "/api" });
-
-export default {
-  fetch(req: Request) {
-    const url = new URL(req.url);
-    if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
-      return api.fetch(req);
-    }
-    if (url.pathname === "/host") {
-      return Response.json({ from: "host" });
-    }
-    return new Response("Not Found", { status: 404 });
-  },
-};
-`,
-      "utf-8",
-    );
-
-    server = await createServer(getViteConfig({ plugins: [trelon({ cwd: tempDir })] }));
-    await server.listen();
-    const port = serverPort(server);
-
-    expect(await (await fetch(`http://localhost:${port}/api/hello`)).json()).toEqual({
-      from: "trelon",
-    });
-    expect(await (await fetch(`http://localhost:${port}/host`)).json()).toEqual({ from: "host" });
-    expect((await fetch(`http://localhost:${port}/api/missing`)).status).toBe(404);
   });
 
   it("keeps 404s under basePath from falling through to the SPA in dev", async () => {
@@ -271,46 +220,51 @@ export default defineTrelon(routeManifest, {
     await server.listen();
     const port = serverPort(server);
 
-    const ok = await fetch(`http://localhost:${port}/api/hello`);
+    const ok = await fetch(`http://127.0.0.1:${port}/api/hello`);
     expect(ok.status).toBe(200);
     expect(await ok.json()).toEqual({ hello: "world" });
 
-    const missing = await fetch(`http://localhost:${port}/api/missing`);
+    const missing = await fetch(`http://127.0.0.1:${port}/api/missing`);
     expect(missing.status).toBe(404);
     expect(missing.headers.get("content-type")).toContain("application/json");
     expect(await missing.json()).toEqual({ error: "api-not-found" });
 
-    const root = await fetch(`http://localhost:${port}/`);
+    const root = await fetch(`http://127.0.0.1:${port}/`);
     expect(root.status).toBe(200);
     expect(root.headers.get("content-type")).toContain("text/html");
     expect(await root.text()).toContain("SPA Root");
   });
 
-  it("builds API-only dist/server/index.mjs without a serve.ts shim and answers HTTP requests", async () => {
+  it("builds API-only .output/server/index.mjs without h3 or rou3 via internal Nitro", async () => {
     writeFileSync(
       join(tempDir, "src", "routes", "ping.get.ts"),
       'import { t } from "@trelon/router";\nexport default t.get("/ping").handler(() => Response.json({ pong: true }));',
       "utf-8",
     );
 
-    await build(
-      getViteConfig({
-        plugins: [trelon({ cwd: tempDir })],
-        build: { outDir: join(tempDir, "dist") },
-      }),
-    );
+    const builder = await createBuilder(getViteConfig({ plugins: [trelon({ cwd: tempDir })] }));
+    await builder.buildApp();
 
-    const distEntryPath = join(tempDir, "dist", "server", "index.mjs");
-    expect(existsSync(distEntryPath)).toBe(true);
-    expect(existsSync(join(tempDir, "src", ".trelon", "serve.ts"))).toBe(false);
+    const entryPath = join(tempDir, ".output", "server", "index.mjs");
+    expect(existsSync(entryPath)).toBe(true);
+    const bundled = serverBundleText(join(tempDir, ".output", "server"));
+    expect(bundled).not.toContain('"h3"');
+    expect(bundled).not.toContain('"rou3"');
+    expect(bundled).not.toContain("H3Core");
 
-    const app = await importFetchApp(distEntryPath);
-    const response = await app.fetch(new Request("http://localhost/ping"));
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ pong: true });
+    const live = await startBuiltServer(entryPath);
+    try {
+      const response = await fetch(`${live.baseUrl}/ping`);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ pong: true });
+      const missing = await fetch(`${live.baseUrl}/missing`);
+      expect(missing.status).toBe(404);
+    } finally {
+      live.stop();
+    }
   });
 
-  it("builds both dist/client/index.html and dist/server/index.mjs for Vite SPA apps via createBuilder", async () => {
+  it("builds SPA apps via internal Nitro with static fallback and real API 404s", async () => {
     const serverDir = join(tempDir, "src", "server");
     const routesDir = join(serverDir, "routes");
     mkdirSync(routesDir, { recursive: true });
@@ -339,151 +293,159 @@ export default defineTrelon(routeManifest, { basePath: "/api" });
       "utf-8",
     );
 
-    const builder = await createBuilder(
-      getViteConfig({
-        configFile: false,
-        plugins: [trelon({ cwd: tempDir })],
-        build: { outDir: "dist" },
-      }),
-    );
+    const builder = await createBuilder(getViteConfig({ plugins: [trelon({ cwd: tempDir })] }));
     await builder.buildApp();
 
-    const clientHtmlPath = join(tempDir, "dist", "client", "index.html");
-    const serverEntryPath = join(tempDir, "dist", "server", "index.mjs");
-    expect(existsSync(clientHtmlPath)).toBe(true);
-    expect(existsSync(serverEntryPath)).toBe(true);
-    expect(existsSync(join(tempDir, "dist", "server", "_trelon"))).toBe(false);
-    expect(existsSync(join(serverDir, ".trelon", "serve.ts"))).toBe(false);
+    const entryPath = join(tempDir, ".output", "server", "index.mjs");
+    expect(existsSync(entryPath)).toBe(true);
+    expect(existsSync(join(tempDir, ".output", "public", "index.html"))).toBe(false);
 
-    const app = await importFetchApp(serverEntryPath);
-    const apiRes = await app.fetch(new Request("http://localhost/api/status"));
-    expect(apiRes.status).toBe(200);
-    expect(await apiRes.json()).toEqual({ ok: true });
-
-    const apiMissing = await app.fetch(new Request("http://localhost/api/missing"));
-    expect(apiMissing.status).toBe(404);
-    expect(apiMissing.headers.get("content-type")).not.toContain("text/html");
-
-    const rootRes = await app.fetch(new Request("http://localhost/"));
-    expect(rootRes.status).toBe(200);
-    expect(rootRes.headers.get("content-type")).toContain("text/html");
-    expect(await rootRes.text()).toContain("Client App");
-
-    const deepLinkRes = await app.fetch(new Request("http://localhost/about"));
-    expect(deepLinkRes.status).toBe(200);
-    expect(deepLinkRes.headers.get("content-type")).toContain("text/html");
-    expect(await deepLinkRes.text()).toContain("Client App");
-
-    const previewServer = await preview(
-      getViteConfig({
-        configFile: false,
-        plugins: [trelon({ cwd: tempDir })],
-        build: { outDir: "dist" },
-        preview: { port: 0 },
-      }),
-    );
+    const live = await startBuiltServer(entryPath);
     try {
-      const address = previewServer.httpServer.address();
-      if (!address || typeof address !== "object") throw new Error("expected preview server");
-      const baseUrl = `http://localhost:${address.port}`;
+      const apiRes = await fetch(`${live.baseUrl}/api/status`);
+      expect(apiRes.status).toBe(200);
+      expect(await apiRes.json()).toEqual({ ok: true });
 
-      const prevApi = await fetch(`${baseUrl}/api/status`);
-      expect(prevApi.status).toBe(200);
-      expect(await prevApi.json()).toEqual({ ok: true });
+      const apiMissing = await fetch(`${live.baseUrl}/api/missing`);
+      expect(apiMissing.status).toBe(404);
+      expect(apiMissing.headers.get("content-type")).not.toContain("text/html");
 
-      const prevMissing = await fetch(`${baseUrl}/api/missing`);
-      expect(prevMissing.status).toBe(404);
-      expect(prevMissing.headers.get("content-type")).not.toContain("text/html");
+      const rootRes = await fetch(`${live.baseUrl}/`);
+      expect(rootRes.status).toBe(200);
+      expect(rootRes.headers.get("content-type")).toContain("text/html");
+      expect(await rootRes.text()).toContain("Client App");
 
-      const prevDeep = await fetch(`${baseUrl}/about`);
-      expect(prevDeep.status).toBe(200);
-      expect(prevDeep.headers.get("content-type")).toContain("text/html");
-      expect(await prevDeep.text()).toContain("Client App");
-
-      const prevHead = await fetch(`${baseUrl}/about`, { method: "HEAD" });
-      expect(prevHead.status).toBe(200);
-      expect(prevHead.headers.get("content-type")).toContain("text/html");
-      expect(await prevHead.text()).toBe("");
+      const deepLinkRes = await fetch(`${live.baseUrl}/about`);
+      expect(deepLinkRes.status).toBe(200);
+      expect(await deepLinkRes.text()).toContain("Client App");
     } finally {
-      await previewServer.close();
+      live.stop();
     }
   });
 
-  it("runs codegen-only mode without requiring server.ts or intercepting dev/build", async () => {
-    unlinkSync(join(tempDir, "src", "server.ts"));
+  it("auto-infers spa: false and build.manifest: true when @inertiajs/vite is present", async () => {
     writeFileSync(
       join(tempDir, "index.html"),
-      "<!doctype html><html><body><div>Codegen App</div></body></html>\n",
+      '<!doctype html><html><head><!--head--></head><body><div id="app"></div></body></html>\n',
       "utf-8",
     );
     writeFileSync(
-      join(tempDir, "src", "routes", "items.get.ts"),
-      'import { t } from "@trelon/router";\nexport default t.get("/items").handler(() => Response.json([]));',
+      join(tempDir, "src", "routes", "index.get.ts"),
+      `import { t } from "@trelon/router";
+import tpl from "#trelon/virtual/html-template";
+export default t.get("/").handler(() =>
+  new Response(tpl.replace("<!--head-->", "<title>SSR Home</title>"), {
+    headers: { "content-type": "text/html; charset=utf-8" },
+  })
+);
+`,
       "utf-8",
     );
+    const fakeInertiaVite = { name: "@inertiajs/vite" };
 
-    server = await createServer(
-      getViteConfig({
-        plugins: [trelon({ cwd: tempDir, mode: "codegen" })],
-      }),
+    const resolved = await resolveConfig(
+      getViteConfig({ plugins: [trelon({ cwd: tempDir }), fakeInertiaVite] }),
+      "build",
     );
-    await server.listen();
-    const port = serverPort(server);
+    expect(resolved.build.manifest).toBe(true);
 
-    const manifestPath = join(tempDir, "src", ".trelon", "routes.gen.ts");
-    expect(readFileSync(manifestPath, "utf-8")).toContain('"/items"');
-    const html = await fetch(`http://localhost:${port}/items`);
-    expect(html.headers.get("content-type")).toContain("text/html");
-    await server.close();
-    server = null;
-
-    await build(
-      getViteConfig({
-        plugins: [trelon({ cwd: tempDir, mode: "codegen" })],
-        build: { outDir: join(tempDir, "dist") },
-      }),
+    const builder = await createBuilder(
+      getViteConfig({ plugins: [trelon({ cwd: tempDir }), fakeInertiaVite] }),
     );
-    expect(existsSync(join(tempDir, "dist", "index.html"))).toBe(true);
-    expect(existsSync(join(tempDir, "dist", "server", "index.mjs"))).toBe(false);
+    await builder.buildApp();
+
+    expect(existsSync(join(tempDir, ".output", "public", ".vite", "manifest.json"))).toBe(true);
+    const live = await startBuiltServer(join(tempDir, ".output", "server", "index.mjs"));
+    try {
+      const root = await fetch(`${live.baseUrl}/`);
+      expect(root.status).toBe(200);
+      expect(await root.text()).toContain("<title>SSR Home</title>");
+
+      const missing = await fetch(`${live.baseUrl}/does-not-exist`);
+      expect(missing.status).toBe(404);
+      const htmlFile = await fetch(`${live.baseUrl}/index.html`);
+      expect(htmlFile.status).toBe(404);
+    } finally {
+      live.stop();
+    }
   });
 
-  it("auto-detects meta-framework plugins and stays in codegen-only mode", async () => {
-    unlinkSync(join(tempDir, "src", "server.ts"));
-    writeFileSync(
-      join(tempDir, "index.html"),
-      "<!doctype html><html><body><div>Meta App</div></body></html>\n",
-      "utf-8",
-    );
-    writeFileSync(
-      join(tempDir, "src", "routes", "meta.get.ts"),
-      'import { t } from "@trelon/router";\nexport default t.get("/meta").handler(() => Response.json({ meta: true }));',
-      "utf-8",
-    );
-
-    const fakeMetaFrameworkPlugin = { name: "tanstack-start:config" };
-
-    server = await createServer(
+  it("deduplicates internal nitro() when user passes an explicit nitro() plugin in either order and applies Trelon settings", async () => {
+    const userNitro = nitro({ preset: "bun" }) as unknown as InlineConfig["plugins"];
+    const cfgUserFirst = await resolveConfig(
       getViteConfig({
-        plugins: [trelon({ cwd: tempDir }), fakeMetaFrameworkPlugin],
+        plugins: [userNitro, trelon({ cwd: tempDir, nitro: { baseURL: "/custom" } })],
       }),
+      "build",
     );
-    await server.listen();
-    const port = serverPort(server);
+    expect(cfgUserFirst.plugins.filter((p) => p.name === "nitro:init")).toHaveLength(1);
+    expect((cfgUserFirst as { nitro?: { baseURL?: string } }).nitro?.baseURL).toBe("/custom");
 
-    const manifestPath = join(tempDir, "src", ".trelon", "routes.gen.ts");
-    expect(readFileSync(manifestPath, "utf-8")).toContain('"/meta"');
-    const html = await fetch(`http://localhost:${port}/meta`);
-    expect(html.headers.get("content-type")).toContain("text/html");
-    await server.close();
-    server = null;
-
-    await build(
+    const cfgTrelonFirst = await resolveConfig(
       getViteConfig({
-        plugins: [trelon({ cwd: tempDir }), fakeMetaFrameworkPlugin],
-        build: { outDir: join(tempDir, "dist") },
+        plugins: [trelon({ cwd: tempDir, spa: false, nitro: { baseURL: "/custom" } }), userNitro],
       }),
+      "build",
     );
-    expect(existsSync(join(tempDir, "dist", "index.html"))).toBe(true);
-    expect(existsSync(join(tempDir, "dist", "server", "index.mjs"))).toBe(false);
+    expect(cfgTrelonFirst.plugins.filter((p) => p.name === "nitro:init")).toHaveLength(1);
+    expect((cfgTrelonFirst as { nitro?: { baseURL?: string } }).nitro?.baseURL).toBe("/custom");
   });
+
+  it.each([
+    {
+      label: "explicit mode: 'codegen'",
+      routePath: "/items",
+      routeFile: "items.get.ts",
+      extraPlugins: () => [] as InlineConfig["plugins"],
+      mode: "codegen" as const,
+    },
+    {
+      label: "auto-detected meta-framework plugin",
+      routePath: "/meta",
+      routeFile: "meta.get.ts",
+      extraPlugins: () => [{ name: "tanstack-start:config" }],
+      mode: undefined,
+    },
+  ])(
+    "stays in codegen-only mode without server.ts or Nitro ($label)",
+    async ({ routePath, routeFile, extraPlugins, mode }) => {
+      unlinkSync(join(tempDir, "src", "server.ts"));
+      writeFileSync(
+        join(tempDir, "index.html"),
+        "<!doctype html><html><body><div>Codegen App</div></body></html>\n",
+        "utf-8",
+      );
+      writeFileSync(
+        join(tempDir, "src", "routes", routeFile),
+        `import { t } from "@trelon/router";\nexport default t.get("${routePath}").handler(() => Response.json([]));`,
+        "utf-8",
+      );
+
+      const plugins = () => [
+        trelon({ cwd: tempDir, ...(mode ? { mode } : {}) }),
+        ...(extraPlugins() ?? []),
+      ];
+
+      server = await createServer(getViteConfig({ plugins: plugins() }));
+      await server.listen();
+      const port = serverPort(server);
+
+      expect(server.config.plugins.filter((p) => p.name === "nitro:init")).toHaveLength(0);
+      const manifestPath = join(tempDir, "src", ".trelon", "routes.gen.ts");
+      expect(readFileSync(manifestPath, "utf-8")).toContain(`"${routePath}"`);
+      const html = await fetch(`http://127.0.0.1:${port}${routePath}`);
+      expect(html.headers.get("content-type")).toContain("text/html");
+      await server.close();
+      server = null;
+
+      await build(
+        getViteConfig({
+          plugins: plugins(),
+          build: { outDir: join(tempDir, "dist") },
+        }),
+      );
+      expect(existsSync(join(tempDir, "dist", "index.html"))).toBe(true);
+      expect(existsSync(join(tempDir, ".output", "server", "index.mjs"))).toBe(false);
+    },
+  );
 });

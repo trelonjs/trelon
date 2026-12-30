@@ -7,7 +7,7 @@ icon: Globe
 import { Callout } from "fumadocs-ui/components/callout";
 import { Tab, Tabs } from "fumadocs-ui/components/tabs";
 
-Trelon compiles to a standard Web Fetch `app`. You can run it with a plain Vite build and `srvx`, or target any cloud platform via **Nitro** presets with zero application code changes.
+Trelon compiles to a standard Web Fetch `app`. `@trelon/plugin/vite` wraps **Nitro 3** (`nitro/vite`) internally, so you can target any cloud platform via Nitro presets with zero application code changes.
 
 ---
 
@@ -15,20 +15,18 @@ Trelon compiles to a standard Web Fetch `app`. You can run it with a plain Vite 
 
 There are three ways to ship a Trelon server. Pick one per project.
 
-| Mode                    | What it produces                                                                                           | How to set it up                                                                              |
-| :---------------------- | :--------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------- |
-| **Plain Vite + `srvx`** | `dist/server/index.mjs` (plus `dist/client/` for SPAs), no Nitro                                           | `plugins: [trelon()]` or `[trelon(), react()]` — run with `srvx --prod dist/server/index.mjs` |
-| **Nitro preset**        | A platform-specific bundle in `.output/` (default: `node-server`)                                          | `plugins: [trelon(), nitro()]` + `--preset <name>`, e.g. `--preset cloudflare-module`         |
-| **Fullstack framework** | Pure codegen mode; API mounted as a route inside Next.js, Nuxt, SvelteKit, React Router, or TanStack Start | The framework's own build command and catch-all API route                                     |
+| Mode                      | What it produces                                                                                           | How to set it up                                                              |
+| :------------------------ | :--------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------- |
+| **Vite (built-in Nitro)** | A platform-specific bundle in `.output/` (default: `node-server`)                                          | `plugins: [trelon()]` or `trelon({ nitro: { preset: "cloudflare-module" } })` |
+| **Nitro-only**            | A platform-specific bundle in `.output/`                                                                   | `nitro.config.ts` with `modules: [trelon()]` from `@trelon/plugin/nitro`      |
+| **Fullstack framework**   | Pure codegen mode; API mounted as a route inside Next.js, Nuxt, SvelteKit, React Router, or TanStack Start | The framework's own build command and catch-all API route                     |
 
-<Callout type="info" title="Non-Nitro Vite builds">
-  Plain Vite builds emit a pure Fetch handler at `dist/server/index.mjs` (no Nitro required):
-
-- **API-only**: `srvx --prod dist/server/index.mjs` (or `bun dist/server/index.mjs` on Bun)
-- **Vite SPA**: `srvx --prod dist/server/index.mjs` — non-Nitro client builds automatically wrap `src/server.ts` with bundled `srvx/static` and SPA `index.html` fallback (no `--static` flag or manual catch-all route needed)
-
-With Nitro, Trelon defaults to `standalone: true` (bypassing H3 and rou3 while preserving Nitro presets, polyfills, shutdown hooks, cron runners, `#nitro/virtual/public-assets`, and SPA fallback). Set `standalone: false` to register a `basePath`-scoped Nitro middleware handler alongside Nitro routes and `routeRules`.
-
+<Callout type="info" title="Standalone Nitro by default">
+  Trelon defaults to `standalone: true` (bypassing H3 and rou3 while preserving Nitro presets,
+  polyfills, shutdown hooks, cron runners, `#nitro/virtual/public-assets`, and
+  `#trelon/virtual/html-template`). Set `standalone: false` to register a `basePath`-scoped Nitro
+  middleware handler alongside Nitro routes and `routeRules`. For Inertia / server-rendered HTML
+  apps, `spa: false` is inferred automatically from `"@inertiajs/vite"` or `"@trelon/inertia"`.
 </Callout>
 
 ---

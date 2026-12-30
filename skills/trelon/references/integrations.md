@@ -178,9 +178,7 @@ export const DELETE = handle;
 
 ## 6. Vite SPA
 
-The API and the SPA share one Vite dev server. Pick either plain Vite + `srvx` or Vite + Nitro:
-
-**Plain Vite SPA (no Nitro):**
+The API and the SPA share one Vite dev server, backed by `@trelon/plugin/vite`'s internal Nitro 3:
 
 ```ts title="vite.config.ts"
 import { trelon } from "@trelon/plugin/vite";
@@ -192,14 +190,15 @@ export default defineConfig({
 });
 ```
 
-`vite build` emits `dist/client/` and `dist/server/index.mjs` (wrapped automatically with bundled
-`srvx/static` and SPA `index.html` fallback). Start in production with:
+`vite build` emits `.output/public/` and `.output/server/index.mjs` (with `standalone: true`
+bypassing H3 and rou3 and automatic SPA fallback for `index.html`). Start in production with:
 
 ```bash
-srvx --prod dist/server/index.mjs
+node .output/server/index.mjs
 ```
 
-**Vite SPA + Nitro:**
+Pass Nitro overrides via `trelon({ nitro: { preset: "bun" } })`, or add an explicit `nitro()`
+plugin (automatically deduplicated so the user's `nitro()` wins):
 
 ```ts title="vite.config.ts"
 import { trelon } from "@trelon/plugin/vite";
