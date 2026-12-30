@@ -37,7 +37,6 @@ export function tsconfigTemplate(): string {
         "trelon.config.ts",
         "vite.config.ts",
         "vitest.config.ts",
-        "nitro.config.ts",
       ],
     },
     null,
@@ -49,6 +48,7 @@ export function gitignoreTemplate(): string {
   return `node_modules/
 dist/
 .output/
+.nitro/
 .env
 .env.*
 !.env.example
@@ -77,13 +77,14 @@ export default defineConfig({
 `;
 }
 
-export function viteConfigTemplate(): string {
+export function viteConfigTemplate(preset?: string, defaultPreset = "node-server"): string {
+  const pluginCall =
+    preset && preset !== defaultPreset ? `trelon({ nitro: { preset: "${preset}" } })` : "trelon()";
   return `import { defineConfig } from "vite";
-import { nitro } from "nitro/vite";
 import { trelon } from "@trelon/plugin/vite";
 
 export default defineConfig({
-  plugins: [trelon(), nitro()],
+  plugins: [${pluginCall}],
 });
 `;
 }

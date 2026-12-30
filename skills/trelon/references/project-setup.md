@@ -49,9 +49,8 @@ that matters if a scaffold must be reproducible.
 
 ```text
 my-api/
-├── nitro.config.ts          # preset
 ├── trelon.config.ts        # serverDir / routesDir / outputDir / server
-├── vite.config.ts           # trelon() and, with Nitro, nitro()
+├── vite.config.ts           # trelon() (built-in Nitro 3; preset overrides go in trelon({ nitro }))
 ├── tsconfig.json
 └── src/
     ├── server.ts            # export default defineTrelon(routeManifest, { context }) + AppContext augmentation
@@ -94,7 +93,10 @@ import { defineConfig } from "vite";
 export default defineConfig({ plugins: [trelon()] });
 ```
 
-With Nitro, chain `nitro()` **after** `trelon()` so Nitro receives the compiled app:
+Pass Nitro overrides directly via `trelon({ nitro: { preset: "cloudflare-module" } })` (no separate
+`nitro.config.ts` or `nitro()` plugin needed). If you install `nitro` explicitly and add `nitro()`
+to `vite.config.ts`, plugin order does not matter — Trelon deduplicates its internal Nitro instance
+and forwards `options.nitro` to yours:
 
 ```ts title="vite.config.ts"
 import { trelon } from "@trelon/plugin/vite";
@@ -102,12 +104,6 @@ import { nitro } from "nitro/vite";
 import { defineConfig } from "vite";
 
 export default defineConfig({ plugins: [trelon(), nitro()] });
-```
-
-```ts title="nitro.config.ts"
-import { defineConfig } from "nitro/config";
-
-export default defineConfig({ preset: "node-server" });
 ```
 
 A minimal `tsconfig.json` — the `.trelon` glob is mandatory, or `ctx` and `state` degrade to `{}`:

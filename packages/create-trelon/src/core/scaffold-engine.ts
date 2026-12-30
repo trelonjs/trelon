@@ -27,7 +27,7 @@ import {
   resolveUserAgent,
   runGenerator,
 } from "./package-manager.js";
-import { startScriptFor } from "./presets.js";
+import { DEFAULT_NITRO_PRESET, startScriptFor } from "./presets.js";
 import { resolveScaffold } from "./resolve.js";
 import type { ScaffoldOptions, ScaffoldResult } from "./types.js";
 
@@ -123,12 +123,13 @@ export async function scaffoldProject(options: ScaffoldOptions): Promise<Scaffol
     test: "trelon generate && vitest run",
     "test:watch": "vitest",
   };
+  const usesExplicitNitro = preset !== undefined && framework.group === "fullstack";
   const host = getHost(scaffold.host);
   const dependencies = [...framework.dependencies, ...(host?.dependencies ?? [])];
   const devDependencies = [
     ...framework.devDependencies,
     "vitest",
-    ...(preset ? ["nitro"] : []),
+    ...(usesExplicitNitro ? ["nitro"] : []),
     ...(host?.devDependencies ?? []),
   ];
 
@@ -150,14 +151,16 @@ export async function scaffoldProject(options: ScaffoldOptions): Promise<Scaffol
     await trackedWrite("package.json", packageJsonTemplate(options.projectName, scripts));
     await trackedWrite("tsconfig.json", tsconfigTemplate());
     await trackedWrite(".gitignore", gitignoreTemplate());
-    await trackedWrite("vite.config.ts", viteConfigTemplate());
+    await trackedWrite("vite.config.ts", viteConfigTemplate(preset, DEFAULT_NITRO_PRESET));
   } else {
     await mergeScripts(root, scripts);
   }
 
-  if (preset) {
+  if (usesExplicitNitro) {
     await trackedWrite("nitro.config.ts", nitroConfigTemplate(preset));
-    if (!isApiOnly) await ignoreNitroOutput(root);
+  }
+  if (preset && !isApiOnly) {
+    await ignoreNitroOutput(root);
   }
 
   const layer = framework.layer(scaffold);

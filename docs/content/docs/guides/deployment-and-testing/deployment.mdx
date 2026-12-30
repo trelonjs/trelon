@@ -47,13 +47,14 @@ Available prompt choices are `node-server`, `cloudflare-module`, `vercel`, `netl
 
 ## 3. Configuring a Nitro Preset
 
-Set the preset in `nitro.config.ts`:
+Pass the preset directly to `trelon()` in `vite.config.ts`:
 
-```ts title="nitro.config.ts"
-import { defineConfig } from "nitro/config";
+```ts title="vite.config.ts"
+import { defineConfig } from "vite";
+import { trelon } from "@trelon/plugin/vite";
 
 export default defineConfig({
-  preset: "node-server",
+  plugins: [trelon({ nitro: { preset: "node-server" } })],
 });
 ```
 
@@ -62,6 +63,8 @@ Or override it per build without touching the config:
 ```bash
 NITRO_PRESET=cloudflare-module pnpm build
 ```
+
+If you install `nitro` explicitly or use `@trelon/plugin/nitro`, you can configure `nitro.config.ts` instead.
 
 ---
 

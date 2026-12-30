@@ -28,13 +28,16 @@ stays in pure codegen mode.
 
 ## 2. Presets
 
-```ts title="nitro.config.ts"
-import { defineConfig } from "nitro/config";
+```ts title="vite.config.ts"
+import { trelon } from "@trelon/plugin/vite";
+import { defineConfig } from "vite";
 
-export default defineConfig({ preset: "node-server" });
+export default defineConfig({ plugins: [trelon({ nitro: { preset: "node-server" } })] });
 ```
 
-Override per build without editing the file: `NITRO_PRESET=cloudflare-module pnpm build`.
+Override per build without editing the file: `NITRO_PRESET=cloudflare-module pnpm build`. If you
+install `nitro` explicitly or use `@trelon/plugin/nitro`, you can configure `nitro.config.ts`
+instead.
 
 | Preset              | Target                                       | Output                     | Run / deploy                           |
 | :------------------ | :------------------------------------------- | :------------------------- | :------------------------------------- |

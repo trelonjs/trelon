@@ -65,20 +65,6 @@ describe("E2E Scaffolding Engine, Build, and Request Serving", { timeout: 30000 
     }
   }
 
-  // The scaffolder adds an explicit Nitro plugin; this test exercises @trelon/plugin/vite's built-in Nitro directly.
-  function usePluginOnlyViteConfig(projectDir: string): void {
-    writeFileSync(
-      join(projectDir, "vite.config.ts"),
-      [
-        'import { defineConfig } from "vite";',
-        'import { trelon } from "@trelon/plugin/vite";',
-        "",
-        "export default defineConfig({ plugins: [trelon()] });",
-        "",
-      ].join("\n"),
-    );
-  }
-
   async function expectGeneratedApp(projectDir: string): Promise<void> {
     const manifestPath = join(projectDir, "src", ".trelon", "routes.gen.ts");
     const entryOutPath = join(projectDir, ".output", "server", "index.mjs");
@@ -148,7 +134,6 @@ describe("E2E Scaffolding Engine, Build, and Request Serving", { timeout: 30000 
     });
 
     setupLocalWorkspaceLinks(projectDir);
-    usePluginOnlyViteConfig(projectDir);
 
     const pkgJsonPath = join(projectDir, "package.json");
     const pkg = JSON.parse(readFileSync(pkgJsonPath, "utf-8"));
@@ -159,7 +144,7 @@ describe("E2E Scaffolding Engine, Build, and Request Serving", { timeout: 30000 
       "@trelon/cli": `link:${resolve(monorepoRoot, "packages/cli")}`,
       "@trelon/plugin": `link:${resolve(monorepoRoot, "packages/plugin")}`,
       typescript: "~6.0.3",
-      vite: "^8.4.4",
+      vite: "^8.4.6",
     };
     writeFileSync(pkgJsonPath, JSON.stringify(pkg, null, 2));
 

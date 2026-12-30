@@ -2,7 +2,7 @@
 name: trelon
 description: Builds and migrates type-safe REST APIs with Trelon. Use when scaffolding a Trelon project, planning a route tree or resourceful REST URLs, deciding where a guard or pre-check belongs, adding routes, layouts, pathless groups, breakout routes or middleware, validating schemas and response contracts, streaming replies or SSE, connecting typed RPC clients, wiring TanStack Query, documenting APIs with OpenAPI/Scalar, exposing routes as MCP tools, testing in-process, integrating with Next.js, TanStack Start, React Router, Nuxt, SvelteKit, Vite, or Express/Fastify/Hono/Elysia hosts, deploying with Nitro, or migrating existing APIs.
 license: ISC
-compatibility: node >=22.0.0
+compatibility: node >=22.22.0
 ---
 
 # Trelon

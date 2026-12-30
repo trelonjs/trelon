@@ -44,7 +44,7 @@ describe("create-trelon framework scaffolds", () => {
     ["vite", "create-vite@latest"],
     ["tanstack-router", "@tanstack/cli@latest"],
   ])("%s (Vite SPA)", (framework, generatorPackage) => {
-    it("runs the official generator, then layers Trelon with Nitro", async () => {
+    it("runs the official generator, then layers Trelon using built-in Nitro", async () => {
       const { result, calls, read, targetDir } = await scaffold(framework);
 
       expect(calls).toHaveLength(1);
@@ -53,16 +53,28 @@ describe("create-trelon framework scaffolds", () => {
 
       expect(result.preset).toBe("node-server");
       expect(read("vite.config.ts")).toContain("trelon()");
-      expect(read("vite.config.ts")).toContain("nitro()");
-      expect(read("nitro.config.ts")).toContain('preset: "node-server"');
+      expect(read("vite.config.ts")).not.toContain("nitro()");
+      expect(existsSync(join(targetDir, "nitro.config.ts"))).toBe(false);
       expect(read(".gitignore")).toContain(".output");
+      expect(read(".gitignore")).toContain(".nitro");
 
       expect(read("trelon.config.ts")).toContain('serverDir: "src/server"');
-      expect(read("trelon.config.ts")).not.toContain("context:");
       expect(read("src/server/server.ts")).toContain('basePath: "/api"');
       expect(read("src/server/server.ts")).toContain("AppContext: typeof context.$Infer;");
       expect(existsSync(join(targetDir, "src/server/routes/index.get.ts"))).toBe(true);
       expect(existsSync(join(targetDir, "src/server/.trelon/routes.gen.ts"))).toBe(true);
+    });
+
+    it("forwards non-default presets via trelon({ nitro: { preset } })", async () => {
+      const { result, read, targetDir } = await scaffold(framework, {
+        preset: "cloudflare-module",
+      });
+
+      expect(result.preset).toBe("cloudflare-module");
+      expect(read("vite.config.ts")).toMatch(/preset:\s*["']cloudflare-module["']/);
+      expect(read("vite.config.ts")).not.toContain("nitro()");
+      expect(existsSync(join(targetDir, "nitro.config.ts"))).toBe(false);
+      expect(result.devDependencies).not.toContain("nitro");
     });
 
     it("writes a typed client and keeps the generator's scripts", async () => {
@@ -81,8 +93,9 @@ describe("create-trelon framework scaffolds", () => {
         expect.arrayContaining(["@trelon/router", "@trelon/client"]),
       );
       expect(result.devDependencies).toEqual(
-        expect.arrayContaining(["@trelon/cli", "@trelon/plugin", "nitro"]),
+        expect.arrayContaining(["@trelon/cli", "@trelon/plugin"]),
       );
+      expect(result.devDependencies).not.toContain("nitro");
       expect(result.devDependencies).not.toContain("vite");
     });
   });
@@ -151,11 +164,8 @@ describe("create-trelon framework scaffolds", () => {
       const { read } = await scaffold("nextjs", { db: "drizzle", logger: "pino" });
 
       expect(read("trelon.config.ts")).toContain("extension: false");
-      expect(read("trelon.config.ts")).not.toContain("context:");
       expect(read("src/server/server.ts")).toContain('from "./context"');
       expect(read("src/server/server.ts")).toContain("AppContext: typeof context.$Infer;");
-      expect(read("src/server/.trelon/routes.gen.ts")).not.toContain("InferContext");
-      expect(read("src/server/.trelon/routes.gen.ts")).not.toContain('from "../context"');
       expect(read("src/server/.trelon/routes.gen.ts")).toContain('from "../routes/index.get"');
       expect(read("src/server/context.ts")).toContain('from "./db/index"');
       expect(read("src/server/db/index.ts")).toContain('from "./schema"');

@@ -223,14 +223,14 @@ on top.
 
 ---
 
-## 2. Adding Nitro for Multi-Cloud Deployment
+## 2. Configuring Nitro Presets (or Explicit Nitro)
 
 `@trelon/plugin/vite` already wraps **Nitro 3** (`nitro/vite`) internally with `standalone: true`
 (bypassing H3 and rou3 while preserving Nitro presets, polyfills, shutdown hooks, cron runners,
-`#nitro/virtual/public-assets`, and `#trelon/virtual/html-template`). Pass preset overrides via
-`trelon({ nitro: { preset: "..." } })`, or install Nitro explicitly to use `nitro.config.ts` /
-`@trelon/plugin/nitro` directly. Set `standalone: false` to register a `basePath`-scoped Nitro
-middleware handler instead.
+`#nitro/virtual/public-assets`, and `#trelon/virtual/html-template`). Pass preset overrides directly
+via `trelon({ nitro: { preset: "..." } })` or `NITRO_PRESET=... pnpm build`.
+
+If you want to manage `nitro.config.ts` or `@trelon/plugin/nitro` directly, install Nitro explicitly:
 
 <Steps>
   <Step>
@@ -245,7 +245,7 @@ middleware handler instead.
   </Step>
 
   <Step>
-    ### Chain the Nitro plugin
+    ### Chain the Nitro plugin (optional)
 
     ```ts title="vite.config.ts"
     import { defineConfig } from "vite";
@@ -257,8 +257,10 @@ middleware handler instead.
     });
     ```
 
-    Order matters: `trelon()` must come before `nitro()` so Nitro receives the compiled app as its
-    handler.
+    Plugin order does not matter: Trelon automatically deduplicates its internal Nitro instance and
+    forwards `options.nitro` to your explicit `nitro()` plugin in either order. Set
+    `standalone: false` on `trelon()` to register a `basePath`-scoped Nitro middleware handler
+    instead (`#trelon/virtual/html-template` is standalone-only).
 
   </Step>
 

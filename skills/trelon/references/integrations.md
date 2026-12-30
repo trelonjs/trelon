@@ -211,7 +211,7 @@ export default defineConfig({
 });
 ```
 
-Trelon reads `basePath` from `defineTrelon(..., { basePath })` (`TRELON_BASE_PATH`) automatically. By default (`standalone: true`), it overrides `#nitro/virtual/app` and `#nitro/virtual/routing` to bypass H3 and rou3 while preserving Nitro presets, polyfills, shutdown hooks, and cron runners. Set `standalone: false` to register a `basePath`-scoped Nitro middleware handler instead.
+Trelon reads `basePath` from `defineTrelon(..., { basePath })` (`TRELON_BASE_PATH`) automatically. By default (`standalone: true`), it overrides `#nitro/virtual/app` and `#nitro/virtual/routing` to bypass H3 and rou3 while preserving Nitro presets, polyfills, shutdown hooks, cron runners, and `#trelon/virtual/html-template`. Set `standalone: false` to register a `basePath`-scoped Nitro middleware handler instead (`#trelon/virtual/html-template` is not registered when `standalone: false`).
 
 ---
 
