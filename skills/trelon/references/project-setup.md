@@ -50,7 +50,7 @@ that matters if a scaffold must be reproducible.
 ```text
 my-api/
 ├── trelon.config.ts        # serverDir / routesDir / outputDir / server
-├── vite.config.ts           # trelon() (built-in Nitro 3; preset overrides go in trelon({ nitro }))
+├── vite.config.ts           # trelon() (optional preset via trelon({ nitro: { preset } }))
 ├── tsconfig.json
 └── src/
     ├── server.ts            # export default defineTrelon(routeManifest, { context }) + AppContext augmentation
@@ -93,19 +93,11 @@ import { defineConfig } from "vite";
 export default defineConfig({ plugins: [trelon()] });
 ```
 
-Two modes. **Standalone (default):** plain `trelon()` wraps Nitro 3 internally (default preset
-`node-server`, so no option needed); pass other targets via
-`trelon({ nitro: { preset: "cloudflare-module" } })` (no separate `nitro.config.ts` or `nitro()`
-plugin needed). An inline `preset` takes precedence over `NITRO_PRESET`, so to override per build
-via the environment omit the inline preset or use
-`trelon({ nitro: { preset: process.env.NITRO_PRESET ?? "node-server" } })`.
-**Hybrid Nitro (codegen-only):** if you install `nitro` explicitly and add `nitro()` to
-`vite.config.ts` (in either order), `trelon()` yields server ownership to it and does not
-forward its `nitro` option; set the preset in `nitro.config.ts`. Without `index.html`,
-`mode: "codegen"`, a meta-framework, or an existing `environments.ssr` input, `src/server.ts`
-(when it exists) auto-mounts as Nitro's `environments.ssr` service so Nitro routes match first
-and unmatched requests fall through to Trelon. Otherwise mount `app.fetch(request)` in
-`server/routes/api/[...].ts`:
+Plain `trelon()` builds with Nitro for Node.js (`node-server`) — no `nitro.config.ts` needed.
+Pass another target via `trelon({ nitro: { preset: "cloudflare-module" } })`. Inline `preset`
+overrides `NITRO_PRESET`; omit it or read `process.env.NITRO_PRESET` to override per build.
+
+Only install `nitro` and add `nitro()` if you need your own `nitro.config.ts` or Nitro routes:
 
 ```ts title="vite.config.ts"
 import { trelon } from "@trelon/plugin/vite";
@@ -114,6 +106,9 @@ import { defineConfig } from "vite";
 
 export default defineConfig({ plugins: [trelon(), nitro()] });
 ```
+
+With explicit `nitro()`, configure the preset in `nitro.config.ts`. API-only apps auto-mount
+`src/server.ts`; apps with `index.html` mount `app.fetch(request)` in `server/routes/api/[...].ts`.
 
 A minimal `tsconfig.json` — the `.trelon` glob is mandatory, or `ctx` and `state` degrade to `{}`:
 
@@ -155,10 +150,8 @@ typechecking, and do it in a `pretypecheck` hook so nobody can forget:
 }
 ```
 
-The CI gate for this repo's shape is `trelon generate && tsc --noEmit && vitest run`. Because
-`@trelon/plugin/vite` wraps Nitro 3 internally, `vite build` emits `.output/server/index.mjs` (run
-with `node .output/server/index.mjs`, or `bun .output/server/index.mjs` with
-`trelon({ nitro: { preset: "bun" } })`).
+The CI gate is `trelon generate && tsc --noEmit && vitest run`. `vite build` outputs
+`.output/server/index.mjs` (run with `node`, or `bun` when using `preset: "bun"`).
 
 ---
 

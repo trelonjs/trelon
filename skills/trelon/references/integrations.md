@@ -6,9 +6,8 @@ Nuxt, SvelteKit, Vite SPA) or in front of an existing Express, Fastify, Hono, or
 Two shapes, one rule:
 
 - **Inside a fullstack framework**: Trelon owns a URL prefix (`basePath: "/api"`) and the framework
-  forwards that prefix to `app.fetch(request)`. `@trelon/plugin/vite` auto-detects meta-frameworks
-  (or pass `mode: "codegen"`) and stays in pure codegen mode without touching dev, SSR, build,
-  preview, or Nitro.
+  forwards that prefix to `app.fetch(request)`. `@trelon/plugin/vite` detects fullstack frameworks
+  and explicit `nitro()` automatically (or pass `mode: "codegen"`).
 - **In front of an existing server**: Trelon answers the routes it knows and forwards everything else to
   the host, so you can migrate endpoint by endpoint.
 
@@ -190,18 +189,16 @@ export default defineConfig({
 });
 ```
 
-`vite build` emits `.output/public/` and `.output/server/index.mjs` (standalone mode: Trelon
-wraps Nitro 3 internally, bypassing H3 and rou3, with automatic SPA fallback for `index.html`).
-Start in production with:
+`vite build` emits `.output/public/` and `.output/server/index.mjs` with automatic SPA fallback for
+`index.html`. Start in production with:
 
 ```bash
 node .output/server/index.mjs
 ```
 
-Pass Nitro overrides in standalone mode via `trelon({ nitro: { preset: "bun" } })`. Adding an
-explicit `nitro()` plugin instead switches `trelon()` to codegen-only mode (it is not forwarded
-your options and does not activate internal Nitro), so your Nitro owns the server and you mount
-`app.fetch(request)` in `server/routes/api/[...].ts`:
+Set preset overrides via `trelon({ nitro: { preset: "bun" } })`. If you add an explicit `nitro()`
+plugin, set the preset in `nitro.config.ts` and mount `app.fetch(request)` in
+`server/routes/api/[...].ts`:
 
 ```ts title="vite.config.ts"
 import { trelon } from "@trelon/plugin/vite";
@@ -214,7 +211,8 @@ export default defineConfig({
 });
 ```
 
-Trelon reads `basePath` from `defineTrelon(..., { basePath })` (`TRELON_BASE_PATH`) automatically. In standalone mode (the default, plain `trelon()`), it overrides `#nitro/virtual/app` and `#nitro/virtual/routing` to bypass H3 and rou3 while preserving Nitro presets, polyfills, shutdown hooks, cron runners, and `#trelon/virtual/html-template`. In codegen-only mode — auto-detected from an explicit `nitro()` or a fullstack plugin (`tanstack-start`, `react-router`, `vite-plugin-sveltekit`, `nuxt:`, `astro:`, `solid-start`), from `build.ssr`, or via `mode: "codegen"` — it never activates internal Nitro. With an explicit `nitro()` and no `index.html`, meta-framework, `mode: "codegen"`, or existing `environments.ssr` input, it auto-registers `src/server.ts` (your configured `server` entry, when it exists) as Nitro's `environments.ssr` service; otherwise (including Vite SPA with `index.html` and TanStack Start's `src/routes/api/$.tsx`), it stays pure codegen + watcher + HMR and the external Nitro/framework owns the mount.
+Trelon reads `basePath` from `defineTrelon(..., { basePath })` automatically. With `spa: false`,
+unmatched requests return real `404` responses instead of `index.html`.
 
 ---
 

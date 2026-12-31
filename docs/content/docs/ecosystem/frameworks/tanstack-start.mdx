@@ -60,7 +60,7 @@ export const Route = createFileRoute("/api/$")({
 });
 ```
 
-`@trelon/plugin/vite` automatically detects TanStack Start (or pass `mode: "codegen"` explicitly) and stays in pure codegen mode — it generates `routes.gen.ts` without interfering with TanStack Start's dev server, SSR, build, preview, or Nitro setup. `src/routes/api/$.tsx` forwards every HTTP verb under `/api` straight to `app.fetch(request)`.
+`@trelon/plugin/vite` detects TanStack Start automatically and leaves dev, SSR, and builds to it. `src/routes/api/$.tsx` forwards every HTTP verb under `/api` straight to `app.fetch(request)`.
 
 ---
 

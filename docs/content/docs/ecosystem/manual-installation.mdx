@@ -1,6 +1,6 @@
 ---
 title: Manual Installation
-description: "Add Trelon to an existing project by hand: install the packages, wire the Vite plugin, configure TypeScript, and run your first route."
+description: "Add Trelon to an existing project: install the packages, configure Vite and TypeScript, and write your first route."
 icon: PackagePlus
 ---
 
@@ -9,25 +9,15 @@ import { Step, Steps } from "fumadocs-ui/components/steps";
 import { Callout } from "fumadocs-ui/components/callout";
 import { Card, Cards } from "fumadocs-ui/components/card";
 
-The [Quickstart](/docs/tutorials/quickstart) uses `create-trelon` to generate a project. Use this page
-when you already have a codebase and want to add Trelon to it, or when you want to understand every
-file the scaffolder writes.
-
-Trelon is a Vite plugin at its core. It turns a `src/routes/` directory into a generated manifest,
-which compiles into a standard Hono app. Nitro and the fullstack framework plugins are optional layers
-on top.
+Use this guide when adding Trelon to an existing codebase instead of scaffolding with [Quickstart](/docs/tutorials/quickstart).
 
 ---
 
-## 1. Core Installation
+## Setup
 
 <Steps>
   <Step>
-    ### Install dependencies
-
-    You need the router at runtime, the Vite plugin and CLI at build time, and a Standard Schema
-    validator of your choice. `hono` comes in as a dependency of `@trelon/router` — you do not
-    install it directly.
+    ### Install packages
 
     <Tabs items={["pnpm", "npm", "bun", "yarn"]} groupId="package-manager">
       <Tab value="pnpm">
@@ -56,16 +46,14 @@ on top.
       </Tab>
     </Tabs>
 
-    Add `@trelon/client` too if a frontend in the same repo will call this API with the typed client.
+    Add `@trelon/client` if a frontend in the same project will call your API. `hono` is installed automatically with `@trelon/router`.
 
   </Step>
 
   <Step>
-    ### Configure `package.json`
+    ### Update `package.json`
 
-    `type: "module"` is required: the generated manifest uses ESM and the runtime is ESM-only. The
-    `pretypecheck` hook regenerates the manifest so a clean checkout typechecks without starting the
-    dev server first.
+    Trelon is ESM-only, so set `"type": "module"`:
 
     ```json title="package.json"
     {
@@ -80,16 +68,14 @@ on top.
     }
     ```
 
-    The `start` script runs `.output/server/index.mjs` emitted by `@trelon/plugin/vite`'s internal Nitro 3 build (or `bun .output/server/index.mjs` with `trelon({ nitro: { preset: "bun" } })`). Static assets and SPA `index.html` fallback are served automatically when `index.html` exists (unless `spa: false` or an Inertia plugin is detected). If you deploy through a fullstack framework instead, that framework owns the entry point and `start` is unnecessary.
+    `pretypecheck` generates the route manifest so CI and fresh checkouts typecheck cleanly.
 
   </Step>
 
   <Step>
     ### Configure TypeScript
 
-    The generated manifest augments `@trelon/router` ambiently. That only works when the generated
-    file is part of your TypeScript program, so `src/.trelon/**/*` must be included — either
-    explicitly, or via a `src/**/*` glob that covers it.
+    Make sure `src/.trelon/**/*` is included so TypeScript picks up your generated route types:
 
     ```json title="tsconfig.json"
     {
@@ -106,16 +92,10 @@ on top.
     }
     ```
 
-    <Callout type="warn" title="A narrow include silently breaks type inference">
-      If `routes.gen.ts` falls outside `include`, `ctx` and `state` degrade to `{}` and every
-      `ctx.db` or `state.user` access becomes `Property does not exist on type '{}'`. See
-      [Troubleshooting](/docs/reference/troubleshooting).
-    </Callout>
-
   </Step>
 
   <Step>
-    ### Configure `vite.config.ts`
+    ### Configure Vite
 
     ```ts title="vite.config.ts"
     import { defineConfig } from "vite";
@@ -126,16 +106,12 @@ on top.
     });
     ```
 
-    In dev the plugin watches `src/routes/` and serves `src/server.ts` through internal Nitro 3. In
-    build it emits `.output/server/index.mjs` (plus `.output/public/` for client assets).
+    If your project has an `index.html`, Vite builds your frontend alongside the API and serves it automatically in production.
 
   </Step>
 
   <Step>
     ### Create `trelon.config.ts`
-
-    This file tells the CLI and the bundler plugins where your code lives, so route discovery behaves
-    identically in dev, build, and CI.
 
     ```ts title="trelon.config.ts"
     import { defineConfig } from "@trelon/cli";
@@ -148,34 +124,21 @@ on top.
     });
     ```
 
-    If your API lives somewhere else, change `serverDir` here rather than in plugin options. See
-    [@trelon/cli](/docs/reference/cli) for the full option list.
+    See [@trelon/cli](/docs/reference/cli) for all options.
 
   </Step>
 
   <Step>
-    ### Create the context
+    ### Create your context and server entry
 
     ```ts title="src/context.ts"
     import { createContext } from "@trelon/router";
 
     export const context = createContext({
-      boot: () => ({
-        logger: console,
-      }),
-      request: () => ({
-        requestId: crypto.randomUUID(),
-      }),
+      boot: () => ({ logger: console }),
+      request: () => ({ requestId: crypto.randomUUID() }),
     });
     ```
-
-    `boot` runs once at startup and holds long-lived singletons. `request` runs per request and holds
-    request-scoped metadata.
-
-  </Step>
-
-  <Step>
-    ### Create the server entry
 
     ```ts title="src/server.ts"
     import { defineTrelon } from "@trelon/router/server";
@@ -192,9 +155,6 @@ on top.
     export default defineTrelon(routeManifest, { context });
     ```
 
-    This file default-exports the compiled Trelon app. Mount runtime plugins (`plugins`), `basePath`,
-    `onError`, `notFound`, or host pass-through composition directly here.
-
   </Step>
 
   <Step>
@@ -209,116 +169,74 @@ on top.
     });
     ```
 
-    Start the dev server and the manifest is generated on the fly:
+    Start the dev server and hit the route:
 
     ```bash
     pnpm dev
     curl http://localhost:5173/
     ```
 
-    Run `pnpm exec trelon generate` once if your editor needs the manifest before `pnpm dev` starts.
-
   </Step>
 </Steps>
 
 ---
 
-## 2. Configuring Nitro Presets (Standalone vs. Explicit Nitro)
+## Deploying to Another Runtime
 
-`@trelon/plugin/vite` has two modes. **Standalone (default):** `plugins: [trelon()]` wraps
-**Nitro 3** (`nitro/vite`) internally, bypassing H3 and rou3 while preserving Nitro presets,
-polyfills, shutdown hooks, cron runners, `#nitro/virtual/public-assets`, and
-`#trelon/virtual/html-template`. The default `node-server` preset needs no option — plain
-`trelon()` is the minimal config. For another target, pass the preset directly via
-`trelon({ nitro: { preset: "..." } })`. An inline `preset` there takes precedence over
-`NITRO_PRESET`, so to override per build omit the inline preset or use
-`trelon({ nitro: { preset: process.env.NITRO_PRESET ?? "node-server" } })`.
+By default, `trelon()` builds for Node.js (`node-server`). Pass a [Nitro preset](/docs/guides/deployment-and-testing/deployment) to target another platform:
 
-**Hybrid Nitro (codegen-only):** adding an explicit `nitro()` plugin (or a fullstack
-meta-framework plugin) disables Trelon's internal Nitro and stops forwarding the `nitro` option —
-your Nitro instance owns the server and you configure its preset in `nitro.config.ts`. For
-API/host apps with no `index.html`, no meta-framework, no `mode: "codegen"`, and no existing
-`environments.ssr` input, Trelon auto-registers `src/server.ts` (when it exists) as Nitro's
-`environments.ssr` service so Nitro routes match first and unmatched requests fall through to
-Trelon automatically. Otherwise (for example with `index.html`, or when you keep `server.ts`
-out of `environments.ssr`), Trelon stays pure codegen + watcher + HMR and you mount
-`app.fetch(request)` on an API route such as `server/routes/api/[...].ts`.
+```ts title="vite.config.ts"
+import { defineConfig } from "vite";
+import { trelon } from "@trelon/plugin/vite";
 
-If you want to manage `nitro.config.ts` or `@trelon/plugin/nitro` directly, install Nitro explicitly:
-
-<Steps>
-  <Step>
-    ### Install Nitro
-
-    ```bash
-    pnpm add -D nitro
-    ```
-
-    The full preset list and per-platform recipes are in [Deployment](/docs/guides/deployment-and-testing/deployment).
-
-  </Step>
-
-  <Step>
-    ### Chain the Nitro plugin (optional)
-
-    ```ts title="vite.config.ts"
-    import { defineConfig } from "vite";
-    import { nitro } from "nitro/vite";
-    import { trelon } from "@trelon/plugin/vite";
-
-    export default defineConfig({
-      plugins: [trelon(), nitro()],
-    });
-    ```
-
-    With an explicit `nitro()` present, `trelon()` yields server ownership to it (in either plugin
-    order) and does not forward its `nitro` option. If you have no `index.html` and no existing
-    `environments.ssr` input, `src/server.ts` is auto-registered as Nitro's `environments.ssr`
-    service (no catch-all needed). With `index.html`, `mode: "codegen"`, or no `src/server.ts`,
-    mount the Trelon app on a Nitro API route explicitly:
-
-    ```ts title="server/routes/api/[...].ts"
-    import { defineHandler } from "nitro";
-
-    import app from "../../../src/server";
-
-    export default defineHandler((event) => app.fetch(event.req));
-    ```
-
-  </Step>
-
-  <Step>
-    ### Choose a preset
-
-    ```ts title="nitro.config.ts"
-    import { defineConfig } from "nitro/config";
-
-    export default defineConfig({
-      preset: "cloudflare-module",
-    });
-    ```
-
-    This preset lives on your explicit Nitro instance (in codegen-only mode Trelon does not forward its `nitro` option to it). You can also override per build without editing the file: `NITRO_PRESET=node-server pnpm build`.
-
-  </Step>
-</Steps>
+export default defineConfig({
+  plugins: [trelon({ nitro: { preset: "cloudflare-module" } })],
+});
+```
 
 ---
 
-## 3. Replacing an Existing Server
+## Using Your Own Nitro Config
 
-If you already have an Express, Fastify, Hono, or Elysia app, you do not need to migrate it in one go.
-Compose your existing server inside `src/server.ts` so requests under `/api` go to Trelon and
-everything else falls through to your host app. For Node HTTP hosts (Express, Fastify), wrap the host
-with `toFetchHandler()` from `srvx/node`.
+You don't need to install `nitro` for standard Trelon apps. If you want your own `nitro.config.ts` and Nitro server routes, install Nitro and add it alongside `trelon()`:
 
-The incremental migration playbook, including an Express-to-Trelon concept table, is in
-[Host Pass-Through](/docs/ecosystem/host-passthrough-migration).
+```bash
+pnpm add -D nitro
+```
 
-<Callout type="info" title="Node hosts cannot target edge runtimes">
-  Express and Fastify depend on Node HTTP APIs and will not run on `cloudflare-module`. Use
-  `node-server`, or a Fetch-native host, for edge targets.
-</Callout>
+```ts title="vite.config.ts"
+import { defineConfig } from "vite";
+import { nitro } from "nitro/vite";
+import { trelon } from "@trelon/plugin/vite";
+
+export default defineConfig({
+  plugins: [trelon(), nitro()],
+});
+```
+
+```ts title="nitro.config.ts"
+import { defineConfig } from "nitro/config";
+
+export default defineConfig({
+  preset: "cloudflare-module",
+});
+```
+
+For API-only apps, your `src/server.ts` is wired up automatically — Nitro routes match first and unmatched requests fall through to Trelon. If your app also has an `index.html`, mount Trelon on a Nitro API route instead:
+
+```ts title="server/routes/api/[...].ts"
+import { defineHandler } from "nitro";
+
+import app from "../../../src/server";
+
+export default defineHandler((event) => app.fetch(event.req));
+```
+
+---
+
+## Adding to an Existing Server
+
+Already running Express, Fastify, Hono, or Elysia? Compose it inside `src/server.ts` and migrate one route at a time. See [Host Pass-Through](/docs/ecosystem/host-passthrough-migration).
 
 ---
 
@@ -328,16 +246,16 @@ The incremental migration playbook, including an Express-to-Trelon concept table
   <Card
     title="Routing"
     href="/docs/guides/getting-started/routing"
-    description="File naming, verb suffixes, dynamic params, and multi-method routes."
+    description="File naming, verbs, dynamic params, and multi-method routes."
   />
   <Card
-    title="Config Reference"
+    title="Configuration"
     href="/docs/reference/cli"
-    description="Every trelon.config.ts option plus the CI typecheck workflow."
+    description="Every trelon.config.ts option and CI typecheck setup."
   />
   <Card
     title="Deployment"
     href="/docs/guides/deployment-and-testing/deployment"
-    description="Nitro presets and platform recipes for every supported runtime."
+    description="Presets and platform recipes for Node, Bun, Cloudflare, Vercel, and AWS."
   />
 </Cards>
