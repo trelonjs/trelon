@@ -1,5 +1,14 @@
 # @trelon/openapi
 
+## 0.6.2
+
+### Patch Changes
+
+- 7c04623: Raise minimum supported Node.js engine version (`engines.node`) to `>=22.22.0` to align with Nitro 3.
+- Updated dependencies [7c04623]
+  - @trelon/router@0.6.2
+  - @trelon/cli@0.6.2
+
 ## 0.6.1
 
 ### Patch Changes
