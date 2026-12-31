@@ -81,6 +81,8 @@ export interface ResolvedScaffold extends ScaffoldContext {
   template: string | undefined;
   /** Absent when the framework deploys through its own adapter, so no Nitro is installed. */
   preset: DeployPreset | undefined;
+  /** True when the caller explicitly passed a preset rather than relying on the default. */
+  presetExplicit: boolean;
   host: HostId;
   /** Project-relative directory that holds `server.ts`, `context.ts`, `routes/`, and add-on files. */
   serverDir: string;

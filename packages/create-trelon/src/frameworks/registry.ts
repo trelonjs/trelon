@@ -20,7 +20,9 @@ function viteConfigPatch(
 ): ConfigPatch {
   const nitro = Boolean(options.explicitNitro && scaffold.preset !== undefined);
   const presetOption =
-    !nitro && scaffold.preset && scaffold.preset !== DEFAULT_NITRO_PRESET
+    !nitro &&
+    scaffold.preset &&
+    (scaffold.presetExplicit || scaffold.preset !== DEFAULT_NITRO_PRESET)
       ? { nitro: { preset: scaffold.preset } }
       : undefined;
   const trelonOptions =

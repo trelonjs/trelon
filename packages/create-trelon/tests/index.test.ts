@@ -95,7 +95,7 @@ describe("create-trelon API-only scaffolds", () => {
     expect(readJson(join(targetDir, "package.json")).scripts.start).toBeUndefined();
   });
 
-  it("emits minimal trelon() for an explicit default node-server preset", async () => {
+  it("preserves an explicit node-server preset in vite.config.ts", async () => {
     const targetDir = join(tempDir, "explicit-default-preset-app");
     const result = await scaffoldProject({
       projectName: "explicit-default-preset-app",
@@ -105,8 +105,7 @@ describe("create-trelon API-only scaffolds", () => {
     });
 
     const viteConfig = readFileSync(join(targetDir, "vite.config.ts"), "utf-8");
-    expect(viteConfig).toContain("plugins: [trelon()]");
-    expect(viteConfig).not.toContain("preset:");
+    expect(viteConfig).toContain('trelon({ nitro: { preset: "node-server" } })');
     expect(viteConfig).not.toContain("nitro()");
     expect(existsSync(join(targetDir, "nitro.config.ts"))).toBe(false);
     expect(result.devDependencies).not.toContain("nitro");
@@ -196,7 +195,7 @@ describe("create-trelon API-only scaffolds", () => {
 
     expect(existsSync(join(targetDir, "package.json"))).toBe(true);
     expect(readFileSync(join(targetDir, "vite.config.ts"), "utf-8")).toContain(
-      "plugins: [trelon()]",
+      'plugins: [trelon({ nitro: { preset: "node-server" } })]',
     );
     expect(existsSync(join(targetDir, "nitro.config.ts"))).toBe(false);
     expect(readJson(join(targetDir, "package.json")).name).toBe("cli-app");

@@ -23,6 +23,17 @@ export interface TrelonVitePluginOptions extends TrelonPluginOptions {
 }
 
 const WATCH_EVENTS = ["add", "unlink", "change", "addDir", "unlinkDir"] as const;
+const SSR_ENTRY_DIRS = ["app", "src", ""] as const;
+const SSR_ENTRY_EXTENSIONS = [".ts", ".js", ".mts", ".mjs", ".tsx", ".jsx"] as const;
+
+function hasDiscoveredSsrEntry(root: string): boolean {
+  for (const dir of SSR_ENTRY_DIRS) {
+    for (const ext of SSR_ENTRY_EXTENSIONS) {
+      if (existsSync(join(root, dir, `entry-server${ext}`))) return true;
+    }
+  }
+  return false;
+}
 
 function invalidateManifest(server: ViteDevServer, manifestFile: string): void {
   const resolved = resolve(manifestFile);
@@ -44,6 +55,7 @@ function invalidateManifest(server: ViteDevServer, manifestFile: string): void {
 async function resolveSsrServiceConfig(
   options: TrelonVitePluginOptions,
   siblings: SiblingPluginFlags,
+  viteRoot: string,
   hasIndexHtml: boolean,
   getSession: () => ManifestSession,
 ): Promise<UserConfig | undefined> {
@@ -52,7 +64,8 @@ async function resolveSsrServiceConfig(
     !siblings.hasExternalNitro ||
     siblings.hasMetaFramework ||
     siblings.hasSsrInput ||
-    hasIndexHtml
+    hasIndexHtml ||
+    hasDiscoveredSsrEntry(viteRoot)
   ) {
     return undefined;
   }
@@ -163,7 +176,7 @@ export function trelon(options: TrelonVitePluginOptions = {}): Plugin[] {
         const hasIndexHtml = existsSync(join(viteRoot, "index.html"));
 
         return codegenOnly
-          ? resolveSsrServiceConfig(options, siblings, hasIndexHtml, getSession)
+          ? resolveSsrServiceConfig(options, siblings, viteRoot, hasIndexHtml, getSession)
           : resolveManifestConfig(userConfig, hasIndexHtml, resolveSpaOption, getSession);
       },
     },

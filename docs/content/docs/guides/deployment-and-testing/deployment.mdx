@@ -43,9 +43,9 @@ export default defineConfig({
 | `bun`               | Bun                | `.output/server/index.mjs` | `bun .output/server/index.mjs`         |
 | `deno-server`       | Deno               | `.output/server/index.mjs` | `deno run -A .output/server/index.mjs` |
 | `cloudflare-module` | Cloudflare Workers | `.output/server/index.mjs` | `npx wrangler deploy`                  |
-| `vercel`            | Vercel             | `.output/`                 | `vercel deploy`                        |
+| `vercel`            | Vercel             | `.vercel/output`           | `vercel deploy`                        |
 | `aws-lambda`        | AWS Lambda         | `.output/server/index.mjs` | Zip / SAM / Serverless                 |
-| `netlify`           | Netlify            | `.output/`                 | `netlify deploy`                       |
+| `netlify`           | Netlify            | `.netlify/v1/functions`    | `netlify deploy`                       |
 
 ---
 

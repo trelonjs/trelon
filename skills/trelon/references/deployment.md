@@ -7,12 +7,12 @@ Trelon project inside a framework.
 
 ## Modes
 
-| Mode              | When                                  | Setup                                                                                                                                              |
-| :---------------- | :------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Standalone**    | API-only or Vite SPA (default)        | `plugins: [trelon()]` — emits `.output/server/index.mjs` (default preset: `node-server`)                                                           |
-| **Custom Nitro**  | User needs `nitro.config.ts` / routes | `plugins: [trelon(), nitro()]`; preset goes in `nitro.config.ts` (API-only auto-mounts; apps with `index.html` mount `server/routes/api/[...].ts`) |
-| **Nitro-only**    | Nitro project without Vite            | `nitro.config.ts` with `modules: [trelon()]` from `@trelon/plugin/nitro`                                                                           |
-| **Fullstack app** | Next.js, Nuxt, SvelteKit, RR, Start   | Framework owns dev/build/deploy; mount `app.fetch(request)` on its API route                                                                       |
+| Mode              | When                                  | Setup                                                                                                                                                                       |
+| :---------------- | :------------------------------------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Standalone**    | API-only or Vite SPA (default)        | `plugins: [trelon()]` — emits `.output/server/index.mjs` (default preset: `node-server`)                                                                                    |
+| **Custom Nitro**  | User needs `nitro.config.ts` / routes | `plugins: [trelon(), nitro()]`; set `serverDir: "server"` and preset in `nitro.config.ts` (API-only auto-mounts; apps with `index.html` mount `server/routes/api/[...].ts`) |
+| **Nitro-only**    | Nitro project without Vite            | `nitro.config.ts` with `modules: [trelon()]` from `@trelon/plugin/nitro`                                                                                                    |
+| **Fullstack app** | Next.js, Nuxt, SvelteKit, RR, Start   | Framework owns dev/build/deploy; mount `app.fetch(request)` on its API route                                                                                                |
 
 ---
 
@@ -42,9 +42,9 @@ in `nitro.config.ts`.
 | `bun`               | Bun                | `.output/server/index.mjs` | `bun .output/server/index.mjs`         |
 | `deno-server`       | Deno               | `.output/server/index.mjs` | `deno run -A .output/server/index.mjs` |
 | `cloudflare-module` | Cloudflare Workers | `.output/server/index.mjs` | `npx wrangler deploy`                  |
-| `vercel`            | Vercel             | `.output/`                 | `vercel deploy`                        |
+| `vercel`            | Vercel             | `.vercel/output`           | `vercel deploy`                        |
 | `aws-lambda`        | AWS Lambda         | `.output/server/index.mjs` | Handler: `index.handler`               |
-| `netlify`           | Netlify            | `.output/`                 | `netlify deploy`                       |
+| `netlify`           | Netlify            | `.netlify/v1/functions`    | `netlify deploy`                       |
 
 ---
 
@@ -102,7 +102,7 @@ Never add a standalone `nitro.config.ts` to fullstack framework projects.
 
 ## Verify
 
-1. `pnpm build` emits `.output/server/index.mjs` (or the framework's build output).
-2. `curl -i localhost:3000/health` returns `200`.
+1. `pnpm build` emits `.output/server/index.mjs` (or `.vercel/output` / `.netlify/v1/functions` / the framework's output).
+2. On Node, run `node .output/server/index.mjs` and confirm `curl -i localhost:3000/health` returns `200`.
 3. Unauthenticated `POST` to a protected route returns `401`.
 4. `NODE_ENV=production` is set in production.

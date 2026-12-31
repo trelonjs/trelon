@@ -115,11 +115,11 @@ export const docsOpenGraphDescriptions: Record<string, string> = {
   "ecosystem/scaffolding":
     "Every create-trelon flag: framework, template, deployment preset, host pass-through, validator, database, logger, and agent skill.",
   "ecosystem/manual-installation":
-    "Add Trelon to an existing project by hand: install the packages, wire the Vite plugin, configure TypeScript, and run your first route.",
+    "Add Trelon to an existing project: install the packages, configure Vite and TypeScript, and write your first route.",
   "ecosystem/host-passthrough-migration":
     "Adopt Trelon incrementally without rewriting your existing Express, Fastify, Hono, or Elysia backend using host pass-through.",
   "guides/deployment-and-testing/deployment":
-    "Run Trelon standalone or deploy across Node.js, Bun, Deno, Cloudflare Workers, Vercel, AWS Lambda, and Netlify using Nitro presets.",
+    "Build and deploy Trelon to Node.js, Bun, Deno, Cloudflare Workers, Vercel, AWS Lambda, and Netlify.",
   "guides/deployment-and-testing/testing":
     "Test Trelon routes with Vitest: call the compiled app in-process with app.request(), swap boot services with defineTrelon, and assert on validated input and response contracts.",
   "guides/api-design":
@@ -147,7 +147,7 @@ export const docsOpenGraphDescriptions: Record<string, string> = {
   "reference/client-api":
     "Complete API reference for @trelon/client: createClient options, fetch interop, formBody utilities, and end-to-end TypeScript types.",
   "reference/plugin":
-    "API reference for @trelon/plugin across Vite, Next.js, Nitro, Webpack, Rspack, Rollup, Rolldown, and Esbuild.",
+    "Configure Trelon across Vite, Next.js, Nitro, Webpack, Rspack, Rollup, Rolldown, and Esbuild.",
   "reference/openapi": "OpenAPI 3.1 generation and Scalar API reference for @trelon/openapi.",
   "reference/mcp":
     "Model Context Protocol (MCP) tool exposure and Streamable HTTP plugin for @trelon/mcp.",

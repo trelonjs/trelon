@@ -794,4 +794,35 @@ export default {
     );
     expect(spaCfg.environments.ssr?.build.rolldownOptions.input).toBeUndefined();
   });
+
+  it("preserves Nitro's discovered src/entry-server.ts when nitro() is explicit", async () => {
+    mkdirSync(join(tempDir, "server", "routes", "api"), { recursive: true });
+    writeFileSync(
+      join(tempDir, "src", "entry-server.ts"),
+      `export default {
+  fetch: (req: Request) => new Response("entry-server:" + new URL(req.url).pathname),
+};
+`,
+      "utf-8",
+    );
+
+    const builder = await createBuilder(
+      getViteConfig({
+        plugins: [
+          ...trelon({ cwd: tempDir }),
+          ...(nitro({ serverDir: "server" }) as unknown as Plugin[]),
+        ],
+      }),
+    );
+    await builder.buildApp();
+
+    const live = await startBuiltServer(join(tempDir, ".output", "server", "index.mjs"));
+    try {
+      const page = await fetch(`${live.baseUrl}/page`);
+      expect(page.status).toBe(200);
+      expect(await page.text()).toBe("entry-server:/page");
+    } finally {
+      live.stop();
+    }
+  });
 });

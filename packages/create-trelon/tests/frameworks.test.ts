@@ -135,6 +135,13 @@ describe("create-trelon framework scaffolds", () => {
       expect(calls[0]?.args).toContain("react-ts");
     });
 
+    it("preserves an explicit node-server preset in vite.config.ts", async () => {
+      const { read } = await scaffold("vite", { template: "react", preset: "node-server" });
+
+      expect(read("vite.config.ts")).toContain("preset: 'node-server'");
+      expect(read("vite.config.ts")).not.toContain("nitro()");
+    });
+
     it("rejects unknown templates and templates for frameworks without any", async () => {
       await expect(scaffold("vite", { template: "qwik" })).rejects.toThrow(
         /Unknown Vite template "qwik"/,

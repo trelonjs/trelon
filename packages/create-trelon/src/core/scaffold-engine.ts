@@ -151,7 +151,7 @@ export async function scaffoldProject(options: ScaffoldOptions): Promise<Scaffol
     await trackedWrite("package.json", packageJsonTemplate(options.projectName, scripts));
     await trackedWrite("tsconfig.json", tsconfigTemplate());
     await trackedWrite(".gitignore", gitignoreTemplate());
-    await trackedWrite("vite.config.ts", viteConfigTemplate(preset));
+    await trackedWrite("vite.config.ts", viteConfigTemplate(preset, scaffold.presetExplicit));
   } else {
     await mergeScripts(root, scripts);
   }

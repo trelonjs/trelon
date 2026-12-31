@@ -197,8 +197,8 @@ node .output/server/index.mjs
 ```
 
 Set preset overrides via `trelon({ nitro: { preset: "bun" } })`. If you add an explicit `nitro()`
-plugin, set the preset in `nitro.config.ts` and mount `app.fetch(request)` in
-`server/routes/api/[...].ts`:
+plugin, set `serverDir: "server"` and the preset in `nitro.config.ts` and mount `app.fetch(request)`
+in `server/routes/api/[...].ts`:
 
 ```ts title="vite.config.ts"
 import { trelon } from "@trelon/plugin/vite";

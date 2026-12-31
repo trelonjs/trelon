@@ -87,7 +87,7 @@ The other bundler plugins (`rollup`, `rolldown`, `webpack`, `rspack`, `esbuild`)
 When you use Trelon alongside a fullstack framework (such as TanStack Start, SvelteKit, Nuxt, or React Router) or add your own `nitro()` plugin, Trelon steps back and lets it own the server.
 
 - **API-only apps with `nitro()`:** your `src/server.ts` is wired up automatically.
-- **Apps with a frontend or fullstack framework:** mount `app.fetch(request)` on your framework's API route (for example `src/routes/api/$.tsx` in TanStack Start or `server/routes/api/[...].ts` in Nitro).
+- **Apps with a frontend or fullstack framework:** mount `app.fetch(request)` on your framework's API route (for example `src/routes/api/$.tsx` in TanStack Start or `server/routes/api/[...].ts` in Nitro with `serverDir: "server"`).
 - **Presets:** configure deployment presets on your own `nitro.config.ts` instead of `trelon({ nitro })`.
 
 See [Deployment](/docs/guides/deployment-and-testing/deployment) for presets and platform recipes.

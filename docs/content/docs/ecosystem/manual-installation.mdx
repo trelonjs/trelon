@@ -218,11 +218,12 @@ export default defineConfig({
 import { defineConfig } from "nitro/config";
 
 export default defineConfig({
+  serverDir: "server",
   preset: "cloudflare-module",
 });
 ```
 
-For API-only apps, your `src/server.ts` is wired up automatically — Nitro routes match first and unmatched requests fall through to Trelon. If your app also has an `index.html`, mount Trelon on a Nitro API route instead:
+For API-only apps, your `src/server.ts` is wired up automatically — Nitro routes match first and unmatched requests fall through to Trelon. If your app also has an `index.html`, mount Trelon on a Nitro API route instead. Set `basePath: "/api"` in `src/server.ts`, or move the file to `server/routes/[...].ts` for root routes:
 
 ```ts title="server/routes/api/[...].ts"
 import { defineHandler } from "nitro";

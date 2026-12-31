@@ -78,11 +78,9 @@ export default defineConfig({
 `;
 }
 
-export function viteConfigTemplate(preset?: string): string {
-  const pluginCall =
-    preset && preset !== DEFAULT_NITRO_PRESET
-      ? `trelon({ nitro: { preset: "${preset}" } })`
-      : "trelon()";
+export function viteConfigTemplate(preset?: string, explicit = false): string {
+  const includePreset = preset && (explicit || preset !== DEFAULT_NITRO_PRESET);
+  const pluginCall = includePreset ? `trelon({ nitro: { preset: "${preset}" } })` : "trelon()";
   return `import { defineConfig } from "vite";
 import { trelon } from "@trelon/plugin/vite";
 

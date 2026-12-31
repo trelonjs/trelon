@@ -107,8 +107,9 @@ import { defineConfig } from "vite";
 export default defineConfig({ plugins: [trelon(), nitro()] });
 ```
 
-With explicit `nitro()`, configure the preset in `nitro.config.ts`. API-only apps auto-mount
-`src/server.ts`; apps with `index.html` mount `app.fetch(request)` in `server/routes/api/[...].ts`.
+With explicit `nitro()`, set `serverDir: "server"` and the preset in `nitro.config.ts`. API-only
+apps auto-mount `src/server.ts`; apps with `index.html` mount `app.fetch(request)` in
+`server/routes/api/[...].ts`.
 
 A minimal `tsconfig.json` — the `.trelon` glob is mandatory, or `ctx` and `state` degrade to `{}`:
 
@@ -151,7 +152,8 @@ typechecking, and do it in a `pretypecheck` hook so nobody can forget:
 ```
 
 The CI gate is `trelon generate && tsc --noEmit && vitest run`. `vite build` outputs
-`.output/server/index.mjs` (run with `node`, or `bun` when using `preset: "bun"`).
+`.output/server/index.mjs` for Node, Bun, Deno, Cloudflare, and Lambda (`vercel` writes
+`.vercel/output`; `netlify` writes `.netlify/v1/functions`).
 
 ---
 
