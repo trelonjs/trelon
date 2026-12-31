@@ -107,15 +107,16 @@ Because the file lives inside `src/`, a standard `"include": ["src/**/*"]` in `t
 
 ---
 
-## 3. Runtime Modes
+## 3. How It Runs
 
-Because `src/server.ts` exports a standard Fetch handler, `@trelon/plugin/vite` stays lean across three modes:
+Because `src/server.ts` exports a standard Fetch handler, `@trelon/plugin/vite` adapts to how your project is set up:
 
-| Mode                            | Setup                                                                                  | Runtime & Build Behavior                                                                                                                                                                                                                                                        |
-| :------------------------------ | :------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Plain Vite API-only / SPA**   | `plugins: [trelon()]` or `[trelon(), react()]`                                         | Dev serves `src/server.ts` via Vite SSR middleware. `vite build` emits `dist/server/index.mjs` (plus `dist/client/` for SPAs, wrapped automatically with bundled `srvx/static` and SPA `index.html` fallback), served with `srvx --prod dist/server/index.mjs`.                 |
-| **Vite + Nitro**                | `plugins: [trelon(), nitro()]` (or `@trelon/plugin/nitro`)                             | By default (`standalone: true`), overrides `#nitro/virtual/app` and `#nitro/virtual/routing` to bypass H3 and rou3 while preserving Nitro presets, polyfills, shutdown hooks, cron runners, static assets, and SPA fallback. Set `standalone: false` for Nitro middleware mode. |
-| **Meta-framework codegen-only** | TanStack Start, Next.js, Nuxt, SvelteKit, React Router (`mode: "auto"` or `"codegen"`) | Generates `routes.gen.ts` only — never interferes with the framework's dev server, SSR, build, preview, or Nitro. The framework's catch-all route calls `app.fetch(request)` (e.g. TanStack Start's `src/routes/api/$.tsx`).                                                    |
+| Mode                 | Setup                                     | Behavior                                                                                                   |
+| :------------------- | :---------------------------------------- | :--------------------------------------------------------------------------------------------------------- |
+| **Standalone**       | `plugins: [trelon()]`                     | Builds your API (and any `index.html` frontend) directly with Nitro into `.output/`.                       |
+| **With a framework** | `trelon()` alongside Next.js, Start, etc. | Generates `routes.gen.ts` while the framework owns the server and calls `app.fetch(request)` on its route. |
+
+See [@trelon/plugin](/docs/reference/plugin) for plugin options and custom Nitro setups.
 
 ---
 

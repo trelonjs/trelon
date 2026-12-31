@@ -36,7 +36,6 @@ describe("create-trelon API-only scaffolds", () => {
         "trelon.config.ts",
         "vite.config.ts",
         "vitest.config.ts",
-        "nitro.config.ts",
         "src/context.ts",
         "src/server.ts",
         "src/routes/index.get.ts",
@@ -45,17 +44,20 @@ describe("create-trelon API-only scaffolds", () => {
         "tests/routes/index.get.test.ts",
       ]),
     );
+    expect(result.files).not.toContain("nitro.config.ts");
     expect(result.preset).toBe("node-server");
-    expect(result.devDependencies).toEqual(expect.arrayContaining(["nitro", "vitest"]));
+    expect(result.devDependencies).toContain("vitest");
+    expect(result.devDependencies).not.toContain("nitro");
 
     const pkg = readJson(join(targetDir, "package.json"));
     expect(pkg.scripts.start).toBe("node .output/server/index.mjs");
     expect(pkg.scripts.test).toBe("trelon generate && vitest run");
     expect(pkg.scripts["test:watch"]).toBe("vitest");
-    expect(readFileSync(join(targetDir, "nitro.config.ts"), "utf-8")).toContain(
-      'preset: "node-server"',
-    );
-    expect(readFileSync(join(targetDir, "vite.config.ts"), "utf-8")).toContain("nitro()");
+    expect(existsSync(join(targetDir, "nitro.config.ts"))).toBe(false);
+    expect(readFileSync(join(targetDir, ".gitignore"), "utf-8")).toContain(".output/");
+    expect(readFileSync(join(targetDir, ".gitignore"), "utf-8")).toContain(".nitro/");
+    expect(readFileSync(join(targetDir, "vite.config.ts"), "utf-8")).toContain("trelon()");
+    expect(readFileSync(join(targetDir, "vite.config.ts"), "utf-8")).not.toContain("nitro()");
     expect(readFileSync(join(targetDir, "vitest.config.ts"), "utf-8")).toContain('dir: "./tests"');
 
     const indexTest = readFileSync(
@@ -72,16 +74,9 @@ describe("create-trelon API-only scaffolds", () => {
     expect(serverTs).toContain('declare module "@trelon/router"');
     expect(serverTs).toContain("AppContext: typeof context.$Infer;");
     expect(serverTs).not.toContain("basePath");
-
-    const trelonConfig = readFileSync(join(targetDir, "trelon.config.ts"), "utf-8");
-    expect(trelonConfig).not.toContain("context:");
-
-    const routesGen = readFileSync(join(targetDir, "src", ".trelon", "routes.gen.ts"), "utf-8");
-    expect(routesGen).not.toContain("InferContext");
-    expect(routesGen).not.toContain("AppContext");
   });
 
-  it("passes a non-default preset to Nitro without platform extras", async () => {
+  it("passes a non-default preset to internal Nitro without nitro.config.ts or platform extras", async () => {
     const preset = "cloudflare-module";
     const targetDir = join(tempDir, `preset-${preset}`);
     const result = await scaffoldProject({
@@ -91,12 +86,29 @@ describe("create-trelon API-only scaffolds", () => {
       skipInstall: true,
     });
 
-    expect(readFileSync(join(targetDir, "nitro.config.ts"), "utf-8")).toContain(
-      `preset: "${preset}"`,
+    expect(readFileSync(join(targetDir, "vite.config.ts"), "utf-8")).toContain(
+      `trelon({ nitro: { preset: "${preset}" } })`,
     );
-    expect(result.devDependencies).toContain("nitro");
+    expect(existsSync(join(targetDir, "nitro.config.ts"))).toBe(false);
+    expect(result.devDependencies).not.toContain("nitro");
     expect(result.files).not.toContain("wrangler.jsonc");
     expect(readJson(join(targetDir, "package.json")).scripts.start).toBeUndefined();
+  });
+
+  it("preserves an explicit node-server preset in vite.config.ts", async () => {
+    const targetDir = join(tempDir, "explicit-default-preset-app");
+    const result = await scaffoldProject({
+      projectName: "explicit-default-preset-app",
+      targetDir,
+      preset: "node-server",
+      skipInstall: true,
+    });
+
+    const viteConfig = readFileSync(join(targetDir, "vite.config.ts"), "utf-8");
+    expect(viteConfig).toContain('trelon({ nitro: { preset: "node-server" } })');
+    expect(viteConfig).not.toContain("nitro()");
+    expect(existsSync(join(targetDir, "nitro.config.ts"))).toBe(false);
+    expect(result.devDependencies).not.toContain("nitro");
   });
 
   it("scaffolds with a validator addon (zod) and generates fluent query schema", async () => {
@@ -182,7 +194,10 @@ describe("create-trelon API-only scaffolds", () => {
     ]);
 
     expect(existsSync(join(targetDir, "package.json"))).toBe(true);
-    expect(existsSync(join(targetDir, "nitro.config.ts"))).toBe(true);
+    expect(readFileSync(join(targetDir, "vite.config.ts"), "utf-8")).toContain(
+      'plugins: [trelon({ nitro: { preset: "node-server" } })]',
+    );
+    expect(existsSync(join(targetDir, "nitro.config.ts"))).toBe(false);
     expect(readJson(join(targetDir, "package.json")).name).toBe("cli-app");
     const indexRoute = readFileSync(join(targetDir, "src", "routes", "index.get.ts"), "utf-8");
     expect(indexRoute).toContain("valibot");

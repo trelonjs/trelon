@@ -13,20 +13,25 @@ export interface TrelonManifestOptions {
 
 export interface TrelonPluginOptions extends TrelonManifestOptions {
   /**
-   * `"auto"` (default) switches to codegen-only mode when a fullstack meta-framework owns the server/SSR.
-   * `"codegen"` only generates the manifest, watches files, and triggers HMR.
+   * `"auto"` (default): wraps Nitro 3 internally (bypassing H3/rou3). When an explicit `nitro()`
+   * plugin, a meta-framework plugin, or `build.ssr` is present, yields server ownership: with an
+   * explicit `nitro()` and no `index.html`, meta-framework, or existing `environments.ssr` input,
+   * auto-registers your `server` entry as `environments.ssr`; otherwise stays codegen-only.
+   * `"codegen"`: forces pure codegen, watcher, and HMR without Nitro.
    */
   mode?: "auto" | "codegen" | undefined;
   /**
-   * Nitro only: replace Nitro's H3/rou3 internals with Trelon directly (default `true` when no SSR service owns routing).
-   * Set `false` to register Trelon as a standard Nitro middleware handler alongside Nitro routes and `routeRules`.
+   * Serve `index.html` as a fallback for unmatched `GET`/`HEAD` requests (SPA mode).
+   * Defaults to `false` when `"@inertiajs/vite"` or `"@trelon/inertia"` is present; otherwise `true` when `index.html` exists.
    */
-  standalone?: boolean | undefined;
+  spa?: boolean | undefined;
 }
+
+export const INERTIA_BUILD_PLUGIN_NAME = "@trelon/inertia";
 
 export const quoteModulePath = (file: string): string => JSON.stringify(file.replaceAll("\\", "/"));
 
-export function resolveRuntimeModule(name: "nitro" | "vite-client"): string {
+export function resolveRuntimeModule(name: string): string {
   const jsPath = fileURLToPath(new URL(`./runtime/${name}.js`, import.meta.url));
   if (existsSync(jsPath)) return jsPath;
   return fileURLToPath(new URL(`./runtime/${name}.ts`, import.meta.url));

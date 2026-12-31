@@ -145,7 +145,7 @@ await registrar.register(server);
 
 ## 5. Verify
 
-1. Start `pnpm dev` (or build and run `srvx --prod dist/server/index.mjs` / `node .output/server/index.mjs`).
+1. Start `pnpm dev` (or build and run `node .output/server/index.mjs`).
 2. Connect with MCP Inspector (`npx @modelcontextprotocol/inspector`, Streamable HTTP → `http://localhost:<port>/.mcp`) or `@modelcontextprotocol/client`'s `StreamableHTTPClientTransport`.
 3. Confirm `tools/list` shows expected names, descriptions, and annotations (with `mcp.hide()` routes absent), and test both a public call and a protected call with/without `Authorization`.
 

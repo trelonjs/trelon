@@ -4,11 +4,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "clean": "rimraf dist .trelon",
+    "clean": "rimraf dist .output .nitro .trelon",
     "pretypecheck": "trelon generate",
     "dev": "vite",
     "build": "vite build",
-    "start": "bun dist/server/index.mjs",
+    "start": "bun .output/server/index.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {

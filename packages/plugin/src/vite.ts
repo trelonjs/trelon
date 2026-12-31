@@ -1,27 +1,225 @@
-import { resolve } from "pathe";
-import type { Plugin } from "vite";
+import { existsSync, realpathSync } from "node:fs";
 
-import type { TrelonPluginOptions } from "./core.js";
-import { trelonBuild } from "./vite/build.js";
-import type { VitePluginContext } from "./vite/context.js";
-import { trelonDev } from "./vite/dev.js";
-import { trelonManifest } from "./vite/manifest.js";
-import { trelonPreview } from "./vite/preview.js";
+import { createManifestSession, shouldRegenerateFile, type ManifestSession } from "@trelon/cli";
+import type { NitroPluginConfig } from "nitro/vite";
+import { join, resolve } from "pathe";
+import type { Plugin, UserConfig, ViteDevServer } from "vite";
 
-export function trelon(options: TrelonPluginOptions = {}): Plugin[] {
-  const ctx: VitePluginContext = {
-    options,
-    root: resolve(options.cwd ?? process.cwd()),
-    viteCommand: "serve",
-    buildGenerated: false,
-    usingBuildApp: false,
-    nitroMode: false,
-    codegenOnly: options.mode === "codegen",
-    clientEnabled: false,
-    buildOutDir: "dist",
+import { INERTIA_BUILD_PLUGIN_NAME, type TrelonPluginOptions } from "./core.js";
+import { setupTrelonNitro, type NitroInstance } from "./nitro-setup.js";
+import {
+  detectSiblingPlugins,
+  wrapInternalNitro,
+  type SiblingPluginFlags,
+} from "./vite/plugins.js";
+
+export type TrelonVitePlugin = Plugin & {
+  nitro?: { setup: (nitro: NitroInstance) => Promise<void> | void };
+};
+
+export interface TrelonVitePluginOptions extends TrelonPluginOptions {
+  /** Options passed to the internal Nitro Vite plugin. Ignored when an explicit `nitro()` plugin is present — that instance takes its own options directly. */
+  nitro?: NitroPluginConfig | undefined;
+}
+
+const WATCH_EVENTS = ["add", "unlink", "change", "addDir", "unlinkDir"] as const;
+const SSR_ENTRY_DIRS = ["app", "src", ""] as const;
+const SSR_ENTRY_EXTENSIONS = [".ts", ".js", ".mts", ".mjs", ".tsx", ".jsx"] as const;
+
+function hasDiscoveredSsrEntry(root: string): boolean {
+  for (const dir of SSR_ENTRY_DIRS) {
+    for (const ext of SSR_ENTRY_EXTENSIONS) {
+      if (existsSync(join(root, dir, `entry-server${ext}`))) return true;
+    }
+  }
+  return false;
+}
+
+function invalidateManifest(server: ViteDevServer, manifestFile: string): void {
+  const resolved = resolve(manifestFile);
+  let id = resolved;
+
+  try {
+    id = realpathSync.native(resolved);
+  } catch (error) {
+    if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
+  }
+
+  for (const environment of Object.values(server.environments)) {
+    environment.moduleGraph.onFileChange(id);
+  }
+
+  server.ws.send({ type: "full-reload" });
+}
+
+async function resolveSsrServiceConfig(
+  options: TrelonVitePluginOptions,
+  siblings: SiblingPluginFlags,
+  viteRoot: string,
+  hasIndexHtml: boolean,
+  getSession: () => ManifestSession,
+): Promise<UserConfig | undefined> {
+  if (
+    options.mode === "codegen" ||
+    !siblings.hasExternalNitro ||
+    siblings.hasMetaFramework ||
+    siblings.hasSsrInput ||
+    hasIndexHtml ||
+    hasDiscoveredSsrEntry(viteRoot)
+  ) {
+    return undefined;
+  }
+
+  const { paths } = await getSession().load();
+  if (!existsSync(paths.serverFile)) return undefined;
+
+  return {
+    environments: {
+      ssr: {
+        consumer: "server",
+        build: { rolldownOptions: { input: paths.serverFile } },
+      },
+    },
+  };
+}
+
+async function resolveManifestConfig(
+  userConfig: UserConfig,
+  hasIndexHtml: boolean,
+  resolveSpa: () => boolean | undefined,
+  getSession: () => ManifestSession,
+): Promise<UserConfig | undefined> {
+  if (userConfig.build?.manifest !== undefined || !hasIndexHtml) return undefined;
+
+  let spaEnabled = resolveSpa();
+  if (spaEnabled === undefined) {
+    const { config } = await getSession().load();
+    spaEnabled = !config.plugins.some((plugin) => plugin.name === INERTIA_BUILD_PLUGIN_NAME);
+  }
+
+  return spaEnabled ? undefined : { build: { manifest: true } };
+}
+
+export function trelon(options: TrelonVitePluginOptions = {}): Plugin[] {
+  let root = resolve(options.cwd ?? process.cwd());
+  let session: ManifestSession | undefined;
+  let viteCommand: "serve" | "build" = "serve";
+  let buildGenerated = false;
+  let codegenOnly = options.mode === "codegen";
+  let hasInertiaVite = false;
+  let viteServer: ViteDevServer | undefined;
+  const ownNitro = new WeakSet<object>();
+
+  const getSession = (): ManifestSession =>
+    (session ??= createManifestSession({ cwd: root, configPath: options.config }));
+
+  const disposeSession = async (): Promise<void> => {
+    const active = session;
+    session = undefined;
+    await active?.dispose();
   };
 
-  return [trelonManifest(ctx), trelonBuild(ctx), trelonDev(ctx), trelonPreview(ctx)];
+  const resolveSpaOption = (): boolean | undefined =>
+    options.spa ?? (hasInertiaVite ? false : undefined);
+
+  async function regenerate(isDev: boolean): Promise<void> {
+    try {
+      const active = getSession();
+      const { paths } = await active.load();
+      const result = await active.generate({ scaffold: isDev, fix: isDev, watch: isDev });
+      if (!result) return;
+      if (viteServer) invalidateManifest(viteServer, paths.manifestFile);
+    } catch (error) {
+      if (!isDev) throw error;
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(`[trelon] Route generation warning: ${message}`);
+    }
+  }
+
+  const manifestPlugin: TrelonVitePlugin = {
+    name: "trelon:plugin",
+
+    ...(options.mode !== "codegen"
+      ? {
+          nitro: {
+            setup: (nitroInstance: NitroInstance) => {
+              if (codegenOnly) return;
+              return setupTrelonNitro(nitroInstance, {
+                ...options,
+                spa: resolveSpaOption(),
+                session: getSession(),
+              });
+            },
+          },
+        }
+      : {}),
+
+    config: {
+      order: "pre",
+      async handler(userConfig, env) {
+        viteCommand = env.command;
+
+        if (!options.cwd && userConfig.root && resolve(userConfig.root) !== root) {
+          root = resolve(userConfig.root);
+          session = undefined;
+        }
+
+        const siblings = await detectSiblingPlugins(userConfig, ownNitro);
+        hasInertiaVite = siblings.hasInertiaVite;
+        codegenOnly =
+          options.mode === "codegen" ||
+          siblings.hasExternalNitro ||
+          siblings.hasMetaFramework ||
+          Boolean(userConfig.build?.ssr);
+
+        const viteRoot = resolve(userConfig.root ?? process.cwd());
+        const hasIndexHtml = existsSync(join(viteRoot, "index.html"));
+
+        return codegenOnly
+          ? resolveSsrServiceConfig(options, siblings, viteRoot, hasIndexHtml, getSession)
+          : resolveManifestConfig(userConfig, hasIndexHtml, resolveSpaOption, getSession);
+      },
+    },
+
+    async buildStart() {
+      const isDev = viteCommand !== "build";
+      if (!isDev && buildGenerated) return;
+      buildGenerated = !isDev;
+      await regenerate(isDev);
+    },
+
+    async buildEnd(error) {
+      if (viteCommand === "build" && !codegenOnly && !error) return;
+      await disposeSession();
+    },
+
+    async closeBundle() {
+      if (viteCommand !== "build" || codegenOnly) return;
+      await disposeSession();
+    },
+
+    async configureServer(server) {
+      viteServer = server;
+      const { paths } = await getSession().load();
+
+      const onFileEvent = async (file: string) => {
+        if (shouldRegenerateFile(file, paths)) await regenerate(true);
+      };
+
+      for (const event of WATCH_EVENTS) {
+        server.watcher.on(event, onFileEvent);
+      }
+
+      server.watcher.add(paths.routesDir);
+    },
+  };
+
+  const internalNitro =
+    options.mode === "codegen"
+      ? []
+      : wrapInternalNitro(options.nitro, ownNitro, () => !codegenOnly);
+
+  return [manifestPlugin, ...internalNitro];
 }
 
 export default trelon;

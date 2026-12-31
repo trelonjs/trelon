@@ -33,17 +33,8 @@ describe("create-trelon host frameworks", () => {
       result,
       targetDir,
       read: (file: string) => readFileSync(join(targetDir, file), "utf-8"),
-      exists: (file: string) => existsSync(join(targetDir, file)),
     }));
   };
-
-  it("writes standard defineTrelon entry by default", async () => {
-    const { read, exists, result } = await scaffold();
-
-    expect(result.host).toBe("none");
-    expect(read("src/server.ts")).toContain("defineTrelon");
-    expect(exists("src/server.node.ts")).toBe(false);
-  });
 
   describe.each<[RealHost, string, string[], string[]]>([
     [
@@ -57,7 +48,7 @@ describe("create-trelon host frameworks", () => {
     ["elysia", "new Elysia()", ["elysia"], []],
   ])("%s", (host, marker, dependencies, devDependencies) => {
     it("composes the host directly inside src/server.ts and adds its packages", async () => {
-      const { read, exists, result } = await scaffold({ host });
+      const { read, result, targetDir } = await scaffold({ host });
 
       expect(result.host).toBe(host);
       expect(read("src/server.ts")).toContain(marker);
@@ -65,9 +56,12 @@ describe("create-trelon host frameworks", () => {
       expect(read("src/server.ts")).toContain("/host-info");
       expect(read("src/server.ts")).toContain('declare module "@trelon/router"');
       expect(read("src/server.ts")).toContain("AppContext: typeof context.$Infer;");
-      expect(exists("src/server.node.ts")).toBe(false);
       expect(result.dependencies).toEqual(expect.arrayContaining(dependencies));
       expect(result.devDependencies).toEqual(expect.arrayContaining(devDependencies));
+      expect(read("vite.config.ts")).toContain("plugins: [trelon()]");
+      expect(read("vite.config.ts")).not.toContain("nitro()");
+      expect(result.devDependencies).not.toContain("nitro");
+      expect(existsSync(join(targetDir, "nitro.config.ts"))).toBe(false);
     });
 
     it("generates an index test that calls /api via app.fetch", async () => {

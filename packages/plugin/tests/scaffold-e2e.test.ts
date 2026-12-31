@@ -9,13 +9,13 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 
 import { runCreateCommand, scaffoldProject } from "create-trelon";
-import { build } from "vite";
+import { createBuilder } from "vite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { trelon } from "../src/vite.js";
+import { startBuiltServer } from "./helpers.js";
 
 describe("E2E Scaffolding Engine, Build, and Request Serving", { timeout: 30000 }, () => {
   let tempDir: string;
@@ -65,43 +65,26 @@ describe("E2E Scaffolding Engine, Build, and Request Serving", { timeout: 30000 
     }
   }
 
-  // The scaffolder always adds Nitro, which these tests do not install. They exercise the plugin's
-  // direct server build output, so the generated Vite config is replaced by a plugin-only one.
-  function usePluginOnlyViteConfig(projectDir: string): void {
-    writeFileSync(
-      join(projectDir, "vite.config.ts"),
-      [
-        'import { defineConfig } from "vite";',
-        'import { trelon } from "@trelon/plugin/vite";',
-        "",
-        "export default defineConfig({ plugins: [trelon()] });",
-        "",
-      ].join("\n"),
-    );
-  }
-
   async function expectGeneratedApp(projectDir: string): Promise<void> {
     const manifestPath = join(projectDir, "src", ".trelon", "routes.gen.ts");
-    const entryOutPath = join(projectDir, "dist", "server", "index.mjs");
+    const entryOutPath = join(projectDir, ".output", "server", "index.mjs");
     expect(existsSync(manifestPath)).toBe(true);
     expect(existsSync(join(projectDir, "src", ".trelon", "serve.ts"))).toBe(false);
     expect(existsSync(entryOutPath)).toBe(true);
+    expect(existsSync(join(projectDir, ".output", "nitro.json"))).toBe(true);
     expect(readFileSync(entryOutPath, "utf-8")).not.toMatch(/from\s+["']hono["']/);
 
-    const mod: unknown = await import(`${pathToFileURL(entryOutPath).href}?t=${Date.now()}`);
-    const app: unknown = mod && typeof mod === "object" && "default" in mod ? mod.default : mod;
-    if (!app || typeof app !== "object" || !("fetch" in app) || typeof app.fetch !== "function") {
-      throw new Error(`Expected ${entryOutPath} to export a default Fetch handler.`);
+    const live = await startBuiltServer(entryOutPath);
+    try {
+      const response = await fetch(`${live.baseUrl}/`);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ message: "Welcome to Trelon! /" });
+    } finally {
+      live.stop();
     }
-
-    const response = await (app.fetch as (req: Request) => Promise<Response>)(
-      new Request("http://127.0.0.1/"),
-    );
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ message: "Welcome to Trelon! /" });
   }
 
-  it("scaffolds a complete project structure, runs Vite build, and serves requests cleanly", async () => {
+  it("scaffolds a complete project structure, runs Vite build, and emits Nitro output cleanly", async () => {
     const projectDir = join(tempDir, "sample-app");
 
     await runCreateCommand({
@@ -125,12 +108,13 @@ describe("E2E Scaffolding Engine, Build, and Request Serving", { timeout: 30000 
       "@trelon/plugin/vite",
     );
 
-    await build({
+    const builder = await createBuilder({
       root: projectDir,
       configFile: false,
       plugins: [trelon({ cwd: projectDir })],
       logLevel: "silent",
     });
+    await builder.buildApp();
 
     await expectGeneratedApp(projectDir);
   });
@@ -150,7 +134,6 @@ describe("E2E Scaffolding Engine, Build, and Request Serving", { timeout: 30000 
     });
 
     setupLocalWorkspaceLinks(projectDir);
-    usePluginOnlyViteConfig(projectDir);
 
     const pkgJsonPath = join(projectDir, "package.json");
     const pkg = JSON.parse(readFileSync(pkgJsonPath, "utf-8"));
@@ -160,8 +143,8 @@ describe("E2E Scaffolding Engine, Build, and Request Serving", { timeout: 30000 
     pkg.devDependencies = {
       "@trelon/cli": `link:${resolve(monorepoRoot, "packages/cli")}`,
       "@trelon/plugin": `link:${resolve(monorepoRoot, "packages/plugin")}`,
-      typescript: "^5.9.3",
-      vite: "^8.2.2",
+      typescript: "~6.0.3",
+      vite: "^8.4.6",
     };
     writeFileSync(pkgJsonPath, JSON.stringify(pkg, null, 2));
 

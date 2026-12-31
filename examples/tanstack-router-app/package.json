@@ -4,12 +4,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "clean": "rimraf dist src/.trelon src/server/.trelon",
+    "clean": "rimraf dist .output .nitro src/.trelon src/server/.trelon",
     "pretypecheck": "trelon generate",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "start": "srvx --prod dist/server/index.mjs",
+    "start": "node .output/server/index.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
@@ -18,7 +18,6 @@
     "@trelon/router": "workspace:*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "srvx": "^1.0.11",
     "zod": "^4.6.7"
   },
   "devDependencies": {

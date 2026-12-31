@@ -1,63 +1,54 @@
 # Deployment
 
-Read when building for production, choosing a Nitro preset, writing a container or start script, or
-deciding which deployment path applies to a fullstack project.
-
-Trelon compiles to a Web Fetch `app`. Without Nitro, plain Vite emits `dist/server/index.mjs` (plus
-`dist/client/` for SPAs, wrapped automatically with bundled `srvx/static` and SPA `index.html`
-fallback) served by `srvx` (or `bun` for API-only). With Nitro, Trelon defaults to
-`standalone: true` (bypassing H3 and rou3 while preserving Nitro presets, polyfills, shutdown hooks,
-cron runners, `#nitro/virtual/public-assets`, and SPA fallback); set `standalone: false` for a
-`basePath`-scoped Nitro middleware handler. Inside a fullstack framework, Trelon stays in pure
-codegen mode and the framework's adapter owns deployment.
+Read when building for production, choosing a Nitro preset, writing a Dockerfile, or deploying a
+Trelon project inside a framework.
 
 ---
 
-## 1. Pick One Mode
+## Modes
 
-| Mode                    | Produces                                               | How                                                                                              |
-| :---------------------- | :----------------------------------------------------- | :----------------------------------------------------------------------------------------------- |
-| **Plain Vite + `srvx`** | `dist/server/index.mjs` (plus `dist/client/` for SPAs) | `plugins: [trelon()]` or `[trelon(), react()]` — run `srvx --prod dist/server/index.mjs`         |
-| **Nitro preset**        | A platform bundle in `.output/`                        | `plugins: [trelon(), nitro()]` + `--preset <name>` or `nitro.config.ts` (default: `node-server`) |
-| **Fullstack framework** | Pure codegen; API mounted as a route in the framework  | The framework's own build and catch-all API route (e.g. TanStack Start's `src/routes/api/$.tsx`) |
-
-For plain Vite builds without Nitro:
-
-- **API-only**: `srvx --prod dist/server/index.mjs` (or `bun dist/server/index.mjs` on Bun).
-- **Vite SPA**: `srvx --prod dist/server/index.mjs` — client builds automatically bundle
-  `srvx/static` and SPA `index.html` fallback (no `--static` flag or manual catch-all route needed).
+| Mode              | When                                  | Setup                                                                                                                                                                       |
+| :---------------- | :------------------------------------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Standalone**    | API-only or Vite SPA (default)        | `plugins: [trelon()]` — emits `.output/server/index.mjs` (default preset: `node-server`)                                                                                    |
+| **Custom Nitro**  | User needs `nitro.config.ts` / routes | `plugins: [trelon(), nitro()]`; set `serverDir: "server"` and preset in `nitro.config.ts` (API-only auto-mounts; apps with `index.html` mount `server/routes/api/[...].ts`) |
+| **Nitro-only**    | Nitro project without Vite            | `nitro.config.ts` with `modules: [trelon()]` from `@trelon/plugin/nitro`                                                                                                    |
+| **Fullstack app** | Next.js, Nuxt, SvelteKit, RR, Start   | Framework owns dev/build/deploy; mount `app.fetch(request)` on its API route                                                                                                |
 
 ---
 
-## 2. Presets
+## Presets
 
-```ts title="nitro.config.ts"
-import { defineConfig } from "nitro/config";
+Default `node-server` needs no option. For another target, pass it to `trelon()`:
 
-export default defineConfig({ preset: "node-server" });
+```ts title="vite.config.ts"
+import { trelon } from "@trelon/plugin/vite";
+import { defineConfig } from "vite";
+
+export default defineConfig({
+  plugins: [trelon({ nitro: { preset: "cloudflare-module" } })],
+});
 ```
 
-Override per build without editing the file: `NITRO_PRESET=cloudflare-module pnpm build`.
+Rule: an inline `preset` beats `NITRO_PRESET`. To override per build from the environment, omit
+`preset` or use `process.env.NITRO_PRESET ?? "node-server"`.
 
-| Preset              | Target                                       | Output                     | Run / deploy                           |
-| :------------------ | :------------------------------------------- | :------------------------- | :------------------------------------- |
-| `node-server`       | Node on Docker, Fly.io, Render, Railway, VPS | `.output/server/index.mjs` | `node .output/server/index.mjs`        |
-| `node-cluster`      | Multi-core Node                              | `.output/server/index.mjs` | `node .output/server/index.mjs`        |
-| `bun`               | Bun                                          | `.output/server/index.mjs` | `bun .output/server/index.mjs`         |
-| `deno-server`       | Deno                                         | `.output/server/index.mjs` | `deno run -A .output/server/index.mjs` |
-| `cloudflare-module` | Cloudflare Workers                           | `.output/server/index.mjs` | `npx wrangler deploy`                  |
-| `vercel`            | Vercel                                       | `.output/`                 | `vercel deploy`                        |
-| `netlify`           | Netlify                                      | `.output/`                 | `netlify deploy`                       |
-| `aws-lambda`        | AWS Lambda                                   | `.output/server/index.mjs` | Zip / SAM / Serverless                 |
+When an explicit `nitro()` plugin is present, Trelon ignores `trelon({ nitro })` — put the preset
+in `nitro.config.ts`.
 
-Prefer the `bun` preset over running `node-server` output on Bun: it targets Bun's native HTTP server
-instead of the Node compatibility layer.
+| Preset              | Target             | Output                     | Run / Deploy                           |
+| :------------------ | :----------------- | :------------------------- | :------------------------------------- |
+| `node-server`       | Node.js (default)  | `.output/server/index.mjs` | `node .output/server/index.mjs`        |
+| `node-cluster`      | Multi-core Node.js | `.output/server/index.mjs` | `node .output/server/index.mjs`        |
+| `bun`               | Bun                | `.output/server/index.mjs` | `bun .output/server/index.mjs`         |
+| `deno-server`       | Deno               | `.output/server/index.mjs` | `deno run -A .output/server/index.mjs` |
+| `cloudflare-module` | Cloudflare Workers | `.output/server/index.mjs` | `npx wrangler deploy`                  |
+| `vercel`            | Vercel             | `.vercel/output`           | `vercel deploy`                        |
+| `aws-lambda`        | AWS Lambda         | `.output/server/index.mjs` | Handler: `index.handler`               |
+| `netlify`           | Netlify            | `.netlify/v1/functions`    | `netlify deploy`                       |
 
 ---
 
-## 3. Node / Docker
-
-The `node-server` preset listens on `PORT` (default `3000`).
+## Node / Docker
 
 ```dockerfile title="Dockerfile"
 FROM node:22-alpine AS builder
@@ -78,7 +69,7 @@ CMD ["node", ".output/server/index.mjs"]
 
 ---
 
-## 4. Cloudflare Workers
+## Cloudflare Workers
 
 ```jsonc title="wrangler.jsonc"
 {
@@ -89,30 +80,15 @@ CMD ["node", ".output/server/index.mjs"]
 }
 ```
 
-```bash
-pnpm build && npx wrangler deploy
-```
-
-Express and Fastify hosts rely on Node HTTP APIs and cannot run on `workerd`. Use the Fetch-native hosts
-(`hono`, `elysia`) or no host. Read secrets from platform bindings; a boot function that touches
-`process.env` under a non-Node runtime without `nodejs_compat` fails with `process is not defined`.
+- Express and Fastify require Node HTTP APIs — do not use them on `cloudflare-module`. Use Hono,
+  Elysia, or no host.
+- Read secrets from platform bindings, not `process.env` without `nodejs_compat`.
 
 ---
 
-## 5. Vercel, Netlify, AWS Lambda
+## Fullstack API Routes
 
-Set the preset, then let the platform's own tooling deploy `.output/` — no `vercel.json` is required for
-Vercel. For Lambda, the build emits a standard handler at `.output/server/index.mjs`; point the function
-at `index.handler`.
-
----
-
-## 6. Fullstack Projects
-
-When Trelon is mounted inside Next.js, Nuxt, SvelteKit, React Router, or TanStack Start,
-`@trelon/plugin/vite` stays in pure codegen mode (auto-detected, or explicit `mode: "codegen"`) and
-the framework adapter deploys it. Do not add a standalone `nitro.config.ts` in those projects; it
-competes with the framework's build.
+Never add a standalone `nitro.config.ts` to fullstack framework projects.
 
 | Framework          | API route file                        |
 | :----------------- | :------------------------------------ |
@@ -124,24 +100,9 @@ competes with the framework's build.
 
 ---
 
-## 7. Post-Deploy Checklist
-
-- **Health endpoint**: keep `health_.get.ts` (a root breakout, so it answers without auth) and make it
-  touch a real dependency — a DB ping or cache read — so probes exercise the actual path.
-- **Secrets**: read them once in `boot`; declare them in the platform dashboard, not the image.
-- **Response validation**: `response.validate` is off in production by design and only applies to routes
-  with `.returns()`. Validate inputs, not every outgoing byte.
-- **Cookies**: `cookie({ secret })` works best with a stable secret of at least 32 random bytes per
-  environment. Rotating it invalidates every signed cookie.
-- **Manifest**: `routes.gen.ts` is generated at build time; if a deploy ships a stale one, routes 404
-  while `tsc` still passes locally.
-
----
-
 ## Verify
 
-1. `pnpm build` succeeds and `.output/server/index.mjs` exists (or the framework's own output does).
-2. `node .output/server/index.mjs` then `curl -i localhost:3000/health` returns `200`.
-3. A `POST` with an unauthenticated caller returns `401` — proving the guard survived the build.
-4. The deployed environment serves `NODE_ENV=production`, so response validation is off and stack traces
-   are not leaked.
+1. `pnpm build` emits `.output/server/index.mjs` (or `.vercel/output` / `.netlify/v1/functions` / the framework's output).
+2. On Node, run `node .output/server/index.mjs` and confirm `curl -i localhost:3000/health` returns `200`.
+3. Unauthenticated `POST` to a protected route returns `401`.
+4. `NODE_ENV=production` is set in production.

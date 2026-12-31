@@ -18,5 +18,5 @@ pnpm build
 
 ```bash
 pnpm start
-# or: bun dist/server/index.mjs
+# or: bun .output/server/index.mjs
 ```

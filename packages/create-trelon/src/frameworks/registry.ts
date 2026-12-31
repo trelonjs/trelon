@@ -1,3 +1,4 @@
+import { DEFAULT_NITRO_PRESET } from "../core/presets.js";
 import type { FrameworkId, ResolvedScaffold } from "../core/types.js";
 import {
   patchNextConfig,
@@ -15,9 +16,19 @@ const UI_DEV_DEPS = ["@trelon/cli", "@trelon/plugin"];
 
 function viteConfigPatch(
   scaffold: ResolvedScaffold,
-  trelonOptions?: Record<string, unknown>,
+  options: { trelonOptions?: Record<string, unknown>; explicitNitro?: boolean } = {},
 ): ConfigPatch {
-  const nitro = scaffold.preset !== undefined;
+  const nitro = Boolean(options.explicitNitro && scaffold.preset !== undefined);
+  const presetOption =
+    !nitro &&
+    scaffold.preset &&
+    (scaffold.presetExplicit || scaffold.preset !== DEFAULT_NITRO_PRESET)
+      ? { nitro: { preset: scaffold.preset } }
+      : undefined;
+  const trelonOptions =
+    options.trelonOptions || presetOption
+      ? { ...options.trelonOptions, ...presetOption }
+      : undefined;
   const args = trelonOptions ? JSON.stringify(trelonOptions) : "";
   const lines = [
     `import { trelon } from "@trelon/plugin/vite";`,
@@ -199,7 +210,7 @@ export const FRAMEWORKS: Record<FrameworkId, FrameworkDefinition> = {
     }),
     layer: (scaffold) => ({
       files: { "src/routes/api/$.tsx": TANSTACK_START_API_ROUTE },
-      config: viteConfigPatch(scaffold),
+      config: viteConfigPatch(scaffold, { explicitNitro: true }),
     }),
   }),
   nextjs: defineFramework({

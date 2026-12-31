@@ -72,6 +72,7 @@ export function resolveScaffold(context: ScaffoldContext): {
       framework: framework.id,
       template: resolveTemplate(framework, context.template),
       preset,
+      presetExplicit: context.preset !== undefined,
       host: resolveHost(framework, preset, context.host),
       serverDir: framework.serverDir,
     },

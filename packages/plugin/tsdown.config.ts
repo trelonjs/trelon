@@ -11,6 +11,6 @@ export default definePackageBuild({
     "src/nitro.ts",
     "src/next.ts",
     "src/runtime/nitro.ts",
-    "src/runtime/vite-client.ts",
+    "src/runtime/direct.ts",
   ],
 });

@@ -1,14 +1,14 @@
 # Vue + Trelon
 
-A Vue 3 single-page app (Vue Router) with a Trelon API under `/api`. Nitro serves the built UI and the API together.
+A Vue 3 single-page app (Vue Router) with a Trelon API under `/api`. `trelon()` wraps Nitro 3 internally (standalone mode), serving the built UI and the API together — no explicit `nitro()` plugin, `nitro.config.ts`, or `nitro` dependency.
 
-Created with `create-trelon --framework vue --preset node-server`.
+Created with `create-trelon --framework vite --template vue` (the default `node-server` preset emits plain `trelon()`).
 
 ## Structure
 
 - `src/server/`: Trelon app (`server.ts`, `context.ts`, `routes/`). `serverDir` in `trelon.config.ts` points here.
 - `src/api.ts`: typed `@trelon/client` bound to the generated route manifest.
-- `vite.config.ts`: `trelon()` mounts the Hono-backed API under `/api` via Nitro alongside the built SPA.
+- `vite.config.ts`: `trelon()` mounts the Hono-backed API under `/api` via its internal Nitro alongside the built SPA.
 
 ## Scripts
 

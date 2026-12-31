@@ -49,9 +49,8 @@ that matters if a scaffold must be reproducible.
 
 ```text
 my-api/
-├── nitro.config.ts          # preset
 ├── trelon.config.ts        # serverDir / routesDir / outputDir / server
-├── vite.config.ts           # trelon() and, with Nitro, nitro()
+├── vite.config.ts           # trelon() (optional preset via trelon({ nitro: { preset } }))
 ├── tsconfig.json
 └── src/
     ├── server.ts            # export default defineTrelon(routeManifest, { context }) + AppContext augmentation
@@ -94,7 +93,11 @@ import { defineConfig } from "vite";
 export default defineConfig({ plugins: [trelon()] });
 ```
 
-With Nitro, chain `nitro()` **after** `trelon()` so Nitro receives the compiled app:
+Plain `trelon()` builds with Nitro for Node.js (`node-server`) — no `nitro.config.ts` needed.
+Pass another target via `trelon({ nitro: { preset: "cloudflare-module" } })`. Inline `preset`
+overrides `NITRO_PRESET`; omit it or read `process.env.NITRO_PRESET` to override per build.
+
+Only install `nitro` and add `nitro()` if you need your own `nitro.config.ts` or Nitro routes:
 
 ```ts title="vite.config.ts"
 import { trelon } from "@trelon/plugin/vite";
@@ -104,11 +107,9 @@ import { defineConfig } from "vite";
 export default defineConfig({ plugins: [trelon(), nitro()] });
 ```
 
-```ts title="nitro.config.ts"
-import { defineConfig } from "nitro/config";
-
-export default defineConfig({ preset: "node-server" });
-```
+With explicit `nitro()`, set `serverDir: "server"` and the preset in `nitro.config.ts`. API-only
+apps auto-mount `src/server.ts`; apps with `index.html` mount `app.fetch(request)` in
+`server/routes/api/[...].ts`.
 
 A minimal `tsconfig.json` — the `.trelon` glob is mandatory, or `ctx` and `state` degrade to `{}`:
 
@@ -142,7 +143,7 @@ typechecking, and do it in a `pretypecheck` hook so nobody can forget:
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "start": "srvx --prod dist/server/index.mjs",
+    "start": "node .output/server/index.mjs",
     "pretypecheck": "trelon generate",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "trelon generate && vitest run"
@@ -150,11 +151,9 @@ typechecking, and do it in a `pretypecheck` hook so nobody can forget:
 }
 ```
 
-The CI gate for this repo's shape is `trelon generate && tsc --noEmit && vitest run`. On a plain Vite
-API-only or SPA build without Nitro, `srvx --prod dist/server/index.mjs` serves the app (client
-builds automatically bundle `srvx/static` and SPA `index.html` fallback; API-only also runs with
-`bun dist/server/index.mjs`). On a Nitro build the entry point comes from Nitro,
-so `start` becomes `node .output/server/index.mjs` instead.
+The CI gate is `trelon generate && tsc --noEmit && vitest run`. `vite build` outputs
+`.output/server/index.mjs` for Node, Bun, Deno, Cloudflare, and Lambda (`vercel` writes
+`.vercel/output`; `netlify` writes `.netlify/v1/functions`).
 
 ---
 

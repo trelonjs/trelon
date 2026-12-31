@@ -1,4 +1,5 @@
 import type { BootBinding } from "../addons/types.js";
+import { DEFAULT_NITRO_PRESET } from "../core/presets.js";
 
 export function packageJsonTemplate(
   projectName: string,
@@ -37,7 +38,6 @@ export function tsconfigTemplate(): string {
         "trelon.config.ts",
         "vite.config.ts",
         "vitest.config.ts",
-        "nitro.config.ts",
       ],
     },
     null,
@@ -49,6 +49,7 @@ export function gitignoreTemplate(): string {
   return `node_modules/
 dist/
 .output/
+.nitro/
 .env
 .env.*
 !.env.example
@@ -77,13 +78,14 @@ export default defineConfig({
 `;
 }
 
-export function viteConfigTemplate(): string {
+export function viteConfigTemplate(preset?: string, explicit = false): string {
+  const includePreset = preset && (explicit || preset !== DEFAULT_NITRO_PRESET);
+  const pluginCall = includePreset ? `trelon({ nitro: { preset: "${preset}" } })` : "trelon()";
   return `import { defineConfig } from "vite";
-import { nitro } from "nitro/vite";
 import { trelon } from "@trelon/plugin/vite";
 
 export default defineConfig({
-  plugins: [trelon(), nitro()],
+  plugins: [${pluginCall}],
 });
 `;
 }

@@ -104,32 +104,38 @@ describe("resolveGeneratorCommand", () => {
 });
 
 describe("resolveAgentSkillCommand", () => {
-  it("pins the skill and skips prompts in headless mode for npm", () => {
-    expect(resolveAgentSkillCommand("npm", { interactive: false })).toEqual({
-      command: "npx",
-      args: ["--yes", "skills", "add", "trelonjs/trelon", "--skill", "trelon", "--yes"],
-    });
-  });
-
-  it("runs through dlx for pnpm", () => {
-    expect(resolveAgentSkillCommand("pnpm", { interactive: false })).toEqual({
-      command: "pnpm",
-      args: ["dlx", "skills", "add", "trelonjs/trelon", "--skill", "trelon", "--yes"],
-    });
-  });
-
-  it("runs through bun x for bun", () => {
-    expect(resolveAgentSkillCommand("bun", { interactive: false })).toEqual({
-      command: "bun",
-      args: ["x", "skills", "add", "trelonjs/trelon", "--skill", "trelon", "--yes"],
-    });
-  });
-
-  it("omits the skill selection and --yes when interactive", () => {
-    expect(resolveAgentSkillCommand("npm", { interactive: true })).toEqual({
-      command: "npx",
-      args: ["--yes", "skills", "add", "trelonjs/trelon"],
-    });
+  it.each([
+    [
+      "npm",
+      { interactive: false },
+      {
+        command: "npx",
+        args: ["--yes", "skills", "add", "trelonjs/trelon", "--skill", "trelon", "--yes"],
+      },
+    ],
+    [
+      "pnpm",
+      { interactive: false },
+      {
+        command: "pnpm",
+        args: ["dlx", "skills", "add", "trelonjs/trelon", "--skill", "trelon", "--yes"],
+      },
+    ],
+    [
+      "bun",
+      { interactive: false },
+      {
+        command: "bun",
+        args: ["x", "skills", "add", "trelonjs/trelon", "--skill", "trelon", "--yes"],
+      },
+    ],
+    [
+      "npm",
+      { interactive: true },
+      { command: "npx", args: ["--yes", "skills", "add", "trelonjs/trelon"] },
+    ],
+  ] as const)("builds the expected command for %s (%o)", (agent, options, expected) => {
+    expect(resolveAgentSkillCommand(agent, options)).toEqual(expected);
   });
 });
 
