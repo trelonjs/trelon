@@ -1,6 +1,6 @@
 {
   "name": "create-trelon",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "Scaffold a new Trelon application",
   "keywords": [
     "api-starter",
