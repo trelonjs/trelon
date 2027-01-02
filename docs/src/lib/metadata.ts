@@ -148,6 +148,8 @@ export const docsOpenGraphDescriptions: Record<string, string> = {
     "Complete API reference for @trelon/client: createClient options, fetch interop, formBody utilities, and end-to-end TypeScript types.",
   "reference/plugin":
     "Configure Trelon across Vite, Next.js, Nitro, Webpack, Rspack, Rollup, Rolldown, and Esbuild.",
+  "reference/inertia":
+    "Render typed React pages from Trelon routes with Inertia.js v3. Share layout props, handle form errors, and enable server rendering with Nitro.",
   "reference/openapi": "OpenAPI 3.1 generation and Scalar API reference for @trelon/openapi.",
   "reference/mcp":
     "Model Context Protocol (MCP) tool exposure and Streamable HTTP plugin for @trelon/mcp.",
@@ -193,6 +195,7 @@ export const docsImageAlts: Record<string, string> = {
   "reference/router-api": "Trelon Docs: @trelon/router API Reference",
   "reference/client-api": "Trelon Docs: @trelon/client API Reference",
   "reference/plugin": "Trelon Docs: @trelon/plugin and Bundlers Reference",
+  "reference/inertia": "Trelon Docs: @trelon/inertia for Inertia.js v3 and React",
   "reference/openapi": "Trelon Docs: @trelon/openapi OpenAPI 3.1 and Scalar Reference",
   "reference/mcp": "Trelon Docs: @trelon/mcp Model Context Protocol Reference",
   "reference/cli": "Trelon Docs: @trelon/cli Reference",

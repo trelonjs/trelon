@@ -19,14 +19,23 @@ export function applyPathParams(
   path: string,
   param: Record<string, unknown> | undefined,
 ): string[] {
-  return splitPath(path).map((segment) => {
-    if (!isDynamicSegment(segment)) return segment;
+  const segments: string[] = [];
+  for (const segment of splitPath(path)) {
+    if (!isDynamicSegment(segment)) {
+      segments.push(segment);
+      continue;
+    }
 
-    const name = segmentParamName(segment);
-    const val = param?.[name];
-    if (val === undefined || val === null) throw new Error(`Missing path param "${name}"`);
-    return encodeURIComponent(String(val));
-  });
+    const optional = segment.endsWith("?");
+    const name = segmentParamName(optional ? segment.slice(0, -1) : segment);
+    const value = param?.[name];
+    if (value == null) {
+      if (optional) continue;
+      throw new Error(`Missing path param "${name}" for route "${path}"`);
+    }
+    segments.push(encodeURIComponent(String(value)));
+  }
+  return segments;
 }
 
 export function buildUrl(
@@ -65,6 +74,7 @@ export function buildQueryEntries(
 }
 
 export function buildSearchParams(query: Record<string, unknown> | undefined): string {
+  if (!query) return "";
   const params = new URLSearchParams();
   for (const [key, value] of buildQueryEntries(query)) {
     if (Array.isArray(value)) {

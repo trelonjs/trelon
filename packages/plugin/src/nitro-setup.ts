@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 
 import { createManifestSession, type ManifestSession } from "@trelon/cli";
-import { resolve } from "pathe";
+import { join, resolve } from "pathe";
 
 import {
   assertServerEntry,
@@ -41,6 +41,7 @@ export interface NitroInstance {
 }
 
 const NITRO_HTML_TEMPLATE_ID = "#trelon/virtual/html-template";
+const NITRO_VITE_MANIFEST_ID = "#trelon/virtual/vite-manifest";
 const NITRO_APP_ID = "#nitro/virtual/app";
 const NITRO_ROUTING_ID = "#nitro/virtual/routing";
 const registeredNitros = new WeakSet<object>();
@@ -79,7 +80,16 @@ function resolveHasPublicAssets(nitro: NitroInstance): boolean {
   return Boolean(nitro.options.publicAssets?.length);
 }
 
-async function readHtmlTemplate(nitro: NitroInstance): Promise<string | undefined> {
+async function readHtmlTemplate(
+  nitro: NitroInstance,
+  transformDevHtml?: (rawHtml: string) => Promise<string>,
+): Promise<string | undefined> {
+  if (nitro.options.dev && transformDevHtml) {
+    const template = nitro.options.renderer?.template;
+    if (typeof template === "string" && existsSync(template)) {
+      return await transformDevHtml(readFileSync(template, "utf8"));
+    }
+  }
   const built = await nitro._pageTemplate?.html?.();
   if (typeof built === "string") return built;
   const template = nitro.options.renderer?.template;
@@ -89,19 +99,28 @@ async function readHtmlTemplate(nitro: NitroInstance): Promise<string | undefine
   return undefined;
 }
 
+function readViteManifest(nitro: NitroInstance): string {
+  if (nitro.options.dev || !nitro.options.output?.publicDir) return "{}";
+  const manifestPath = join(nitro.options.output.publicDir, ".vite", "manifest.json");
+  if (!existsSync(manifestPath)) return "{}";
+  return readFileSync(manifestPath, "utf8");
+}
+
 function renderStandaloneApp(
   serverFile: string,
   options: {
     hasPublicAssets: boolean;
     assetCache: Array<{ base: string; maxAge: number }>;
     hasSpaFallback: boolean;
+    hasViteAssets: boolean;
   },
 ): string {
-  const { hasPublicAssets, assetCache, hasSpaFallback } = options;
+  const { hasPublicAssets, assetCache, hasSpaFallback, hasViteAssets } = options;
   const config = [
     ...(hasPublicAssets ? ["assets", "assetLookup"] : []),
     ...(hasPublicAssets && assetCache.length ? [`assetCache: ${JSON.stringify(assetCache)}`] : []),
     ...(hasSpaFallback ? ["spaHtml"] : []),
+    ...(hasViteAssets ? ["htmlTemplate", "viteManifest"] : []),
   ];
   // A dedicated pass-through module keeps the static reader (and its public-assets references) out of API-only bundles.
   const runtimeFile = resolveRuntimeModule(config.length ? "nitro" : "direct");
@@ -115,26 +134,34 @@ function renderStandaloneApp(
         ]
       : []),
     ...(hasSpaFallback ? [`import spaHtml from "${NITRO_HTML_TEMPLATE_ID}";`] : []),
+    ...(hasViteAssets
+      ? [
+          `import htmlTemplate from "${NITRO_HTML_TEMPLATE_ID}";`,
+          `import viteManifest from "${NITRO_VITE_MANIFEST_ID}";`,
+        ]
+      : []),
     `import { createNitroStandaloneApp } from ${quoteModulePath(runtimeFile)};`,
     `export const { createNitroApp, initNitroPlugins } = createNitroStandaloneApp(app${config.length ? `, { ${config.join(", ")} }` : ""});`,
     "",
   ].join("\n");
 }
 
+interface NitroSetupOptions extends TrelonPluginOptions {
+  readonly session?: ManifestSession | undefined;
+  readonly transformDevHtml?: ((rawHtml: string) => Promise<string>) | undefined;
+}
+
 /** Registers Trelon on a Nitro instance at most once, even if multiple integrations invoke it. */
 export function setupTrelonNitro(
   nitro: NitroInstance,
-  options: TrelonPluginOptions & { readonly session?: ManifestSession | undefined } = {},
+  options: NitroSetupOptions = {},
 ): Promise<void> | void {
   if (registeredNitros.has(nitro)) return;
   registeredNitros.add(nitro);
   return applyTrelonNitro(nitro, options);
 }
 
-async function applyTrelonNitro(
-  nitro: NitroInstance,
-  options: TrelonPluginOptions & { readonly session?: ManifestSession | undefined },
-): Promise<void> {
+async function applyTrelonNitro(nitro: NitroInstance, options: NitroSetupOptions): Promise<void> {
   if (options.mode === "codegen") return;
   const hasSsrService = Boolean(nitro.options.services?.ssr);
   const ownsSession = !options.session;
@@ -162,12 +189,21 @@ async function applyTrelonNitro(
 
     nitro.options.virtual ??= {};
     nitro.options.virtual[NITRO_HTML_TEMPLATE_ID] = async () =>
-      `export default ${JSON.stringify((await readHtmlTemplate(nitro)) ?? "")};`;
+      `export default ${JSON.stringify((await readHtmlTemplate(nitro, options.transformDevHtml)) ?? "")};`;
+    nitro.options.virtual[NITRO_VITE_MANIFEST_ID] = () =>
+      `export default ${readViteManifest(nitro)};`;
     nitro.options.virtual[NITRO_APP_ID] = async () => {
       const hasPublicAssets = resolveHasPublicAssets(nitro);
       const assetCache = hasPublicAssets ? collectAssetCache(nitro) : [];
-      const hasSpaFallback = spaEnabled && Boolean(await readHtmlTemplate(nitro));
-      return renderStandaloneApp(serverFile, { hasPublicAssets, assetCache, hasSpaFallback });
+      const hasHtml = Boolean(await readHtmlTemplate(nitro));
+      const hasSpaFallback = spaEnabled && hasHtml;
+      const hasViteAssets = !spaEnabled && hasHtml;
+      return renderStandaloneApp(serverFile, {
+        hasPublicAssets,
+        assetCache,
+        hasSpaFallback,
+        hasViteAssets,
+      });
     };
     nitro.options.virtual[NITRO_ROUTING_ID] = () => NITRO_ROUTING_STUB;
     syncRouting();

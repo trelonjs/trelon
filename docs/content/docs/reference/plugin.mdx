@@ -57,7 +57,7 @@ With no extra configuration, Trelon builds your API with Nitro and outputs `.out
     },
     spa: {
       description:
-        "Serve `index.html` for unmatched `GET`/`HEAD` requests. Defaults to `true` when `index.html` exists. Set to `false` if you render HTML yourself and want real `404` responses.",
+        "Serve `index.html` for unmatched `GET`/`HEAD` requests. Defaults to `true` when `index.html` exists, except in Inertia apps. Set to `false` if you render HTML yourself and want real `404` responses.",
       type: "boolean",
       default: "auto",
     },
@@ -91,6 +91,8 @@ When you use Trelon alongside a fullstack framework (such as TanStack Start, Sve
 - **Presets:** configure deployment presets on your own `nitro.config.ts` instead of `trelon({ nitro })`.
 
 See [Deployment](/docs/guides/deployment-and-testing/deployment) for presets and platform recipes.
+
+To render React pages from Trelon routes, see [Inertia.js v3](/docs/reference/inertia).
 
 ---
 

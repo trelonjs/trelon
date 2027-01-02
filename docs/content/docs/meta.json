@@ -26,6 +26,7 @@
     "reference/router-api",
     "reference/client-api",
     "reference/plugin",
+    "reference/inertia",
     "reference/openapi",
     "reference/mcp",
     "reference/troubleshooting"

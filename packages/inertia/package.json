@@ -1,0 +1,109 @@
+{
+  "name": "@trelon/inertia",
+  "version": "0.6.2",
+  "description": "Inertia.js v3 integration, typed pages, and Nitro-backed SSR/CSR runtime for Trelon",
+  "keywords": [
+    "inertia",
+    "inertiajs",
+    "nitro",
+    "react",
+    "ssr",
+    "trelon",
+    "typescript"
+  ],
+  "license": "ISC",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/trelonjs/trelon.git",
+    "directory": "packages/inertia"
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./plugin": {
+      "types": "./dist/plugin.d.ts",
+      "default": "./dist/plugin.js"
+    },
+    "./react": {
+      "types": "./dist/react.d.ts",
+      "default": "./dist/react.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org"
+  },
+  "scripts": {
+    "clean": "rimraf dist",
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit -p tsconfig.json && attw --pack . --profile esm-only",
+    "test": "vitest run",
+    "lint": "oxlint .",
+    "prepublishOnly": "pnpm run build"
+  },
+  "dependencies": {
+    "chokidar": "^6.0.1",
+    "oxc-parser": "^0.163.0",
+    "pathe": "^2.0.3"
+  },
+  "devDependencies": {
+    "@arethetypeswrong/cli": "catalog:",
+    "@inertiajs/core": "^3.12.0",
+    "@inertiajs/react": "^3.12.0",
+    "@trelon/cli": "workspace:*",
+    "@trelon/client": "workspace:*",
+    "@trelon/router": "workspace:*",
+    "@types/react": "^19.0.0",
+    "hono": "catalog:",
+    "publint": "catalog:",
+    "react": "^19.3.1",
+    "rimraf": "^6.1.6",
+    "tsdown": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:",
+    "zod": "^4.6.7"
+  },
+  "peerDependencies": {
+    "@inertiajs/core": ">=3.0.0",
+    "@inertiajs/react": ">=3.0.0",
+    "@trelon/cli": ">=0.6.2",
+    "@trelon/router": ">=0.6.2",
+    "hono": ">=4.12.5",
+    "react": ">=18.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@inertiajs/core": {
+      "optional": true
+    },
+    "@inertiajs/react": {
+      "optional": true
+    },
+    "@trelon/cli": {
+      "optional": true
+    },
+    "@trelon/router": {
+      "optional": true
+    },
+    "hono": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=22.22.0"
+  }
+}

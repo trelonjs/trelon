@@ -79,6 +79,8 @@ describe("url utils", () => {
     expect(buildUrl("http://localhost:3000", "/.well-known/jwks")).toBe(
       "http://localhost:3000/.well-known/jwks",
     );
+    expect(buildUrl("", "/posts/:category?")).toBe("/posts");
+    expect(buildUrl("", "/posts/:category?", { category: "a/b" })).toBe("/posts/a%2Fb");
     expect(buildUrl("", "/users")).toBe("/users");
     expect(buildUrl("", "/")).toBe("/");
   });
