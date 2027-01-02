@@ -1,5 +1,6 @@
 import { middleware, ValidationError } from "@trelon/router";
 import type { MiddlewareArgs, MiddlewareDefinition } from "@trelon/router";
+import { redirect } from "@trelon/router/reply";
 import type { Context as HonoContext } from "hono";
 import { routePath } from "hono/route";
 
@@ -22,7 +23,8 @@ const INERTIA_FLASH_KEY = Symbol.for("trelon.inertia.flash");
 export const INERTIA_RUNTIME_KEY = "trelon.inertia.runtime";
 const INERTIA_STATE_KEY = "trelon.inertia.state";
 
-const REDIRECT_303_METHODS = new Set(["PUT", "PATCH", "DELETE"]);
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+const REDIRECT_303_METHODS = new Set(["PUT", "PATCH", "DELETE", "QUERY"]);
 
 type Props = Record<string, unknown>;
 export type InertiaEnv = {
@@ -178,18 +180,16 @@ export function inertia(
     const runtime = options.runtime ?? context.get(INERTIA_RUNTIME_KEY);
     const { headers, method } = req.raw;
     const isInertia = headers.get("x-inertia") === "true";
+    const isPageVisit = method === "GET" || method === "HEAD";
     const version =
       (typeof options.version === "function" ? options.version() : options.version) ??
       runtime?.version() ??
-      null;
+      "";
 
-    if (
-      isInertia &&
-      method === "GET" &&
-      version !== null &&
-      headers.get("x-inertia-version") !== version
-    ) {
-      return location(req.url);
+    if (isInertia && method === "GET" && (headers.get("x-inertia-version") ?? "") !== version) {
+      const response = location(req.url);
+      response.headers.set("x-inertia-version", version);
+      return response;
     }
 
     const shared: Props = Object.create(null);
@@ -198,39 +198,72 @@ export function inertia(
     const secure = options.secureCookie ?? url.protocol === "https:";
 
     let res: PendingResponse;
+    let cookie: string | undefined;
     try {
       res = (await next()) as unknown as PendingResponse;
     } catch (error) {
       if (error instanceof ValidationError && isInertia) {
         const bag = headers.get("x-inertia-error-bag")?.trim();
-        const cookie = await createFlashSetCookie(
-          "errors",
-          formatError(error.issues),
+        const incoming = await readFlashCookie(headers, secret);
+        cookie = await createFlashSetCookie(
+          { errors: formatError(error.issues), flash: incoming?.flash },
           secret,
           secure,
           bag,
         );
-        return new Response(null, {
-          status: 303,
-          headers: {
-            location: redirectBack(url, headers.get("referer")),
-            vary: "X-Inertia",
-            "set-cookie": cookie,
-          },
-        });
+        res = redirect(redirectBack(url, headers.get("referer")), { status: 303 });
+      } else {
+        if (!(error instanceof Response)) throw error;
+        res = error;
       }
-      if (!(error instanceof Response)) throw error;
-      res = error;
     }
 
     const payload = res[INERTIA_PAYLOAD_KEY];
     const data = res[INERTIA_FLASH_KEY];
     if (!payload) {
+      const target = REDIRECT_STATUSES.has(res.status) ? res.headers.get("location") : null;
+      const external = res.status === 409 ? res.headers.get("x-inertia-location") : null;
+      const hasRedirect = target !== null || external !== null;
+      const hasFlash = hasRedirect && data && Object.keys(data).length > 0;
+      const clearErrors = !isPageVisit && (hasRedirect || res.ok);
+
+      if (!cookie && (hasFlash || clearErrors)) {
+        const incoming = await readFlashCookie(headers, secret);
+        if (hasFlash || incoming?.errors) {
+          const flash = hasFlash ? { ...incoming?.flash, ...data } : incoming?.flash;
+          cookie = flash
+            ? await createFlashSetCookie(
+                { errors: clearErrors ? undefined : incoming?.errors, flash },
+                secret,
+                secure,
+              )
+            : clearFlashSetCookie(secure);
+        }
+      }
+
+      if (external !== null && !isInertia) {
+        const redirectHeaders = new Headers(res.headers);
+        redirectHeaders.delete("x-inertia-location");
+        if (cookie) redirectHeaders.append("set-cookie", cookie);
+        return redirect(external, {
+          headers: redirectHeaders,
+          status: isPageVisit ? 302 : 303,
+        });
+      }
+      if (isInertia && target?.includes("#") && headers.get("purpose") !== "prefetch") {
+        const redirectHeaders = new Headers(res.headers);
+        redirectHeaders.delete("location");
+        redirectHeaders.delete("x-inertia");
+        redirectHeaders.delete("content-length");
+        redirectHeaders.set("x-inertia-redirect", target);
+        return finalizeResponse(
+          new Response(null, { status: 409, headers: redirectHeaders }),
+          409,
+          true,
+          cookie,
+        );
+      }
       const promote = isInertia && res.status === 302 && REDIRECT_303_METHODS.has(method);
-      const cookie =
-        data && res.status >= 300 && res.status < 400 && Object.keys(data).length
-          ? await createFlashSetCookie("flash", data, secret, secure)
-          : undefined;
       return finalizeResponse(res, promote ? 303 : res.status, isInertia, cookie);
     }
 
@@ -241,16 +274,16 @@ export function inertia(
       props: {},
       url: url.pathname + url.search,
       version,
-      rescuedProps: [],
-      flash: data ? { ...incoming?.flash, ...data } : (incoming?.flash ?? {}),
     };
+    const flash = data ? { ...incoming?.flash, ...data } : incoming?.flash;
+    if (flash && Object.keys(flash).length) page.flash = flash;
     if (pageOptions.clearHistory) page.clearHistory = true;
     if (pageOptions.encryptHistory ?? options.encryptHistory) page.encryptHistory = true;
     if (pageOptions.preserveFragment) page.preserveFragment = true;
 
     const pending = resolveProps(page, headers, shared, props);
     if (pending) await pending;
-    page.props.errors = incoming?.errors ?? page.props.errors ?? {};
+    page.props.errors = (isPageVisit ? incoming?.errors : undefined) ?? page.props.errors ?? {};
     const path = routePath(context);
     const base = runtime?.basePath;
     page.props.$page ??=
@@ -293,11 +326,4 @@ export function share<T extends Props>(
     Object.assign(shared, await fn(args));
     return next();
   }) as unknown as MiddlewareDefinition<{}, SharedState<T>>;
-}
-
-export function inertiaRedirect(url: string | URL): Response {
-  return new Response(null, {
-    status: 409,
-    headers: { "x-inertia-redirect": String(url), vary: "X-Inertia" },
-  });
 }

@@ -499,12 +499,16 @@ export default t.get("/").handler(() =>
     },
   );
 
-  it("refreshes #trelon/virtual/html-template in dev when index.html changes", async () => {
+  it.each([false, true])("serves the dev HTML template with bundledDev=%s", async (bundledDev) => {
     const indexPath = join(tempDir, "index.html");
     writeFileSync(
       indexPath,
-      '<!doctype html><html><head><meta name="v" content="1"><!--head--></head><body><div id="app"></div></body></html>\n',
+      '<!doctype html><html><head><meta name="v" content="1"><!--head--></head><body><div id="app"></div><script type="module" src="/src/entry.js"></script></body></html>\n',
       "utf-8",
+    );
+    writeFileSync(
+      join(tempDir, "src", "entry.js"),
+      'document.body.dataset.ready = "trelon-entry";',
     );
     writeFileSync(
       join(tempDir, "src", "routes", "index.get.ts"),
@@ -520,13 +524,25 @@ export default t.get("/").handler(() =>
     );
 
     server = await createServer(
-      getViteConfig({ plugins: [...trelon({ cwd: tempDir, spa: false })] }),
+      getViteConfig({
+        experimental: { bundledDev },
+        plugins: [...trelon({ cwd: tempDir, spa: false })],
+      }),
     );
     await server.listen();
     const url = `http://127.0.0.1:${serverPort(server)}/`;
 
     const first = await fetch(url);
-    expect(await first.text()).toContain('content="1"');
+    const html = await first.text();
+    expect(html).toContain('content="1"');
+    if (bundledDev) {
+      const entry = html.match(/src="(\/assets\/[^"]+\.js)"/)?.[1];
+      expect(entry).toBeDefined();
+      const script = await fetch(new URL(entry!, url));
+      expect(script.status).toBe(200);
+      expect(await script.text()).toContain("trelon-entry");
+      return;
+    }
 
     writeFileSync(
       indexPath,

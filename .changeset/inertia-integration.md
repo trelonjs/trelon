@@ -4,6 +4,6 @@
 "@trelon/client": patch
 ---
 
-Build Inertia.js v3 apps with React and Nitro. Pages infer props from routes and layouts, and watch mode creates missing page components. Choose browser or server rendering and show validation errors and flash messages after redirects.
+Build React pages with Inertia.js v3 and Trelon. Create a page file, return `render()` from a route, and use props inferred from that route and its layouts. TypeScript checks page names against existing files. Watch mode fills empty page files with starter components.
 
-Vite picks up HTML changes during development and includes each page’s styles in production. Client URLs and Inertia links now support optional path parameters.
+Use Nitro for optional server-side rendering. Form errors and flash messages survive redirects, and both Inertia links and client URLs support optional path parameters.

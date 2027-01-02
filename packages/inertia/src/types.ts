@@ -5,9 +5,9 @@ export interface InertiaRegister {}
 
 export type RegisteredManifest = InertiaRegister extends { Manifest: infer M } ? M : never;
 
-export type RegisteredPageName =
-  | (InertiaRegister extends { Pages: infer P extends string } ? P : string)
-  | (string & {});
+export type RegisteredPageName = InertiaRegister extends { Pages: infer P extends string }
+  ? P
+  : string;
 
 export type PropResolver<T> = () => T | Promise<T>;
 
@@ -89,21 +89,19 @@ export interface InertiaPageObject {
   component: string;
   props: Record<string, unknown>;
   url: string;
-  version: string | null;
+  version: string;
   clearHistory?: boolean | undefined;
   encryptHistory?: boolean | undefined;
   preserveFragment?: boolean | undefined;
   preserveBigIntegers?: boolean | undefined;
   deferredProps?: Record<string, string[]> | undefined;
-  initialDeferredProps?: Record<string, string[]> | undefined;
-  rescuedProps: string[];
   mergeProps?: string[] | undefined;
   prependProps?: string[] | undefined;
   deepMergeProps?: string[] | undefined;
   matchPropsOn?: string[] | undefined;
   sharedProps?: string[] | undefined;
   scrollProps?: Record<string, ScrollPropMeta> | undefined;
-  flash: Record<string, unknown>;
+  flash?: Record<string, unknown> | undefined;
   onceProps?: Record<string, InertiaOnceMeta> | undefined;
 }
 

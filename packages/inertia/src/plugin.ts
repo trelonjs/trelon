@@ -1,22 +1,18 @@
 import { once } from "node:events";
-import { existsSync, globSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, globSync, readFileSync, writeFileSync } from "node:fs";
 
 import { formatRelativeImport, writeIfChanged, type TrelonBuildPlugin } from "@trelon/cli";
 import { watch as watchFiles, type FSWatcher } from "chokidar";
-import { parseSync, Visitor } from "oxc-parser";
-import { basename, dirname, extname, join, relative, resolve } from "pathe";
+import { basename, extname, join, relative, resolve } from "pathe";
 
-const DEFAULT_PAGE_EXTENSIONS = [".tsx", ".jsx", ".vue", ".svelte"] as const;
-const PAGE_EXTENSION_SET = new Set<string>(DEFAULT_PAGE_EXTENSIONS);
+const PAGE_EXTENSIONS = new Set([".tsx", ".jsx", ".vue", ".svelte"]);
 const DEFAULT_DEBOUNCE_MS = 150;
 const GENERATED_DECLARATION_FILE = "inertia.ts";
 
 export interface InertiaBuildPluginOptions {
   /** Directory containing Inertia page components, relative to `serverDir` unless absolute. Defaults to `"pages"`. */
   readonly pagesDir?: string | undefined;
-  /** File extension used when auto-scaffolding missing page files. Defaults to `".tsx"`. */
-  readonly extension?: (typeof DEFAULT_PAGE_EXTENSIONS)[number] | undefined;
-  /** Auto-scaffold empty page files in `pagesDir` and missing pages referenced by static `render("...")` calls. Defaults to `true` in watch mode, `false` in build. */
+  /** Auto-scaffold empty page files in `pagesDir`. Defaults to `true` in watch mode, `false` in build. */
   readonly scaffold?: boolean | undefined;
   /** Debounce window in milliseconds for `pagesDir` watch updates. Defaults to `150`. */
   readonly debounceMs?: number | undefined;
@@ -67,51 +63,7 @@ function pageStub(pageName: string, extension: string): string {
   ].join("\n");
 }
 
-function renderedPages(routes: readonly { absolutePath: string }[], watch: boolean) {
-  const names = new Set<string>();
-  const bindings = new Set<string>();
-  const visitor = new Visitor({
-    CallExpression({ callee, arguments: args }) {
-      if (callee.type !== "Identifier" || !bindings.has(callee.name)) return;
-      const arg = args[0];
-      if (arg?.type === "Literal" && typeof arg.value === "string") names.add(arg.value);
-      if (arg?.type === "TemplateLiteral" && !arg.expressions.length) {
-        const name = arg.quasis[0]?.value.cooked;
-        if (name) names.add(name);
-      }
-    },
-  });
-
-  for (const { absolutePath } of routes) {
-    let source: string;
-    try {
-      source = readFileSync(absolutePath, "utf8");
-    } catch (error) {
-      if (watch && error instanceof Error && "code" in error && error.code === "ENOENT") continue;
-      throw error;
-    }
-    if (!source.includes("@trelon/inertia")) continue;
-
-    const parsed = parseSync(absolutePath, source);
-    const error = parsed.errors[0];
-    if (error) {
-      if (watch) continue;
-      throw new Error(`${absolutePath}: ${error.message}`);
-    }
-    bindings.clear();
-    for (const { moduleRequest, entries } of parsed.module.staticImports) {
-      if (moduleRequest.value !== "@trelon/inertia") continue;
-      for (const { importName, localName, isType } of entries) {
-        if (!isType && importName.name === "render") bindings.add(localName.value);
-      }
-    }
-    if (bindings.size) visitor.visit(parsed.program);
-  }
-  return names;
-}
-
 export function inertia(options: InertiaBuildPluginOptions = {}): TrelonBuildPlugin {
-  const extension = options.extension ?? ".tsx";
   const pages = new Map<string, string>();
   const added = new Set<string>();
   let watcher: FSWatcher | undefined;
@@ -156,7 +108,7 @@ export function inertia(options: InertiaBuildPluginOptions = {}): TrelonBuildPlu
             (basename(file).startsWith(".") || basename(file) === "node_modules"),
         });
         watcher.on("all", (event, file) => {
-          if (!PAGE_EXTENSION_SET.has(extname(file))) return;
+          if (!PAGE_EXTENSIONS.has(extname(file))) return;
           if (event === "add") {
             if (pages.has(file)) return;
             added.add(file);
@@ -177,36 +129,12 @@ export function inertia(options: InertiaBuildPluginOptions = {}): TrelonBuildPlu
           withFileTypes: true,
         });
         for (const entry of entries) {
-          if (entry.isFile() && PAGE_EXTENSION_SET.has(extname(entry.name))) {
+          if (entry.isFile() && PAGE_EXTENSIONS.has(extname(entry.name))) {
             added.add(join(entry.parentPath, entry.name));
           }
         }
       }
       flush();
-    },
-
-    generate({ scanResult, watch }) {
-      if (!scaffold) return;
-      const size = pages.size;
-      const existing = new Set(pages.values());
-      for (const name of renderedPages(scanResult.routes, watch)) {
-        if (existing.has(name)) continue;
-        const file = resolve(pagesDir, name + extension);
-        if (!name || !file.startsWith(pagesDir + "/")) {
-          throw new Error(
-            `[trelon/inertia] Expected a page inside ${pagesDir}, received "${name}".`,
-          );
-        }
-        if (DEFAULT_PAGE_EXTENSIONS.some((ext) => existsSync(join(pagesDir, name + ext)))) continue;
-        mkdirSync(dirname(file), { recursive: true });
-        try {
-          writeFileSync(file, pageStub(name, extension), { flag: "wx" });
-          pages.set(file, name);
-        } catch (error) {
-          if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) throw error;
-        }
-      }
-      if (pages.size !== size) emit();
     },
 
     async buildEnd() {

@@ -19,26 +19,22 @@ export interface DefineInertiaPluginOptions {
   readonly template?: HtmlTemplateSource | undefined;
   /** Vite client manifest override. Auto-injected by `@trelon/plugin/vite` in production builds. */
   readonly manifest?: ViteManifest | undefined;
+  /** Public Vite base URL for page styles. Defaults to the app's Vite base or `"/"`. */
+  readonly assetBase?: string | undefined;
   /** Base path prefix of page files in the Vite manifest (default `"src/pages"`). */
   readonly pagesDir?: string | undefined;
-  /** Enable in-process SSR rendering (`false` for CSR in both dev and prod). Defaults to `Boolean(options.render)`. */
-  readonly ssr?: boolean | undefined;
-  /** In-process SSR renderer returning `{ head, body }` (e.g. from `@inertiajs/react`'s `createInertiaApp`). */
+  /** Enable SSR with a renderer returning `{ head, body }` (e.g. from `@inertiajs/react`'s `createInertiaApp`). */
   readonly render?:
     | ((page: InertiaPageObject) => InertiaSsrResult | Promise<InertiaSsrResult>)
     | undefined;
-  /** Override the `X-Inertia-Version` value (defaults to the manifest hash). */
-  readonly version?: string | (() => string | null | undefined) | undefined;
   /** Root element id used for `<div id="...">` and `data-page="..."` (default `"app"`). */
   readonly rootId?: string | undefined;
-  /** Comment marker replaced with SSR head tags and per-page CSS links (default `"<!--inertia-head-->"`). */
-  readonly headPlaceholder?: string | undefined;
 }
 
 const PAGE_EXTENSIONS = [".tsx", ".jsx", ".vue", ".svelte"] as const;
 
-function hashManifest(manifest: ViteManifest | undefined): string | null {
-  if (!manifest || Object.keys(manifest).length === 0) return null;
+function hashManifest(manifest: ViteManifest | undefined): string {
+  if (!manifest || Object.keys(manifest).length === 0) return "";
   const input = JSON.stringify(manifest);
   let h1 = 0x811c9dc5;
   let h2 = 0x01000193;
@@ -67,6 +63,7 @@ function collectCss(manifest: ViteManifest, key: string): Set<string> {
 }
 
 function pageStyles(manifest: ViteManifest, dir: string, base = "/") {
+  const prefix = base && !base.endsWith("/") ? base + "/" : base;
   const entry = collectCss(manifest, "index.html");
   const cache = new Map<string, string>();
 
@@ -83,7 +80,7 @@ function pageStyles(manifest: ViteManifest, dir: string, base = "/") {
       .filter((href) => !entry.has(href))
       .map(
         (href) =>
-          `<link rel="stylesheet" crossorigin href="${href.startsWith("/") ? href : base + href}">`,
+          `<link rel="stylesheet" crossorigin href="${href.startsWith("/") ? href : prefix + href}">`,
       )
       .join("\n    ");
     cache.set(component, tags);
@@ -91,7 +88,8 @@ function pageStyles(manifest: ViteManifest, dir: string, base = "/") {
   };
 }
 
-function injectHead(template: string, placeholder: string, headHtml: string): string {
+function injectHead(template: string, headHtml: string): string {
+  const placeholder = "<!--inertia-head-->";
   if (template.includes(placeholder)) {
     return template.replace(placeholder, () => headHtml);
   }
@@ -111,11 +109,7 @@ export function defineInertiaPlugin(options: DefineInertiaPluginOptions = {}): T
   const rootId = options.rootId ?? "app";
   const escapedId = rootId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const root = new RegExp(String.raw`<div\b[^>]*?\sid\s*=\s*(["'])${escapedId}\1[^>]*>\s*</div>`);
-  const headPlaceholder = options.headPlaceholder ?? "<!--inertia-head-->";
-  const render = options.ssr === false ? undefined : options.render;
-  if (options.ssr && !render) {
-    throw new Error("[trelon/inertia] `ssr: true` requires a render function.");
-  }
+  const { render } = options;
 
   return {
     name: "@trelon/inertia",
@@ -123,7 +117,7 @@ export function defineInertiaPlugin(options: DefineInertiaPluginOptions = {}): T
       // Nitro attaches the assets after defineTrelon has mounted its plugins.
       const server: typeof app & { [TRELON_VITE_ASSETS]?: AttachedViteAssets } = app;
       let manifest: ViteManifest | undefined;
-      let version: string | null | undefined;
+      let version: string | undefined;
       let styles: ReturnType<typeof pageStyles> | undefined;
 
       function resolveManifest() {
@@ -139,12 +133,8 @@ export function defineInertiaPlugin(options: DefineInertiaPluginOptions = {}): T
       const runtime: InertiaRuntimeAdapter = {
         basePath,
         version() {
-          const override =
-            typeof options.version === "function" ? options.version() : options.version;
-          if (override != null) return override;
           const current = resolveManifest();
-          if (version === undefined) version = hashManifest(current);
-          return version;
+          return (version ??= hashManifest(current));
         },
         async renderHtml(page) {
           const source = options.template ?? server[TRELON_VITE_ASSETS]?.template;
@@ -155,14 +145,17 @@ export function defineInertiaPlugin(options: DefineInertiaPluginOptions = {}): T
           }
           const template = typeof source === "function" ? await source() : source;
           const current = resolveManifest();
-          if (current) styles ??= pageStyles(current, pagesDir, server[TRELON_VITE_ASSETS]?.base);
+          if (current) {
+            const base = options.assetBase ?? server[TRELON_VITE_ASSETS]?.base;
+            styles ??= pageStyles(current, pagesDir, base);
+          }
           const css = styles?.(page.component) ?? "";
           const ssr = render ? await render(page) : undefined;
           const head = ssr ? [...ssr.head, css].filter(Boolean).join("\n    ") : css;
           const body =
             ssr?.body ??
             `<script data-page="${rootId}" type="application/json">${escapeJsonForHtml(stringifyPage(page))}</script><div id="${rootId}"></div>`;
-          return injectBody(injectHead(template, headPlaceholder, head), root, body);
+          return injectBody(injectHead(template, head), root, body);
         },
       };
 

@@ -154,9 +154,9 @@ export function trelon(options: TrelonVitePluginOptions = {}): Plugin[] {
                 viteAssets,
                 session: getSession(),
                 transformDevHtml: (rawHtml) =>
-                  viteServer
+                  viteServer && !viteServer.environments.client?.bundledDev
                     ? viteServer.transformIndexHtml("/", rawHtml)
-                    : Promise.resolve(rawHtml),
+                    : undefined,
               });
             },
           },

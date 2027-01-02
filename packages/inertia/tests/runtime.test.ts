@@ -31,10 +31,10 @@ const MANIFEST: ViteManifest = {
 const TEMPLATE =
   '<!doctype html><html><head><!--inertia-head--><link rel="stylesheet" href="/assets/app.css"></head><body><div id="app"></div></body></html>';
 
-function createApp(options: DefineInertiaPluginOptions = {}) {
+function createApp(options: DefineInertiaPluginOptions = {}, version?: () => string) {
   const home = t
     .get("/")
-    .use(inertia())
+    .use(inertia({ version }))
     .handler(() => render("Home", { raw: "</script><img onerror=1>" }));
   return defineTrelon(
     { routes: { "/": { GET: home } } },
@@ -82,17 +82,20 @@ describe("defineInertiaPlugin", () => {
     },
   );
 
-  it("escapes CSR JSON and reevaluates template and version callbacks", async () => {
+  it("escapes CSR JSON and reevaluates the template and middleware version callbacks", async () => {
     let version = "one";
-    const app = createApp({
-      template: () => TEMPLATE.replace("<head>", `<head><meta content="${version}">`),
-      manifest: MANIFEST,
-      version: () => version,
-    });
+    const app = createApp(
+      {
+        template: () => TEMPLATE.replace("<head>", `<head><meta content="${version}">`),
+        manifest: MANIFEST,
+      },
+      () => version,
+    );
     const first = await (await app.request("/")).text();
     version = "two";
     const second = await (await app.request("/")).text();
     expect(first).toContain('content="one"');
+    expect(first).toContain('"version":"one"');
     expect(second).toContain('content="two"');
     expect(second).toContain('"version":"two"');
     expect(first).not.toContain("</script><img");
@@ -117,7 +120,17 @@ describe("defineInertiaPlugin", () => {
     expect(next).not.toContain(version);
   });
 
-  it("throws when ssr: true is set without a render function", () => {
-    expect(() => defineInertiaPlugin({ template: TEMPLATE, ssr: true })).toThrow(/render/i);
+  it("uses the configured asset base with an explicit template and manifest", async () => {
+    const app = createApp({ template: TEMPLATE, manifest: MANIFEST, assetBase: "/portal" });
+    const html = await (await app.request("/")).text();
+    expect(html).toContain('href="/portal/assets/Home.css"');
+    expect(html).not.toContain('href="/assets/Home.css"');
+  });
+
+  it("uses an empty asset version without a manifest", async () => {
+    const app = createApp({ template: TEMPLATE });
+    const res = await app.request("/", { headers: { "x-inertia": "true" } });
+    expect(res.status).toBe(200);
+    expect((await res.json()).version).toBe("");
   });
 });

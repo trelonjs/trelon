@@ -100,11 +100,32 @@ type TestManifest = {
 declare module "../src/index.js" {
   interface InertiaRegister {
     Manifest: TestManifest;
-    Pages: "Post/Index" | "Admin/Panel" | "Admin/Compact" | "Users/Form";
+    Pages:
+      | "Post/Index"
+      | "Admin/Panel"
+      | "Admin/Compact"
+      | "Users/Form"
+      | "Home"
+      | "Big"
+      | "Orphan";
   }
 }
 
 describe("@trelon/inertia type inference", () => {
+  it("requires registered names for render() and definePage()", () => {
+    const invalidCalls = (name: string) => {
+      // @ts-expect-error misspelled page name
+      render("Post/Indxe");
+      // @ts-expect-error an arbitrary string is not a registered page name
+      render(name);
+      // @ts-expect-error misspelled page name
+      definePage("Post/Indxe", () => null);
+      // @ts-expect-error an arbitrary string is not a registered page name
+      definePage(name, () => null);
+    };
+    void invalidCalls;
+  });
+
   it("unwraps prop helpers, cascades share() props, and infers $flash across all routes", () => {
     const PostPage = definePage("Post/Index", (props) => {
       expectTypeOf(props.filter).toEqualTypeOf<string>();

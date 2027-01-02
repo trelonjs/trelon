@@ -7,8 +7,8 @@ const attributes = { path: "/", httpOnly: true, sameSite: "Lax", maxAge: 60 } as
 
 type Fields = Record<string, unknown>;
 interface FlashPayload {
-  errors?: Fields;
-  flash?: Fields;
+  errors?: Fields | undefined;
+  flash?: Fields | undefined;
 }
 
 export async function readFlashCookie(
@@ -27,19 +27,18 @@ export async function readFlashCookie(
 }
 
 export async function createFlashSetCookie(
-  kind: "errors" | "flash",
-  fields: Fields,
+  { errors, flash }: FlashPayload,
   secret: string,
   secure: boolean,
   bag?: string,
 ): Promise<string> {
   const options = { ...attributes, secure };
-  const serialize = (values: Fields) =>
-    JSON.stringify({ [kind]: bag ? { [bag]: values } : values });
+  const serialize = (errors: Fields | undefined, flash: Fields | undefined) =>
+    JSON.stringify({ errors: bag && errors ? { [bag]: errors } : errors, flash });
   const sign = (json: string) =>
     generateSignedCookie(COOKIE, Buffer.from(json).toString("base64url"), secret, options);
 
-  const json = serialize(fields);
+  const json = serialize(errors, flash);
   if (Buffer.byteLength(json) <= (LIMIT * 3) / 4) {
     const cookie = await sign(json);
     if (cookie.length <= LIMIT) return cookie;
@@ -47,20 +46,27 @@ export async function createFlashSetCookie(
 
   // Hono percent-encodes the 44-character Base64 signature after the separator.
   const overhead = generateCookie(COOKIE, "", options).length + 1 + 44 * 3;
-  let remaining = Math.floor(((LIMIT - overhead) * 3) / 4) - Buffer.byteLength(serialize({}));
-  const kept: Fields = Object.create(null);
-  let comma = 0;
-  for (const [key, value] of Object.entries(fields)) {
-    const entry = JSON.stringify({ [key]: value });
-    if (entry === "{}") continue;
-    const bytes = Buffer.byteLength(entry) - 2 + comma;
-    if (bytes > remaining) continue;
-    kept[key] = value;
-    remaining -= bytes;
-    comma = 1;
+  const keptErrors: Fields | undefined = errors && Object.create(null);
+  const keptFlash: Fields | undefined = flash && Object.create(null);
+  let remaining =
+    Math.floor(((LIMIT - overhead) * 3) / 4) - Buffer.byteLength(serialize(keptErrors, keptFlash));
+
+  function keepFields(fields: Fields, kept: Fields) {
+    let comma = 0;
+    for (const [key, value] of Object.entries(fields)) {
+      const entry = JSON.stringify({ [key]: value });
+      if (entry === "{}") continue;
+      const bytes = Buffer.byteLength(entry) - 2 + comma;
+      if (bytes > remaining) continue;
+      kept[key] = value;
+      remaining -= bytes;
+      comma = 1;
+    }
   }
 
-  const cookie = await sign(serialize(kept));
+  if (errors && keptErrors) keepFields(errors, keptErrors);
+  if (flash && keptFlash) keepFields(flash, keptFlash);
+  const cookie = await sign(serialize(keptErrors, keptFlash));
   if (cookie.length > LIMIT)
     throw new Error("[trelon/inertia] Flash cookie exceeds 4096 bytes. Check the error bag name.");
   return cookie;

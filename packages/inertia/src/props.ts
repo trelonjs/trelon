@@ -87,20 +87,6 @@ export function deepMerge<T>(value: T, options?: Omit<MergeOptions, "deep">): In
   return merge(value, { ...options, deep: true });
 }
 
-/** Prepends items onto the existing client prop during reloads. */
-export function prepend<T>(value: T, options?: Omit<MergeOptions, "prepend">): InertiaMergeProp<T> {
-  return merge(value, { ...options, prepend: true });
-}
-
-/** Deduplicates merged array entries by one or more key paths (e.g. `"id"`). */
-export function matchOn<T>(
-  value: T,
-  keys: string | readonly string[],
-  options?: Omit<MergeOptions, "matchOn">,
-): InertiaMergeProp<T> {
-  return merge(value, { ...options, matchOn: keys });
-}
-
 export interface ScrollOptions {
   readonly pageName?: string | undefined;
   readonly previousPage?: string | number | null | undefined;
@@ -227,7 +213,6 @@ export function resolveProps(
         } else if (prop.__inertiaProp === "defer") {
           const groups = (page.deferredProps ??= {});
           (groups[prop.group] ??= []).push(key);
-          page.initialDeferredProps = groups;
         }
         break;
       case "once": {

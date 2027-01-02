@@ -14,13 +14,10 @@ import {
   flash,
   href,
   inertia,
-  inertiaRedirect,
   location,
-  matchOn,
   merge,
   once,
   optional,
-  prepend,
   render,
   scroll,
   share,
@@ -53,8 +50,8 @@ function createTestApp(version = "v1") {
       countries: once(async () => ["US", "IN"], { until: 9999999999999 }),
       items: merge([1, 2]),
       nested: deepMerge({ a: 1 }),
-      top: prepend(["first"]),
-      rows: matchOn([{ id: 1 }], "id"),
+      top: merge(["first"], { prepend: true }),
+      rows: merge([{ id: 1 }], { matchOn: "id" }),
       feed: scroll([{ id: 1 }], { nextPage: 2, currentPage: 1 }),
     }),
   );
@@ -67,6 +64,10 @@ function createTestApp(version = "v1") {
     .body(z.object({ email: z.string().email(), name: z.string().min(2) }))
     .handler(() => flash(redirect("/admin/panel"), { toast: "Created!" }));
 
+  const newUser = t
+    .get("/users/new")
+    .handler(() => flash(redirect("/admin/panel"), { notice: "Review your details." }));
+
   const usersPut = t.put("/users/:id").handler(() => {
     throw redirect("/admin/panel");
   });
@@ -76,8 +77,18 @@ function createTestApp(version = "v1") {
     .handler(() => Response.redirect("https://example.com/admin/panel", 302));
 
   const usersDelete = t.delete("/users/:id").handler(() => redirect("/admin/panel"));
+  const usersQuery = t.query("/users").handler(() => redirect("/admin/panel"));
   const externalLoc = t.get("/external").handler(() => location("https://trelon.dev"));
-  const clientRedirect = t.get("/client-redirect").handler(() => inertiaRedirect("/admin/panel"));
+  const fragmentRedirect = t.get("/fragment-redirect").handler(() =>
+    redirect("/admin/panel#profile", {
+      headers: [
+        ["x-custom", "preserved"],
+        ["x-inertia", "true"],
+        ["set-cookie", "first=1; Path=/"],
+        ["set-cookie", "second=2; Path=/"],
+      ],
+    }),
+  );
   const apiRoute = t.get("/api/ping").handler(() => json({ pong: true }));
   const missingMwRoute = t.get("/no-mw").handler(() => render("Orphan", {}));
 
@@ -88,10 +99,11 @@ function createTestApp(version = "v1") {
         "/": { GET: home },
         "/admin/panel": { GET: admin },
         "/bigint": { GET: bigIntRoute },
-        "/users": { POST: usersPost },
+        "/users": { POST: usersPost, QUERY: usersQuery },
+        "/users/new": { GET: newUser },
         "/users/:id": { PUT: usersPut, PATCH: usersPatch, DELETE: usersDelete },
         "/external": { GET: externalLoc },
-        "/client-redirect": { GET: clientRedirect },
+        "/fragment-redirect": { GET: fragmentRedirect },
         "/api/ping": { GET: apiRoute },
         "/no-mw": { GET: missingMwRoute },
       },
@@ -99,16 +111,17 @@ function createTestApp(version = "v1") {
         "/": { GET: ["/*"] },
         "/admin/panel": { GET: ["/*", "/admin/*"] },
         "/bigint": { GET: ["/*"] },
-        "/users": { POST: ["/*"] },
+        "/users": { POST: ["/*"], QUERY: ["/*"] },
+        "/users/new": { GET: ["/*"] },
         "/users/:id": { PUT: ["/*"], PATCH: ["/*"], DELETE: ["/*"] },
         "/external": { GET: ["/*"] },
-        "/client-redirect": { GET: ["/*"] },
+        "/fragment-redirect": { GET: ["/*"] },
         "/api/ping": { GET: [] },
         "/no-mw": { GET: [] },
       },
     },
     {
-      plugins: [defineInertiaPlugin({ template: TEMPLATE, ssr: false, version })],
+      plugins: [defineInertiaPlugin({ template: TEMPLATE })],
     },
   );
 }
@@ -132,8 +145,9 @@ describe("@trelon/inertia protocol & middleware", () => {
     expect(page.component).toBe("Home");
     expect(page.url).toBe("/");
     expect(page.version).toBe("v1");
-    expect(page.rescuedProps).toEqual([]);
-    expect(page.flash).toEqual({});
+    expect(page).not.toHaveProperty("rescuedProps");
+    expect(page).not.toHaveProperty("flash");
+    expect(page.props.errors).toEqual({});
     expect(page.props.app).toBe("Trelon");
     expect(page.props.title).toBe("Welcome");
     expect(page.props.total).toBe(7);
@@ -141,7 +155,7 @@ describe("@trelon/inertia protocol & middleware", () => {
     expect(page.props.secret).toBeUndefined();
     expect(page.props.stats).toBeUndefined();
     expect(page.deferredProps).toEqual({ metrics: ["stats"] });
-    expect(page.initialDeferredProps).toEqual({ metrics: ["stats"] });
+    expect(page).not.toHaveProperty("initialDeferredProps");
     expect(page.sharedProps).toEqual(["app", "user"]);
     expect(page.mergeProps).toEqual(["items", "rows", "feed"]);
     expect(page.deepMergeProps).toEqual(["nested"]);
@@ -241,7 +255,7 @@ describe("@trelon/inertia protocol & middleware", () => {
     expect(res.status).toBe(500);
   });
 
-  it("returns 409 conflict on version mismatch, location(), and inertiaRedirect()", async () => {
+  it("returns the current version with the 409 location response on a stale GET", async () => {
     const app = createTestApp("v2");
 
     const mismatch = await app.request("/", {
@@ -249,54 +263,136 @@ describe("@trelon/inertia protocol & middleware", () => {
     });
     expect(mismatch.status).toBe(409);
     expect(mismatch.headers.get("x-inertia-location")).toBe("http://localhost/");
+    expect(mismatch.headers.get("x-inertia-version")).toBe("v2");
+  });
 
+  it("treats an omitted version header as empty", async () => {
+    const app = createTestApp("");
+    const current = await app.request("/", { headers: { "x-inertia": "true" } });
+    expect(current.status).toBe(200);
+    expect((await current.json()).version).toBe("");
+    expect(current.headers.has("x-inertia-version")).toBe(false);
+
+    const mismatch = await app.request("/", {
+      headers: { "x-inertia": "true", "x-inertia-version": "v1" },
+    });
+    expect(mismatch.status).toBe(409);
+    expect(mismatch.headers.get("x-inertia-version")).toBe("");
+  });
+
+  it("uses location() for full navigation on Inertia and ordinary visits", async () => {
+    const app = createTestApp();
     const ext = await app.request("/external", {
-      headers: { "x-inertia": "true", "x-inertia-version": "v2" },
+      headers: { "x-inertia": "true", "x-inertia-version": "v1" },
     });
     expect(ext.status).toBe(409);
     expect(ext.headers.get("x-inertia-location")).toBe("https://trelon.dev");
 
-    const cli = await app.request("/client-redirect", {
-      headers: { "x-inertia": "true", "x-inertia-version": "v2" },
-    });
-    expect(cli.status).toBe(409);
-    expect(cli.headers.get("x-inertia-redirect")).toBe("/admin/panel");
+    const direct = await app.request("/external");
+    expect(direct.status).toBe(302);
+    expect(direct.headers.get("location")).toBe("https://trelon.dev");
   });
 
-  it("promotes 302 -> 303 on PUT/PATCH/DELETE only (Laravel parity) and persists flash() cookies across POST 302", async () => {
+  it.each([
+    { visit: "Inertia", isInertia: true, purpose: undefined, status: 409 },
+    { visit: "prefetch", isInertia: true, purpose: "prefetch", status: 302 },
+    { visit: "ordinary", isInertia: false, purpose: undefined, status: 302 },
+  ])("handles fragment redirects on a $visit visit", async ({ isInertia, purpose, status }) => {
     const app = createTestApp();
+    const headers = new Headers();
+    if (isInertia) {
+      headers.set("x-inertia", "true");
+      headers.set("x-inertia-version", "v1");
+    }
+    if (purpose) headers.set("purpose", purpose);
+    const res = await app.request("/fragment-redirect", { headers });
+    expect(res.status).toBe(status);
+    expect(res.headers.get("x-inertia-redirect")).toBe(
+      status === 409 ? "/admin/panel#profile" : null,
+    );
+    expect(res.headers.get("location")).toBe(status === 302 ? "/admin/panel#profile" : null);
+    if (status === 409) {
+      expect(res.body).toBeNull();
+      expect(res.headers.has("x-inertia")).toBe(false);
+    }
+    expect(res.headers.get("x-custom")).toBe("preserved");
+    expect(res.headers.getSetCookie()).toEqual(["first=1; Path=/", "second=2; Path=/"]);
+  });
 
-    const putRes = await app.request("/users/1", {
-      method: "PUT",
-      headers: { "x-inertia": "true" },
+  it.each([
+    { header: "x-inertia-location", response: () => location("/"), target: "/", status: 303 },
+    {
+      header: "x-inertia-redirect",
+      response: () => redirect("/#profile"),
+      target: "/#profile",
+      status: 302,
+    },
+  ])("carries flash across $header redirects", async ({ response, header, target, status }) => {
+    const after = t.post("/next").handler(() => flash(response(), { notice: "Ready", step: 2 }));
+    const app = defineTrelon({
+      layouts: { "/*": t.layout("/*").use(inertia()) },
+      routes: {
+        "/": { GET: t.get("/").handler(() => render("Home")) },
+        "/save": {
+          POST: t
+            .post("/save")
+            .handler(() => flash(redirect("/next", { status: 307 }), { toast: "Saved", step: 1 })),
+        },
+        "/next": { POST: after },
+      },
+      routeLayouts: { "/": { GET: ["/*"] }, "/save": { POST: ["/*"] }, "/next": { POST: ["/*"] } },
     });
-    expect(putRes.status).toBe(303);
-    expect(putRes.headers.get("location")).toBe("/admin/panel");
-    expect(putRes.headers.get("vary")).toContain("X-Inertia");
+    const saved = await app.request("/save", { method: "POST" });
+    const cookie = saved.headers.getSetCookie()[0]!.split(";")[0]!;
+    await Promise.all(
+      [true, false].map(async (isInertia) => {
+        const next = await app.request(saved.headers.get("location")!, {
+          method: "POST",
+          headers: isInertia ? { cookie, "x-inertia": "true" } : { cookie },
+        });
+        expect(next.status).toBe(isInertia ? 409 : status);
+        expect(next.headers.get(isInertia ? header : "location")).toBe(target);
+        if (!isInertia) expect(next.headers.has(header)).toBe(false);
+        const follow = await app.request("/", {
+          headers: { "x-inertia": "true", cookie: next.headers.getSetCookie()[0]!.split(";")[0]! },
+        });
+        expect((await follow.json()).flash).toEqual({ toast: "Saved", notice: "Ready", step: 2 });
+      }),
+    );
+  });
 
-    const patchRes = await app.request("/users/1", {
-      method: "PATCH",
-      headers: { "x-inertia": "true" },
+  it.each([
+    { method: "PUT", path: "/users/1", target: "/admin/panel" },
+    { method: "PATCH", path: "/users/1", target: "https://example.com/admin/panel" },
+    { method: "DELETE", path: "/users/1", target: "/admin/panel" },
+    { method: "QUERY", path: "/users", target: "/admin/panel" },
+  ])("promotes an Inertia $method redirect from 302 to 303", async ({ method, path, target }) => {
+    const app = createTestApp();
+    const res = await app.request(path, { method, headers: { "x-inertia": "true" } });
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toBe(target);
+    expect(res.headers.get("vary")).toContain("X-Inertia");
+  });
+
+  it("keeps the POST 302 and flash but clears stale validation errors after a successful retry", async () => {
+    const app = createTestApp();
+    const headers = { "content-type": "application/json", "x-inertia": "true" };
+    const invalid = await app.request("/users", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ email: "bad", name: "a" }),
     });
-    expect(patchRes.status).toBe(303);
-    expect(patchRes.headers.get("location")).toBe("https://example.com/admin/panel");
-
-    const deleteRes = await app.request("/users/1", {
-      method: "DELETE",
-      headers: { "x-inertia": "true" },
-    });
-    expect(deleteRes.status).toBe(303);
-
+    expect(invalid.status).toBe(303);
     const postRes = await app.request("/users", {
       method: "POST",
-      headers: { "content-type": "application/json", "x-inertia": "true" },
+      headers: { ...headers, cookie: invalid.headers.getSetCookie()[0]!.split(";")[0]! },
       body: JSON.stringify({ email: "a@b.com", name: "Kazi" }),
     });
     expect(postRes.status).toBe(302);
     const setCookie = postRes.headers.get("set-cookie") ?? "";
     expect(setCookie).toContain("__trelon_inertia_flash=");
 
-    const followUp = await app.request("/admin/panel", {
+    const followUp = await app.request(postRes.headers.get("location")!, {
       headers: {
         "x-inertia": "true",
         "x-inertia-version": "v1",
@@ -305,6 +401,7 @@ describe("@trelon/inertia protocol & middleware", () => {
     });
     const followUpPage = await followUp.json();
     expect(followUpPage.flash).toEqual({ toast: "Created!" });
+    expect(followUpPage.props.errors).toEqual({});
     expect(followUp.headers.get("set-cookie")).toContain("Max-Age=0");
 
     const tampered = await app.request("/", {
@@ -314,7 +411,7 @@ describe("@trelon/inertia protocol & middleware", () => {
         cookie: setCookie.split(";")[0]!.replace("=", "=invalid"),
       },
     });
-    expect((await tampered.json()).flash).toEqual({});
+    expect(await tampered.json()).not.toHaveProperty("flash");
   });
 
   it("handles ValidationError with same-origin 303 redirect, error bags, and preserves non-Inertia 422", async () => {
@@ -332,14 +429,24 @@ describe("@trelon/inertia protocol & middleware", () => {
     });
     expect(inertiaErr.status).toBe(303);
     expect(inertiaErr.headers.get("location")).toBe("/users/new");
-    const cookiePair = (inertiaErr.headers.get("set-cookie") ?? "").split(";")[0]!;
-
-    const backRes = await app.request("/admin/panel", {
+    const cookiePair = inertiaErr.headers.getSetCookie()[0]!.split(";")[0]!;
+    const forwarded = await app.request(inertiaErr.headers.get("location")!, {
       headers: { "x-inertia": "true", "x-inertia-version": "v1", cookie: cookiePair },
+    });
+    expect(forwarded.status).toBe(302);
+    expect(forwarded.headers.get("location")).toBe("/admin/panel");
+
+    const backRes = await app.request(forwarded.headers.get("location")!, {
+      headers: {
+        "x-inertia": "true",
+        "x-inertia-version": "v1",
+        cookie: forwarded.headers.getSetCookie()[0]!.split(";")[0]!,
+      },
     });
     const backPage = await backRes.json();
     expect(backPage.props.errors.profile.email).toBeTypeOf("string");
     expect(backPage.props.errors.profile.name).toBeTypeOf("string");
+    expect(backPage.flash).toEqual({ notice: "Review your details." });
 
     const crossOrigin = await app.request("/users", {
       method: "POST",

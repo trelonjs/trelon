@@ -82,12 +82,13 @@ function resolveHasPublicAssets(nitro: NitroInstance): boolean {
 
 async function readHtmlTemplate(
   nitro: NitroInstance,
-  transformDevHtml?: (rawHtml: string) => Promise<string>,
+  transformDevHtml?: (rawHtml: string) => Promise<string> | undefined,
 ): Promise<string | undefined> {
   if (nitro.options.dev && transformDevHtml) {
     const template = nitro.options.renderer?.template;
     if (typeof template === "string" && existsSync(template)) {
-      return await transformDevHtml(readFileSync(template, "utf8"));
+      const transformed = transformDevHtml(readFileSync(template, "utf8"));
+      if (transformed) return await transformed;
     }
   }
   const built = await nitro._pageTemplate?.html?.();
@@ -152,7 +153,7 @@ function renderStandaloneApp(
 interface NitroSetupOptions extends TrelonPluginOptions {
   readonly viteAssets?: { base: string; manifest: string };
   readonly session?: ManifestSession | undefined;
-  readonly transformDevHtml?: ((rawHtml: string) => Promise<string>) | undefined;
+  readonly transformDevHtml?: ((rawHtml: string) => Promise<string> | undefined) | undefined;
 }
 
 /** Registers Trelon on a Nitro instance at most once, even if multiple integrations invoke it. */
