@@ -42,6 +42,7 @@ export interface NitroStandaloneAppOptions {
   spaHtml?: string | undefined;
   htmlTemplate?: string | undefined;
   viteManifest?: Record<string, unknown> | undefined;
+  assetBase?: string | undefined;
 }
 
 function normalizeBasePath(basePath?: string): string {
@@ -198,6 +199,7 @@ export function createNitroStandaloneApp(app: FetchApp, options: NitroStandalone
     app[TRELON_VITE_ASSETS] = {
       template: options.htmlTemplate,
       manifest: options.viteManifest,
+      base: options.assetBase,
     };
   }
   return createStandaloneApp(resolveStandaloneFetch(app, options));

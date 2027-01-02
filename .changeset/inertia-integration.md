@@ -1,5 +1,5 @@
 ---
-"@trelon/inertia": minor
+"@trelon/inertia": patch
 "@trelon/plugin": patch
 "@trelon/client": patch
 ---

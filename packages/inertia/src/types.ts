@@ -74,7 +74,7 @@ type UnwrapInertiaProp<V> = V extends InertiaPropWrapper
       : never
   : V extends () => infer T
     ? Awaited<T>
-    : V;
+    : Awaited<V>;
 
 export type UnwrapInertiaProps<P> = {
   [K in keyof P]: UnwrapInertiaProp<P[K]>;
@@ -141,12 +141,16 @@ export interface InertiaMountedServices {
   readonly __inertiaMounted: true;
 }
 
+type LayoutChain<Layouts, Ids extends readonly unknown[]> = {
+  [I in keyof Ids]: Layouts[Ids[I] & keyof Layouts];
+};
+
 type Ancestors<Manifest, Path extends string, Method extends string> = Manifest extends {
   layouts: infer Layouts;
-  routeLayouts: Record<Path, Record<Method, readonly (infer Id)[]>>;
+  routeLayouts: Record<Path, Record<Method, infer Ids extends readonly unknown[]>>;
 }
-  ? Layouts[Id & keyof Layouts]
-  : never;
+  ? LayoutChain<Layouts, Ids>
+  : [];
 
 type HandlerReturn<Route> = Route extends { $Infer?: { HandlerReturn?: infer Result } }
   ? Awaited<Result>
@@ -169,11 +173,11 @@ type InvalidRoute<Entry> = Entry extends {
   method: infer Method extends string;
   path: infer Path extends string;
   result: infer Result;
-  layouts: infer Layouts;
+  layouts: readonly (infer Layout)[];
 }
   ? Extract<Result, { __inertia: unknown } | { __inertiaFlash: unknown }> extends never
     ? never
-    : Extract<Layouts, { _services?: InertiaMountedServices }> extends never
+    : Extract<Layout, { _services?: InertiaMountedServices }> extends never
       ? `${Method} ${Path}`
       : never
   : never;

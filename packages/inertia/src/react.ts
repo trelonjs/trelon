@@ -10,12 +10,6 @@ import type {
   UnwrapInertiaProps,
 } from "./types.js";
 
-type UnionToIntersection<U> = (U extends unknown ? (k: U) => void : never) extends (
-  k: infer I,
-) => void
-  ? I
-  : never;
-
 type AllUnionKeys<T> = T extends unknown ? keyof T : never;
 type ExtractUnionKey<U, K extends PropertyKey> = U extends unknown
   ? K extends keyof U
@@ -26,9 +20,13 @@ type ExtractUnionKey<U, K extends PropertyKey> = U extends unknown
 // The default index signature would allow shared props from unrelated layouts.
 type CustomSharedProps = "sharedPageProps" extends keyof InertiaConfig ? SharedPageProps : {};
 
-type SharedProps<Layout> = Layout extends { _state?: { __inertiaShared: infer Shared } }
-  ? Shared
-  : {};
+type Override<Base, Next> = Omit<Base, keyof Next> & Next;
+
+type SharedProps<Layouts, Props = {}> = Layouts extends readonly [infer Layout, ...infer Rest]
+  ? Layout extends { _state?: { __inertiaShared: infer Shared } }
+    ? SharedProps<Rest, Override<Props, Shared>>
+    : SharedProps<Rest, Props>
+  : Props;
 
 type ExtractFlash<Result> = Result extends { __inertiaFlash: infer Flash } ? Flash : never;
 type RouteFlashUnion<Manifest> = ExtractFlash<RouteEntries<Manifest>["result"]>;
@@ -42,27 +40,22 @@ export type AppFlash<TManifest = RegisteredManifest> = [RouteFlashUnion<TManifes
         | undefined;
     };
 
-type ExtractInertiaFromUnion<U, TPath extends string, TShared> =
-  U extends InertiaResponse<infer TComponent, infer TProps>
-    ? {
-        readonly component: TComponent;
-        readonly props: UnwrapInertiaProps<TProps> & TShared;
-        readonly path: TPath;
-      }
-    : never;
-
-type PageEntry<Entry> = Entry extends {
-  path: infer Path extends string;
+type PageEntry<Entry, Name extends string> = Entry extends {
+  path: infer Path;
   result: infer Result;
   layouts: infer Layouts;
 }
-  ? ExtractInertiaFromUnion<Result, Path, UnionToIntersection<SharedProps<Layouts>>>
+  ? Result extends InertiaResponse<infer Component, infer Props>
+    ? Name extends Component
+      ? {
+          readonly path: Path;
+          readonly props: Override<SharedProps<Layouts>, UnwrapInertiaProps<Props>>;
+        }
+      : never
+    : never
   : never;
 
-type EntriesFor<Manifest, Name extends string> = Extract<
-  PageEntry<RouteEntries<Manifest>>,
-  { component: Name }
->;
+type EntriesFor<Manifest, Name extends string> = PageEntry<RouteEntries<Manifest>, Name>;
 
 type IsUnion<T, U = T> = [T] extends [never]
   ? false

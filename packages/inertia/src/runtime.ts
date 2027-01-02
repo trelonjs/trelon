@@ -7,6 +7,7 @@ import type { InertiaPageObject, InertiaSsrResult, ViteManifest } from "./types.
 const TRELON_VITE_ASSETS = Symbol.for("trelon.viteAssets");
 
 interface AttachedViteAssets {
+  readonly base?: string | undefined;
   readonly template?: string | undefined;
   readonly manifest?: ViteManifest | undefined;
 }
@@ -65,7 +66,7 @@ function collectCss(manifest: ViteManifest, key: string): Set<string> {
   return styles;
 }
 
-function pageStyles(manifest: ViteManifest, dir: string) {
+function pageStyles(manifest: ViteManifest, dir: string, base = "/") {
   const entry = collectCss(manifest, "index.html");
   const cache = new Map<string, string>();
 
@@ -82,7 +83,7 @@ function pageStyles(manifest: ViteManifest, dir: string) {
       .filter((href) => !entry.has(href))
       .map(
         (href) =>
-          `<link rel="stylesheet" crossorigin href="${href.startsWith("/") ? href : `/${href}`}">`,
+          `<link rel="stylesheet" crossorigin href="${href.startsWith("/") ? href : base + href}">`,
       )
       .join("\n    ");
     cache.set(component, tags);
@@ -98,9 +99,8 @@ function injectHead(template: string, placeholder: string, headHtml: string): st
   return template.replace("</head>", () => `${headHtml}\n  </head>`);
 }
 
-function injectBody(template: string, rootId: string, bodyHtml: string): string {
-  const marker = `<div id="${rootId}"></div>`;
-  if (template.includes(marker)) {
+function injectBody(template: string, marker: RegExp, bodyHtml: string): string {
+  if (marker.test(template)) {
     return template.replace(marker, () => bodyHtml);
   }
   return template.replace("</body>", () => `${bodyHtml}\n  </body>`);
@@ -109,6 +109,8 @@ function injectBody(template: string, rootId: string, bodyHtml: string): string 
 export function defineInertiaPlugin(options: DefineInertiaPluginOptions = {}): TrelonRuntimePlugin {
   const pagesDir = (options.pagesDir ?? "src/pages").replace(/^\/+|\/+$/g, "");
   const rootId = options.rootId ?? "app";
+  const escapedId = rootId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const root = new RegExp(String.raw`<div\b[^>]*?\sid\s*=\s*(["'])${escapedId}\1[^>]*>\s*</div>`);
   const headPlaceholder = options.headPlaceholder ?? "<!--inertia-head-->";
   const render = options.ssr === false ? undefined : options.render;
   if (options.ssr && !render) {
@@ -153,14 +155,14 @@ export function defineInertiaPlugin(options: DefineInertiaPluginOptions = {}): T
           }
           const template = typeof source === "function" ? await source() : source;
           const current = resolveManifest();
-          if (current) styles ??= pageStyles(current, pagesDir);
+          if (current) styles ??= pageStyles(current, pagesDir, server[TRELON_VITE_ASSETS]?.base);
           const css = styles?.(page.component) ?? "";
           const ssr = render ? await render(page) : undefined;
           const head = ssr ? [...ssr.head, css].filter(Boolean).join("\n    ") : css;
           const body =
             ssr?.body ??
             `<script data-page="${rootId}" type="application/json">${escapeJsonForHtml(stringifyPage(page))}</script><div id="${rootId}"></div>`;
-          return injectBody(injectHead(template, headPlaceholder, head), rootId, body);
+          return injectBody(injectHead(template, headPlaceholder, head), root, body);
         },
       };
 

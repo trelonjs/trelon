@@ -1,4 +1,6 @@
 import { t } from "@trelon/router";
+import { cors } from "@trelon/router/middleware/cors";
+import { secureHeaders } from "@trelon/router/middleware/secure-headers";
 import { json, redirect } from "@trelon/router/reply";
 import { defineTrelon } from "@trelon/router/server";
 import { describe, expect, it } from "vitest";
@@ -32,6 +34,8 @@ function createTestApp(version = "v1") {
   const inertiaMw = inertia({ secret, version });
   const rootLayout = t
     .layout("/*")
+    .use(cors({ origin: "https://example.com" }))
+    .use(secureHeaders())
     .use(inertiaMw)
     .use(share(() => ({ app: "Trelon", user: { name: "Kazi" } })));
 
@@ -40,6 +44,8 @@ function createTestApp(version = "v1") {
   const home = t.get("/").handler(() =>
     render("Home", {
       title: "Welcome",
+      profile: { name: "Ada", contact: { email: "ada@example.com", city: "London" } },
+      total: Promise.resolve(7),
       count: 42,
       secret: optional(() => "only-on-demand"),
       stats: defer(async () => ({ views: 100 }), "metrics"),
@@ -115,6 +121,8 @@ describe("@trelon/inertia protocol & middleware", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toContain("text/html");
     expect(res.headers.get("vary")).toContain("X-Inertia");
+    expect(res.headers.get("vary")).toContain("Origin");
+    expect(res.headers.get("x-content-type-options")).toBe("nosniff");
 
     const html = await res.text();
     const match = html.match(/<script data-page="app" type="application\/json">(.*?)<\/script>/);
@@ -128,6 +136,7 @@ describe("@trelon/inertia protocol & middleware", () => {
     expect(page.flash).toEqual({});
     expect(page.props.app).toBe("Trelon");
     expect(page.props.title).toBe("Welcome");
+    expect(page.props.total).toBe(7);
     expect(page.props.$page).toBe("/");
     expect(page.props.secret).toBeUndefined();
     expect(page.props.stats).toBeUndefined();
@@ -189,6 +198,47 @@ describe("@trelon/inertia protocol & middleware", () => {
     expect(page.scrollProps.feed.reset).toBe(true);
     expect(page.mergeProps).toEqual(["items"]);
     expect(page.matchPropsOn).toBeUndefined();
+  });
+
+  it("selects nested fields and refreshes selected lazy and cached props on partial visits", async () => {
+    const app = createTestApp();
+    const reload = async (selection: Record<string, string>) => {
+      const res = await app.request("/", {
+        headers: {
+          "x-inertia": "true",
+          "x-inertia-version": "v1",
+          "x-inertia-partial-component": "Home",
+          "x-inertia-except-once-props": "countries",
+          ...selection,
+        },
+      });
+      return (await res.json()).props;
+    };
+    const only = await reload({ "x-inertia-partial-data": "profile.contact.city,countries" });
+    expect(only.profile).toEqual({ contact: { city: "London" } });
+    expect(only.countries).toEqual(["US", "IN"]);
+    const except = await reload({ "x-inertia-partial-except": "profile.contact.email,title" });
+    expect(except.profile).toEqual({ name: "Ada", contact: { city: "London" } });
+    expect(except.title).toBeUndefined();
+    expect(except.stats).toEqual({ views: 100 });
+    expect(except.secret).toBe("only-on-demand");
+  });
+
+  it("observes pending rejections when a sibling resolver throws", async () => {
+    const route = t
+      .get("/")
+      .use(inertia())
+      .handler(() =>
+        render("Home", {
+          first: () => Promise.reject(new Error("async")),
+          second: () => {
+            throw new Error("sync");
+          },
+        }),
+      );
+    const app = defineTrelon({ routes: { "/": { GET: route } } });
+    const res = await app.request("/", { headers: { "x-inertia": "true" } });
+    expect(res.status).toBe(500);
   });
 
   it("returns 409 conflict on version mismatch, location(), and inertiaRedirect()", async () => {

@@ -435,12 +435,13 @@ export default defineTrelon(routeManifest, { basePath: "/api" });
   it.each([
     { label: "@inertiajs/vite plugin", buildPlugin: false },
     { label: "@trelon/inertia build plugin", buildPlugin: true },
+    { label: "custom Vite manifest", buildPlugin: true, manifest: "custom.json" },
   ])(
-    "auto-infers spa: false and build.manifest: true when the $label is present",
-    async ({ buildPlugin }) => {
+    "serves pages with the client manifest and no SPA fallback for $label",
+    async ({ buildPlugin, manifest }) => {
       writeFileSync(
         join(tempDir, "index.html"),
-        '<!doctype html><html><head><!--head--></head><body><div id="app"></div></body></html>\n',
+        '<!doctype html><html><head><!--head--></head><body><div id="app"></div><script type="module">console.log("app")</script></body></html>\n',
         "utf-8",
       );
       writeFileSync(
@@ -472,17 +473,21 @@ export default t.get("/").handler(() =>
       const resolved = await resolveConfig(getViteConfig({ plugins: plugins() }), "build");
       expect(resolved.build.manifest).toBe(true);
 
-      const builder = await createBuilder(getViteConfig({ plugins: plugins() }));
+      const builder = await createBuilder(
+        getViteConfig({ plugins: plugins(), build: manifest ? { manifest } : {} }),
+      );
       await builder.buildApp();
 
-      expect(existsSync(join(tempDir, ".output", "public", ".vite", "manifest.json"))).toBe(true);
+      expect(
+        existsSync(join(tempDir, ".output", "public", manifest ?? ".vite/manifest.json")),
+      ).toBe(true);
       const live = await startBuiltServer(join(tempDir, ".output", "server", "index.mjs"));
       try {
         const root = await fetch(`${live.baseUrl}/`);
         expect(root.status).toBe(200);
         const body = await root.text();
         expect(body).toContain("<title>SSR Home</title>");
-        expect(body).toContain('name="manifest-keys"');
+        expect(body).toContain('name="manifest-keys" content="index.html"');
 
         const missing = await fetch(`${live.baseUrl}/does-not-exist`);
         expect(missing.status).toBe(404);

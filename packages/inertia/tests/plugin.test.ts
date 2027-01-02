@@ -15,6 +15,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { inertia } from "../src/plugin.js";
 
+const renderImport = 'import { render } from "@trelon/inertia";\n';
+
 describe("@trelon/inertia/plugin", () => {
   let tempDir: string;
 
@@ -34,10 +36,13 @@ describe("@trelon/inertia/plugin", () => {
       const config = resolveConfig({});
       const paths = resolvePaths(config, tempDir);
       const route = join(paths.routesDir, "draft.get.ts");
-      writeFileSync(route, 'export default t.get("/draft").handler(() => render("Draft"));');
+      writeFileSync(
+        route,
+        renderImport + 'export default t.get("/draft").handler(() => render("Draft"));',
+      );
       writeFileSync(
         join(paths.routesDir, "index.get.ts"),
-        'export default t.get("/").handler(() => render("Home"));',
+        renderImport + 'export default t.get("/").handler(() => render("Home"));',
       );
       const { scanResult } = executeGenerate({ config, cwd: tempDir })!;
       const context = { config, paths, cwd: tempDir, watch: true };
@@ -45,7 +50,11 @@ describe("@trelon/inertia/plugin", () => {
       await plugin.buildStart?.(context);
       try {
         if (change === "deleted") unlinkSync(route);
-        else writeFileSync(route, 'export default t.get("/draft").handler(() => render("Draft"');
+        else
+          writeFileSync(
+            route,
+            renderImport + 'export default t.get("/draft").handler(() => render("Draft"',
+          );
 
         await plugin.generate?.({ ...context, scanResult });
         expect(existsSync(join(paths.serverDir, "pages", "Home.tsx"))).toBe(true);
@@ -77,12 +86,15 @@ describe("@trelon/inertia/plugin", () => {
     const routeFile = join(tempDir, "src", "routes", "posts.get.ts");
     writeFileSync(
       routeFile,
-      `export default t.get("/posts").handler(() => {
-        if (a) return render("Post/Index", {});
-        if (b) return render(\`Users/Form\`, {});
+      `import { render as page } from "@trelon/inertia";
+      function render(view) { return view; }
+      export default t.get("/posts").handler(() => {
+        render("Unrelated");
+        if (a) return page("Post/Index", {});
+        if (b) return page(\`Users/Form\`, {});
         const dynamic = "IgnoreMe";
-        if (c) return render(dynamic, {});
-        return render("Existing", {});
+        if (c) return page(dynamic, {});
+        return page("Existing", {});
       });`,
     );
     const existingPage = join(tempDir, "src", "pages", "Existing.tsx");
@@ -110,6 +122,7 @@ describe("@trelon/inertia/plugin", () => {
       expect(content).toContain('| "Existing"');
       expect(content).toContain('| "Users/Form"');
       expect(content).not.toContain("IgnoreMe");
+      expect(existsSync(join(tempDir, "src", "pages", "Unrelated.tsx"))).toBe(false);
 
       const added = join(tempDir, "src", "pages", "About.tsx");
       writeFileSync(added, "export default () => null;\n");
@@ -138,14 +151,15 @@ describe("@trelon/inertia/plugin", () => {
   });
 
   it("scaffolds pre-existing empty page files on startup in watch mode", async () => {
-    const emptyPage = join(tempDir, "src", "pages", "About.tsx");
+    mkdirSync(join(tempDir, "src", ".pages"));
+    const emptyPage = join(tempDir, "src", ".pages", "About.tsx");
     writeFileSync(emptyPage, "   \n");
-    const nonEmptyPage = join(tempDir, "src", "pages", "Contact.tsx");
+    const nonEmptyPage = join(tempDir, "src", ".pages", "Contact.tsx");
     writeFileSync(nonEmptyPage, "export default () => null;\n");
 
     const config = resolveConfig({});
     const paths = resolvePaths(config, tempDir);
-    const plugin = inertia({ debounceMs: 25 });
+    const plugin = inertia({ pagesDir: ".pages" });
     await plugin.buildStart?.({ config, paths, cwd: tempDir, watch: true });
     try {
       expect(readFileSync(emptyPage, "utf8")).toContain('definePage("About"');
@@ -158,7 +172,10 @@ describe("@trelon/inertia/plugin", () => {
 
   it("skips auto-scaffolding in non-watch builds by default and respects scaffold: false", async () => {
     const routeFile = join(tempDir, "src", "routes", "index.get.ts");
-    writeFileSync(routeFile, `export default t.get("/").handler(() => render("Home", {}));`);
+    writeFileSync(
+      routeFile,
+      renderImport + `export default t.get("/").handler(() => render("Home", {}));`,
+    );
     const emptyPage = join(tempDir, "src", "pages", "Empty.tsx");
     writeFileSync(emptyPage, "");
     const config = resolveConfig({});

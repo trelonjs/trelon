@@ -69,6 +69,19 @@ describe("defineInertiaPlugin", () => {
     expect(mismatch.status).toBe(409);
   });
 
+  it.each(["<div id='app'></div>", '<div id="app">\n</div>'])(
+    "replaces the empty SSR root %s",
+    async (marker) => {
+      const app = createApp({
+        template: TEMPLATE.replace('<div id="app"></div>', marker),
+        render: () => ({ head: [], body: '<div id="app">Rendered</div>' }),
+      });
+      expect(await (await app.request("/")).text()).toContain(
+        '<body><div id="app">Rendered</div></body>',
+      );
+    },
+  );
+
   it("escapes CSR JSON and reevaluates template and version callbacks", async () => {
     let version = "one";
     const app = createApp({
@@ -96,9 +109,9 @@ describe("defineInertiaPlugin", () => {
     expect(await (await app.request("/")).text()).toBe(initial);
 
     const manifest = { "src/pages/Home.tsx": { file: "other.js", css: ["other.css"] } };
-    Object.assign(app, { [assets]: { template: TEMPLATE, manifest } });
+    Object.assign(app, { [assets]: { template: TEMPLATE, manifest, base: "/portal/" } });
     const next = await (await app.request("/")).text();
-    expect(next).toContain('href="/other.css"');
+    expect(next).toContain('href="/portal/other.css"');
     expect(next).not.toContain('href="/assets/Home.css"');
     const version = initial.match(/"version":"([^"]+)"/)![1]!;
     expect(next).not.toContain(version);

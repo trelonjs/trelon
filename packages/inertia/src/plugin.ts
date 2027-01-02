@@ -69,9 +69,10 @@ function pageStub(pageName: string, extension: string): string {
 
 function renderedPages(routes: readonly { absolutePath: string }[], watch: boolean) {
   const names = new Set<string>();
+  const bindings = new Set<string>();
   const visitor = new Visitor({
     CallExpression({ callee, arguments: args }) {
-      if (callee.type !== "Identifier" || callee.name !== "render") return;
+      if (callee.type !== "Identifier" || !bindings.has(callee.name)) return;
       const arg = args[0];
       if (arg?.type === "Literal" && typeof arg.value === "string") names.add(arg.value);
       if (arg?.type === "TemplateLiteral" && !arg.expressions.length) {
@@ -89,14 +90,22 @@ function renderedPages(routes: readonly { absolutePath: string }[], watch: boole
       if (watch && error instanceof Error && "code" in error && error.code === "ENOENT") continue;
       throw error;
     }
-    if (!source.includes("render")) continue;
+    if (!source.includes("@trelon/inertia")) continue;
 
-    const { program, errors } = parseSync(absolutePath, source);
-    if (errors[0]) {
+    const parsed = parseSync(absolutePath, source);
+    const error = parsed.errors[0];
+    if (error) {
       if (watch) continue;
-      throw new Error(`${absolutePath}: ${errors[0].message}`);
+      throw new Error(`${absolutePath}: ${error.message}`);
     }
-    visitor.visit(program);
+    bindings.clear();
+    for (const { moduleRequest, entries } of parsed.module.staticImports) {
+      if (moduleRequest.value !== "@trelon/inertia") continue;
+      for (const { importName, localName, isType } of entries) {
+        if (!isType && importName.name === "render") bindings.add(localName.value);
+      }
+    }
+    if (bindings.size) visitor.visit(parsed.program);
   }
   return names;
 }
@@ -142,7 +151,9 @@ export function inertia(options: InertiaBuildPluginOptions = {}): TrelonBuildPlu
       if (watch) {
         let ready = false;
         watcher = watchFiles(pagesDir, {
-          ignored: (file) => basename(file).startsWith(".") || basename(file) === "node_modules",
+          ignored: (file) =>
+            file !== pagesDir &&
+            (basename(file).startsWith(".") || basename(file) === "node_modules"),
         });
         watcher.on("all", (event, file) => {
           if (!PAGE_EXTENSION_SET.has(extname(file))) return;

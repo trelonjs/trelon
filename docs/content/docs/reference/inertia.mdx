@@ -78,6 +78,8 @@ import { t } from "@trelon/router";
 export default t.layout("/_app/*").use(inertia());
 ```
 
+If you use `secureHeaders()` or `cors()` on Inertia routes, mount them before `inertia()` so they receive the finished page or redirect. For example, use `.use(secureHeaders()).use(inertia())`. Configure the security headers to match what your app needs to load.
+
 ### Start the client
 
 Use `app` as the root ID and load the React entry from `index.html`.
@@ -180,6 +182,8 @@ For an Inertia request, use `inertiaRedirect("/users")` to start a new GET visit
 
 Import these helpers from `@trelon/inertia` and use them as prop values in `render()` or `share()`.
 
+On a partial reload, use dot notation to request individual fields of an object, such as `router.reload({ only: ["profile.name"] })`. An `except` list loads all remaining props, including optional and deferred ones. Selecting a cached `once()` prop refreshes it.
+
 | Goal                                              | Prop value                                       |
 | ------------------------------------------------- | ------------------------------------------------ |
 | Load data automatically after the first render    | `defer(() => loadStats())`                       |
@@ -208,3 +212,9 @@ export default defineTrelon(routeManifest, {
 ```
 
 Run `pnpm exec vite build` and start the default Node server with `node .output/server/index.mjs`. View the source of `/` to check that the HTML contains the page heading.
+
+## Deployment
+
+**Reverse proxies.** If your proxy terminates HTTPS, configure the server to trust that proxy and have it forward the public host and protocol. Trelon uses the request origin to redirect back to the form after validation errors and to set secure cookies on HTTPS.
+
+**Custom hosts.** Export the app returned by `defineTrelon()` directly for automatic Vite asset loading. If you [wrap the app in another server](/docs/ecosystem/host-passthrough-migration), pass your HTML template and Vite client manifest to `defineInertiaPlugin({ template, manifest })` on the inner app.

@@ -111,6 +111,7 @@ export function trelon(options: TrelonVitePluginOptions = {}): Plugin[] {
   let codegenOnly = options.mode === "codegen";
   let hasInertiaVite = false;
   let viteServer: ViteDevServer | undefined;
+  const viteAssets = { base: "/", manifest: ".vite/manifest.json" };
   const ownNitro = new WeakSet<object>();
 
   const getSession = (): ManifestSession =>
@@ -150,6 +151,7 @@ export function trelon(options: TrelonVitePluginOptions = {}): Plugin[] {
               return setupTrelonNitro(nitroInstance, {
                 ...options,
                 spa: resolveSpaOption(),
+                viteAssets,
                 session: getSession(),
                 transformDevHtml: (rawHtml) =>
                   viteServer
@@ -186,6 +188,12 @@ export function trelon(options: TrelonVitePluginOptions = {}): Plugin[] {
           ? resolveSsrServiceConfig(options, siblings, viteRoot, hasIndexHtml, getSession)
           : resolveManifestConfig(userConfig, hasIndexHtml, resolveSpaOption, getSession);
       },
+    },
+
+    configResolved(config) {
+      viteAssets.base = config.base;
+      const manifest = config.environments.client?.build.manifest ?? config.build.manifest;
+      if (typeof manifest === "string") viteAssets.manifest = manifest;
     },
 
     async buildStart() {

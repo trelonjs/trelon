@@ -20,6 +20,7 @@ export function applyPathParams(
   param: Record<string, unknown> | undefined,
 ): string[] {
   const segments: string[] = [];
+  let omitted: string | undefined;
   for (const segment of splitPath(path)) {
     if (!isDynamicSegment(segment)) {
       segments.push(segment);
@@ -30,9 +31,12 @@ export function applyPathParams(
     const name = segmentParamName(optional ? segment.slice(0, -1) : segment);
     const value = param?.[name];
     if (value == null) {
-      if (optional) continue;
-      throw new Error(`Missing path param "${name}" for route "${path}"`);
+      if (!optional) throw new Error(`Missing path param "${name}" for route "${path}"`);
+      omitted ??= name;
+      continue;
     }
+    if (omitted)
+      throw new Error(`Cannot supply "${name}" without "${omitted}" for route "${path}"`);
     segments.push(encodeURIComponent(String(value)));
   }
   return segments;

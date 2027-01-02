@@ -21,8 +21,8 @@ import { definePage, type InferPageProps } from "../src/react.js";
 
 const inertiaMw = inertia();
 const rootShareA = share(() => ({ auth: { user: "Kazi" as string | null } }));
-const rootShareB = share(() => ({ locale: "en" }));
-const adminShare = share(() => ({ section: "admin" }));
+const rootShareB = share(() => ({ locale: "en", pageSize: "auto", settings: { theme: "dark" } }));
+const adminShare = share(() => ({ section: "admin", pageSize: 20 }));
 
 const postIndex = t
   .get("/posts")
@@ -40,7 +40,12 @@ const postIndex = t
     }),
   );
 
-const adminPanel = t.get("/admin/panel").handler(() => render("Admin/Panel", { total: 5 }));
+const adminPanel = t.get("/admin/panel").handler(({ req }) =>
+  render(req.headers.has("x-compact") ? "Admin/Compact" : "Admin/Panel", {
+    total: Promise.resolve(5),
+    settings: { density: "compact" },
+  }),
+);
 
 const userNew = t
   .get("/users/new")
@@ -95,7 +100,7 @@ type TestManifest = {
 declare module "../src/index.js" {
   interface InertiaRegister {
     Manifest: TestManifest;
-    Pages: "Post/Index" | "Admin/Panel" | "Users/Form";
+    Pages: "Post/Index" | "Admin/Panel" | "Admin/Compact" | "Users/Form";
   }
 }
 
@@ -127,6 +132,8 @@ describe("@trelon/inertia type inference", () => {
   it("cascades nested layout share() props as required on child routes", () => {
     definePage("Admin/Panel", (props) => {
       expectTypeOf(props.total).toEqualTypeOf<number>();
+      expectTypeOf(props.pageSize).toEqualTypeOf<number>();
+      expectTypeOf(props.settings).toEqualTypeOf<{ density: string }>();
       expectTypeOf(props.auth).toEqualTypeOf<{ user: string | null }>();
       expectTypeOf(props.locale).toEqualTypeOf<string>();
       expectTypeOf(props.section).toEqualTypeOf<string>();

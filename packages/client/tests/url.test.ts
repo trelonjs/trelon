@@ -81,6 +81,12 @@ describe("url utils", () => {
     );
     expect(buildUrl("", "/posts/:category?")).toBe("/posts");
     expect(buildUrl("", "/posts/:category?", { category: "a/b" })).toBe("/posts/a%2Fb");
+    const archive = "/posts/:year?/:month?";
+    expect(buildUrl("", archive, { year: 2026 })).toBe("/posts/2026");
+    expect(buildUrl("", archive, { year: 2026, month: 12 })).toBe("/posts/2026/12");
+    expect(() => buildUrl("", archive, { month: 12 })).toThrow(
+      'Cannot supply "month" without "year"',
+    );
     expect(buildUrl("", "/users")).toBe("/users");
     expect(buildUrl("", "/")).toBe("/");
   });

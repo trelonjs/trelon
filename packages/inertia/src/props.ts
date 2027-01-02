@@ -23,7 +23,7 @@ function isInertiaPropWrapper(value: unknown): value is InertiaPropWrapper {
   );
 }
 
-/** Excluded on initial visits; evaluated only when explicitly requested via partial reload. */
+/** Excluded on initial visits and evaluated when selected by a partial reload. */
 export function optional<T>(resolve: PropResolver<T>): InertiaOptionalProp<T> {
   return { __inertiaProp: "optional", resolve };
 }
@@ -144,14 +144,41 @@ function readKeys(headers: Headers, name: string) {
     ?.split(",")
     .map((key) => key.trim())
     .filter(Boolean);
-  return keys?.length ? new Set(keys) : undefined;
+  return keys?.length ? keys : undefined;
+}
+
+type Props = Record<string, unknown>;
+
+function selectProps(props: Props, only?: string[], except?: string[], prefix = ""): Props {
+  if (!only && !except) return props;
+  const selected: Props = Object.create(null);
+  for (const [key, value] of Object.entries(props)) {
+    const wrapper = isInertiaPropWrapper(value);
+    if (wrapper && value.__inertiaProp === "always") {
+      selected[key] = value;
+      continue;
+    }
+    const path = prefix + key;
+    if (except?.includes(path)) continue;
+    const nested = path + ".";
+    const children = only?.includes(path) ? undefined : only;
+    if (children && !children.some((name) => name.startsWith(nested))) continue;
+
+    selected[key] = value;
+    if (wrapper || !value || typeof value !== "object") continue;
+    if (!children && !except?.some((name) => name.startsWith(nested))) continue;
+    if (Object.getPrototypeOf(value) === Object.prototype) {
+      selected[key] = selectProps(value as Props, children, except, nested);
+    }
+  }
+  return selected;
 }
 
 export function resolveProps(
   page: InertiaPageObject,
   headers: Headers,
-  shared: Record<string, unknown>,
-  props: Record<string, unknown>,
+  shared: Props,
+  props: Props,
 ): Promise<unknown> | undefined {
   const partial = headers.get("x-inertia-partial-component") === page.component;
   const only = partial ? readKeys(headers, "x-inertia-partial-data") : undefined;
@@ -165,6 +192,13 @@ export function resolveProps(
   let pending: Promise<void>[] | undefined;
 
   function resolve(key: string, value: unknown) {
+    if (typeof value === "function") {
+      try {
+        value = value();
+      } catch (error) {
+        value = Promise.reject(error);
+      }
+    }
     if (value instanceof Promise) {
       (pending ??= []).push(
         value.then((result) => {
@@ -176,10 +210,9 @@ export function resolveProps(
     }
   }
 
-  for (const [key, prop] of Object.entries(combined)) {
-    const include = (!only || only.has(key)) && !except?.has(key);
+  for (const [key, prop] of Object.entries(selectProps(combined, only, except))) {
     if (!isInertiaPropWrapper(prop)) {
-      if (include) resolve(key, typeof prop === "function" ? prop() : prop);
+      resolve(key, prop);
       continue;
     }
 
@@ -189,9 +222,9 @@ export function resolveProps(
         break;
       case "optional":
       case "defer":
-        if (only && include) {
-          resolve(key, prop.resolve());
-        } else if (!partial && prop.__inertiaProp === "defer") {
+        if (partial) {
+          resolve(key, prop.resolve);
+        } else if (prop.__inertiaProp === "defer") {
           const groups = (page.deferredProps ??= {});
           (groups[prop.group] ??= []).push(key);
           page.initialDeferredProps = groups;
@@ -200,14 +233,13 @@ export function resolveProps(
       case "once": {
         const id = prop.key ?? key;
         (page.onceProps ??= {})[id] = { prop: key, expiresAt: prop.expiresAt };
-        if (include && (!cached?.has(id) || reset?.has(key))) resolve(key, prop.resolve());
+        if (partial || !cached?.includes(id) || reset?.includes(key)) resolve(key, prop.resolve);
         break;
       }
       case "merge":
       case "scroll": {
-        if (!include) break;
         page.props[key] = prop.value;
-        const isReset = reset?.has(key) ?? false;
+        const isReset = reset?.includes(key) ?? false;
         let prepend = prop.prepend;
         if (prop.__inertiaProp === "scroll") {
           (page.scrollProps ??= {})[key] = isReset ? { ...prop.meta, reset: true } : prop.meta;
