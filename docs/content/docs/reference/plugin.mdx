@@ -45,6 +45,8 @@ export default defineConfig({
 
 With no extra configuration, Trelon builds your API with Nitro and outputs `.output/server/index.mjs` (plus `.output/public/` if you have frontend assets).
 
+To render React pages from Trelon routes, follow the [Inertia.js v3 setup](/docs/reference/inertia#set-up-react-and-vite).
+
 ### Options
 
 <TypeTable
@@ -57,7 +59,7 @@ With no extra configuration, Trelon builds your API with Nitro and outputs `.out
     },
     spa: {
       description:
-        "Serve `index.html` for unmatched `GET`/`HEAD` requests. Defaults to `true` when `index.html` exists. Set to `false` if you render HTML yourself and want real `404` responses.",
+        "Serve `index.html` for unmatched `GET`/`HEAD` requests. Enabled by default when `index.html` exists. Inertia apps default to `false` so missing routes return `404`. Set it to `false` for the same behavior when serving your own HTML.",
       type: "boolean",
       default: "auto",
     },

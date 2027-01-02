@@ -1,48 +1,32 @@
 ---
 name: trelon
-description: Builds and migrates type-safe REST APIs with Trelon. Use when scaffolding a Trelon project, planning a route tree or resourceful REST URLs, deciding where a guard or pre-check belongs, adding routes, layouts, pathless groups, breakout routes or middleware, validating schemas and response contracts, streaming replies or SSE, connecting typed RPC clients, wiring TanStack Query, documenting APIs with OpenAPI/Scalar, exposing routes as MCP tools, testing in-process, integrating with Next.js, TanStack Start, React Router, Nuxt, SvelteKit, Vite, or Express/Fastify/Hono/Elysia hosts, deploying with Nitro, or migrating existing APIs.
+description: Builds and migrates type-safe REST APIs with Trelon. Use when scaffolding a Trelon project, planning a route tree or resourceful REST URLs, deciding where a guard or pre-check belongs, adding routes, layouts, pathless groups, breakout routes or middleware, validating schemas and response contracts, streaming replies or SSE, connecting typed RPC clients, wiring TanStack Query, building Inertia.js v3 pages with React, documenting APIs with OpenAPI/Scalar, exposing routes as MCP tools, testing in-process, integrating with Next.js, TanStack Start, React Router, Nuxt, SvelteKit, Vite, or Express/Fastify/Hono/Elysia hosts, deploying with Nitro, or migrating existing APIs.
 license: ISC
 compatibility: node >=22.22.0
 ---
 
 # Trelon
 
-Type-safe, file-based REST API framework for TypeScript. Runs standalone on Vite/Nitro or inside fullstack frameworks (Next.js, TanStack Start, React Router, Nuxt, SvelteKit, Vite SPA) and host servers (Express, Fastify, Hono, Elysia).
+Trelon maps TypeScript route files to HTTP endpoints. A route can return an API response or render an Inertia page. Layouts apply middleware to the routes beneath them.
 
-## Build Workflow
+## Start with the project
 
-Follow these steps in sequence. Each step ends on a checkable completion criterion.
+- Read the app's package scripts, Trelon config, server entry, and a nearby route before choosing paths or commands.
+- Treat names, paths, and data in examples as illustrations. Reuse existing files and adapt the example to the requested feature.
+- For a new app, follow [project setup](references/project-setup.md) and choose the framework and dependencies the task calls for.
+- For an existing app, keep its package manager, directory structure, plugins, and middleware.
 
-1. **Scaffold or detect project**:
-   - New project: `pnpm create trelon@latest <name> --framework none --preset node-server --validator zod -y`.
-   - Existing project: confirm `trelon.config.ts`, `${serverDir}/server.ts`, and the framework plugin entry exist.
-   - _Criterion_: `trelon.config.ts` resolves `serverDir` and `routesDir`.
+## Add or change a route
 
-2. **Plan the route tree before writing files**: name resources, list the endpoints each one needs, and
-   assign every guard to a layer (layout, middleware, or service).
-   - _Criterion_: every planned endpoint maps to one file path and one resource URL, following
-     [structure.md](references/structure.md).
-
-3. **Generate the route manifest**: run `pnpm exec trelon generate` (or start `pnpm dev`).
-   - _Criterion_: `${serverDir}/.trelon/routes.gen.ts` exists and exports pure `routeManifest` and route/layout `RouterRegister` types (`LayoutTree`, `LayoutHierarchy`, `RouteByPathMethod`, `RoutePath`).
-
-4. **Write routes, layouts, and middleware**: verb endpoints (`.get.ts`, `.post.ts`), layouts (`$.ts`,
-   `admin.ts`, `_group.ts`), extracted middleware in `middleware/`.
-   - Apply phased builder order: middleware, then contract schemas, then the terminal handler.
-   - _Criterion_: each route's builder verb and path match its filename; layout IDs end with `/*`.
-
-5. **Typecheck and verify contracts**: run `npx tsc --noEmit`.
-   - _Criterion_: zero TypeScript diagnostics, including `.returns()` contracts and branch-scoped
-     middleware mounts.
-
-6. **Run and smoke test**: start `pnpm dev` or drive the compiled app in-process with `app.request(path, init)` (path or `Request`) or `app.fetch(request)` (Web `Request`).
-   - Smoke test with `curl -i http://localhost:3000/<route>`.
-   - _Criterion_: endpoints return the intended status and payload; invalid input returns `422`;
-     guarded branches return `401`/`403` without credentials.
+1. Identify the HTTP method, public URL, and layouts that should apply. Check [route conventions](references/routes.md) for the matching filename.
+2. For [Inertia](references/inertia.md), create or locate the page file first, write its route, then use the inferred props in the page.
+3. Match the route’s verb and path to the file. Chain `.use()` before schemas and finish with `.handler()`.
+4. Run the project's generation and typecheck scripts. With pnpm, the equivalent commands are `pnpm exec trelon generate` and `pnpm exec tsc --noEmit`.
+5. Test the changed route and its failure cases. Check the status and body for an API, or the rendered page and any redirects for Inertia.
 
 ## Task Router
 
-When the request matches a branch, read its reference.
+Read the references that match the task.
 
 | When you need to...                                                                                                   | Read                                                                             |
 | :-------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------- |
@@ -55,6 +39,7 @@ When the request matches a branch, read its reference.
 | Wire routes into TanStack Query: `createQueryUtils`, `queryOptions`/`mutationOptions`, cache keys, invalidation, SSR  | [references/tanstack-query.md](references/tanstack-query.md)                     |
 | Document APIs with OpenAPI: enable the plugin in `trelon.config.ts`, annotate routes/layouts/middleware, serve Scalar | [references/openapi.md](references/openapi.md)                                   |
 | Expose routes as MCP tools: mount `defineMcpPlugin()` in `server.ts`, annotate/hide routes, connect MCP clients       | [references/mcp.md](references/mcp.md)                                           |
+| Build typed Inertia.js v3 pages with React, share props, handle form errors, or enable server rendering               | [references/inertia.md](references/inertia.md)                                   |
 | Mount Trelon in Next.js, TanStack Start, React Router, Nuxt, SvelteKit, Vite SPA, Express, Fastify, Hono, Elysia      | [references/integrations.md](references/integrations.md)                         |
 | Build for production, configure Nitro presets (`node-server`, `cloudflare-module`, `vercel`), write start scripts     | [references/deployment.md](references/deployment.md)                             |
 | Configure a database ORM (Drizzle, Prisma, Kysely), logger (Pino, Winston), or validator (Zod, Valibot, ArkType)      | [references/addons.md](references/addons.md)                                     |
@@ -62,40 +47,23 @@ When the request matches a branch, read its reference.
 | Scaffold with CLI flags, read generated folder layouts, configure `trelon.config.ts`, set CI scripts                  | [references/project-setup.md](references/project-setup.md)                       |
 | Migrate Express, Hono, Fastify, or Next.js codebases incrementally with zero downtime                                 | [references/migration.md](references/migration.md)                               |
 
-## Core Rules
+## Route and layout rules
 
-1. **The URL is a resource**:
-   - Plural nouns, kebab-case segments, items nested under collections (`/reports/:id`).
-   - Filters, sort, and pagination are query parameters. Verbs in a path signal a modelling mistake.
-   - Status codes follow the resource: `201` create, `204` delete, `404` missing, `409` conflict,
-     `422` rejected input.
+- Design [REST API URLs](references/structure.md) around resources. Use plural nouns for collections and query parameters for filters, sorting, and pagination.
+- Keep access checks in middleware. Use inline middleware for one route, shared middleware for several routes, and a layout for an entire branch.
+- Use a pathless group when routes need their own middleware without a shared URL prefix.
+- Keep domain logic in services. Extract repeated logic at the third use, or sooner for a shared security check.
+- Export the app from the configured server entry. Import it from there in tests and framework routes.
+- Regenerate types after changing files. Leave generated files untouched.
 
-2. **Checks live in middleware, not handlers**:
-   - A guard, pre-check, or parent-resource load is inline middleware on the route when one endpoint
-     needs it, a `middleware()` unit when several do, and a layout when a whole branch does.
-   - Keep each middleware atomic: one decision, one short-circuit reply, one forwarded value.
-   - A service holds domain logic; a handler only translates HTTP into one service call.
+## Handler arguments
 
-3. **Extract at the third occurrence, not the first**:
-   - Inline the first copy, extract when a second _security_ boundary appears or a third caller does.
-   - Never ship a one-export `utils/` file, a one-use schema module, or a pathless group with one route.
-   - A finished tree is readable: one route plus its layout should answer _who may call this, what is
-     validated, and what it writes_.
-
-4. **Phased builder lifecycle**:
-   - `.use(...)` MUST precede `.params()`, `.query()`, `.body()`, and `.returns()`; the compiler strips
-     `.use()` once the contract phase begins.
-   - Terminal `.handler(...)` receives `{ req, ctx, state, ...services }`.
-
-5. **Facet split**:
-   - `req`: HTTP inputs (`params`, `query`, `headers`, `body`, `method`, `url`, `path`, `raw`).
-   - `ctx`: boot and request services from `createContext` (`db`, `logger`, `requestId`).
-   - `state`: cascaded serializable values from `next({ key: value })`.
-   - `...services`: live helpers injected with `next.provide(...)` (for example `{ cookies }`).
-
-6. **Server entry and manifest**:
-   - Put `context` in `${serverDir}/context.ts`, export `defineTrelon(routeManifest, { context, basePath, plugins, notFound, onError })` as default from `${serverDir}/server.ts`, and register `AppContext` there via `declare module "@trelon/router" { interface RouterRegister { AppContext: typeof context.$Infer; } }`.
-   - `${serverDir}/.trelon/routes.gen.ts` is a pure route/layout data and type manifest (no app instantiation, no `AppContext`, no `context.ts` import, zero circular imports). Import `app` from `${serverDir}/server.js` in framework routes and tests.
+| Read           | For                                                                                               |
+| -------------- | ------------------------------------------------------------------------------------------------- |
+| `req`          | HTTP inputs such as `req.params`, `req.query`, and `req.body`                                     |
+| `ctx`          | Boot and request services registered with [`createContext`](references/context-and-middleware.md) |
+| `state`        | Values passed by parent layouts or middleware through `next({ key: value })`                      |
+| Named services | Helpers supplied by `next.provide(...)`, such as `cookies`                                        |
 
 ## Documentation Map
 

@@ -1,0 +1,35 @@
+{
+  "name": "inertia-react",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "clean": "rimraf dist .output .nitro .trelon",
+    "pretypecheck": "trelon generate",
+    "dev": "vite",
+    "build": "vite build",
+    "start": "node .output/server/index.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@inertiajs/core": "^3.12.0",
+    "@inertiajs/react": "^3.12.0",
+    "@trelon/inertia": "workspace:*",
+    "@trelon/router": "workspace:*",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@inertiajs/vite": "^3.12.0",
+    "@trelon/cli": "workspace:*",
+    "@trelon/plugin": "workspace:*",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "rimraf": "^6.1.6",
+    "typescript": "catalog:",
+    "vite": "catalog:"
+  }
+}

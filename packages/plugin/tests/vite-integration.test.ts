@@ -435,22 +435,25 @@ export default defineTrelon(routeManifest, { basePath: "/api" });
   it.each([
     { label: "@inertiajs/vite plugin", buildPlugin: false },
     { label: "@trelon/inertia build plugin", buildPlugin: true },
+    { label: "custom Vite manifest", buildPlugin: true, manifest: "custom.json" },
   ])(
-    "auto-infers spa: false and build.manifest: true when the $label is present",
-    async ({ buildPlugin }) => {
+    "serves pages with the client manifest and no SPA fallback for $label",
+    async ({ buildPlugin, manifest }) => {
       writeFileSync(
         join(tempDir, "index.html"),
-        '<!doctype html><html><head><!--head--></head><body><div id="app"></div></body></html>\n',
+        '<!doctype html><html><head><!--head--></head><body><div id="app"></div><script type="module">console.log("app")</script></body></html>\n',
         "utf-8",
       );
       writeFileSync(
         join(tempDir, "src", "routes", "index.get.ts"),
         `import { t } from "@trelon/router";
 import tpl from "#trelon/virtual/html-template";
+import viteManifest from "#trelon/virtual/vite-manifest";
 export default t.get("/").handler(() =>
-  new Response(tpl.replace("<!--head-->", "<title>SSR Home</title>"), {
-    headers: { "content-type": "text/html; charset=utf-8" },
-  })
+  new Response(
+    tpl.replace("<!--head-->", \`<title>SSR Home</title><meta name="manifest-keys" content="\${Object.keys(viteManifest).join(",")}">\`),
+    { headers: { "content-type": "text/html; charset=utf-8" } },
+  )
 );
 `,
         "utf-8",
@@ -470,15 +473,21 @@ export default t.get("/").handler(() =>
       const resolved = await resolveConfig(getViteConfig({ plugins: plugins() }), "build");
       expect(resolved.build.manifest).toBe(true);
 
-      const builder = await createBuilder(getViteConfig({ plugins: plugins() }));
+      const builder = await createBuilder(
+        getViteConfig({ plugins: plugins(), build: manifest ? { manifest } : {} }),
+      );
       await builder.buildApp();
 
-      expect(existsSync(join(tempDir, ".output", "public", ".vite", "manifest.json"))).toBe(true);
+      expect(
+        existsSync(join(tempDir, ".output", "public", manifest ?? ".vite/manifest.json")),
+      ).toBe(true);
       const live = await startBuiltServer(join(tempDir, ".output", "server", "index.mjs"));
       try {
         const root = await fetch(`${live.baseUrl}/`);
         expect(root.status).toBe(200);
-        expect(await root.text()).toContain("<title>SSR Home</title>");
+        const body = await root.text();
+        expect(body).toContain("<title>SSR Home</title>");
+        expect(body).toContain('name="manifest-keys" content="index.html"');
 
         const missing = await fetch(`${live.baseUrl}/does-not-exist`);
         expect(missing.status).toBe(404);
@@ -489,6 +498,66 @@ export default t.get("/").handler(() =>
       }
     },
   );
+
+  it.each([false, true])("serves the dev HTML template with bundledDev=%s", async (bundledDev) => {
+    const indexPath = join(tempDir, "index.html");
+    writeFileSync(
+      indexPath,
+      '<!doctype html><html><head><meta name="v" content="1"><!--head--></head><body><div id="app"></div><script type="module" src="/src/entry.js"></script></body></html>\n',
+      "utf-8",
+    );
+    writeFileSync(
+      join(tempDir, "src", "entry.js"),
+      'document.body.dataset.ready = "trelon-entry";',
+    );
+    writeFileSync(
+      join(tempDir, "src", "routes", "index.get.ts"),
+      `import { t } from "@trelon/router";
+import tpl from "#trelon/virtual/html-template";
+export default t.get("/").handler(() =>
+  new Response(tpl.replace("<!--head-->", "<title>Dev</title>"), {
+    headers: { "content-type": "text/html; charset=utf-8" },
+  })
+);
+`,
+      "utf-8",
+    );
+
+    server = await createServer(
+      getViteConfig({
+        experimental: { bundledDev },
+        plugins: [...trelon({ cwd: tempDir, spa: false })],
+      }),
+    );
+    await server.listen();
+    const url = `http://127.0.0.1:${serverPort(server)}/`;
+
+    const first = await fetch(url);
+    const html = await first.text();
+    expect(html).toContain('content="1"');
+    if (bundledDev) {
+      const entry = html.match(/src="(\/assets\/[^"]+\.js)"/)?.[1];
+      expect(entry).toBeDefined();
+      const script = await fetch(new URL(entry!, url));
+      expect(script.status).toBe(200);
+      expect(await script.text()).toContain("trelon-entry");
+      return;
+    }
+
+    writeFileSync(
+      indexPath,
+      '<!doctype html><html><head><meta name="v" content="2"><!--head--></head><body><div id="app"></div></body></html>\n',
+      "utf-8",
+    );
+
+    await vi.waitFor(
+      async () => {
+        const res = await fetch(url);
+        expect(await res.text()).toContain('content="2"');
+      },
+      { timeout: 3000 },
+    );
+  });
 
   it("auto-switches to codegen-only with an explicit nitro() plugin in either order without forwarding options", async () => {
     const makeExternal = () => nitro({ preset: "bun" }) as unknown as Plugin[];

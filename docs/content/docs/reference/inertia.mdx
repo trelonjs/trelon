@@ -1,0 +1,263 @@
+---
+title: "@trelon/inertia"
+description: "Render typed React pages from Trelon routes with Inertia.js v3. Share layout props, handle form errors, and enable server rendering with Nitro."
+icon: Plug
+---
+
+With `@trelon/inertia`, a Trelon route chooses a React page and passes it typed props. New to Inertia? Start with [React and Vite setup](#set-up-react-and-vite).
+
+## Add a page
+
+The page file determines the component name. The [route file](/docs/reference/file-conventions) determines the URL. For example, here's how to serve a list of users at `/users`.
+
+**Create the page file first.** The page name is its path relative to the pages directory, without the extension. For example, `src/pages/Users/Index.tsx` becomes `"Users/Index"`. With Vite running, you can start with an empty file.
+
+**Write the route** under your Inertia layout. This example uses a [pathless layout](#mount-inertia-on-page-routes) called `_app`, so the URL stays `/users`.
+
+```ts title="src/routes/_app/users/index.get.ts"
+import { render } from "@trelon/inertia";
+import { t } from "@trelon/router";
+
+export default t.get("/users").handler(() => {
+  const users = [{ id: 1, name: "Ada" }];
+  return render("Users/Index", { users });
+});
+```
+
+**Use the inferred props.** Pass the same page name to `definePage()`. TypeScript infers `users` from the route, including the type of each user's `id` and `name`.
+
+```tsx title="src/pages/Users/Index.tsx"
+import { definePage } from "@trelon/inertia/react";
+
+export default definePage("Users/Index", ({ users }) => (
+  <ul>
+    {users.map((user) => (
+      <li key={user.id}>{user.name}</li>
+    ))}
+  </ul>
+));
+```
+
+Open `/users` to see Ada in the list. TypeScript checks the name in `render()` against existing page files. A misspelled name produces a type error. Routes never create page files.
+
+## Set up React and Vite
+
+These examples use a React and TypeScript project with Vite and Trelon's [default directories](/docs/reference/cli). If you already use Trelon, keep your existing plugins, server entry, and layouts. Add only the missing pieces.
+
+Install the packages in your app, or explore the [complete React example](https://github.com/trelonjs/trelon/tree/main/examples/inertia-react).
+
+```bash
+pnpm add @trelon/router @trelon/inertia hono @inertiajs/core@3 @inertiajs/react@3
+pnpm add -D @trelon/cli @trelon/plugin @inertiajs/vite@3
+```
+
+### Generate page types
+
+Add the Inertia build plugin to Trelon. It finds page files and makes their names available to TypeScript.
+
+```ts title="trelon.config.ts"
+import { defineConfig } from "@trelon/cli";
+import { inertia } from "@trelon/inertia/plugin";
+
+export default defineConfig({
+  plugins: [inertia()],
+});
+```
+
+Add `"src/.trelon/**/*"` to `include` in the TypeScript config that covers your routes and pages. This lets TypeScript check page names and infer props.
+
+### Configure Vite
+
+The Inertia Vite plugin loads your React pages. Keep `ssr: false` here because Nitro handles [server-side rendering](#server-side-rendering) when you enable it.
+
+```ts title="vite.config.ts"
+import inertia from "@inertiajs/vite";
+import { trelon } from "@trelon/plugin/vite";
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
+
+export default defineConfig({
+  plugins: [trelon(), inertia({ ssr: false }), react()],
+});
+```
+
+### Register the server plugin
+
+Add `defineInertiaPlugin()` to the server entry so Trelon can serve the initial HTML for a page visit.
+
+```ts title="src/server.ts"
+import { defineInertiaPlugin } from "@trelon/inertia";
+import { defineTrelon } from "@trelon/router/server";
+
+import { routeManifest } from "./.trelon/routes.gen.js";
+
+export default defineTrelon(routeManifest, {
+  plugins: [defineInertiaPlugin()],
+});
+```
+
+### Mount Inertia on page routes
+
+Mount `inertia()` from `@trelon/inertia` on a layout that covers the routes returning `render()` or `flash()`. This middleware sends HTML on the first visit and page data on subsequent Inertia visits.
+
+Use an existing layout if it covers the right routes. For an app with both pages and a JSON API, a [pathless layout](/docs/reference/file-conventions) such as `_app` lets you group page routes without changing their URLs.
+
+```ts title="src/routes/_app.ts"
+import { inertia } from "@trelon/inertia";
+import { t } from "@trelon/router";
+
+export default t.layout("/_app/*").use(inertia());
+```
+
+With this layout, page routes go under `src/routes/_app/`. Routes outside it keep their usual responses.
+
+If you use `secureHeaders()` or `cors()`, mount them before `inertia()` so they apply to the final response. Allow the scripts and styles your app loads in your content security policy.
+
+### Start the client
+
+In the body of `index.html`, use `app` as the root ID and load your React entry. This example uses `src/app.tsx`.
+
+```html title="index.html"
+<body>
+  <div id="app"></div>
+  <script type="module" src="/src/app.tsx"></script>
+</body>
+```
+
+```tsx title="src/app.tsx"
+import { createInertiaApp } from "@inertiajs/react";
+
+void createInertiaApp({ pages: "./pages" });
+```
+
+Run `pnpm exec vite` and [add a page](#add-a-page). On a clean checkout or in CI, run [`pnpm exec trelon generate`](/docs/reference/cli) before typechecking.
+
+## Configure page discovery
+
+Trelon discovers `.tsx`, `.jsx`, `.vue`, and `.svelte` files in `pagesDir`. Vite and `trelon generate --watch` update the available names when you add or remove files.
+
+Configure `inertia()` from `@trelon/inertia/plugin` in `trelon.config.ts` to change these defaults.
+
+| Option       | Default                    | Effect                                                                                   |
+| ------------ | -------------------------- | ---------------------------------------------------------------------------------------- |
+| `scaffold`   | Enabled in watch mode only | Fill empty page files with a starter component. Existing content stays intact.           |
+| `pagesDir`   | `"pages"`                  | Find pages relative to [`serverDir`](/docs/reference/cli) or use an absolute path.       |
+| `debounceMs` | `150`                      | Wait this many milliseconds after page files are added or removed before updating types. |
+
+If you move your pages, point the build plugin, React, and the server at the same directory. For example, with pages in `src/screens` and a client entry in `src/app.tsx`, use these settings.
+
+| Where         | Example setting                                    | Relative to                                     |
+| ------------- | -------------------------------------------------- | ----------------------------------------------- |
+| Trelon config | `inertia({ pagesDir: "screens" })`                 | `serverDir`                                     |
+| React entry   | `createInertiaApp({ pages: "./screens" })`         | The client entry file                           |
+| Server entry  | `defineInertiaPlugin({ pagesDir: "src/screens" })` | Vite's project root, for production page styles |
+
+### Troubleshoot page types
+
+If `render()` rejects a page name, check the file's path and capitalization, then run `pnpm exec trelon generate`. If TypeScript accepts any name, check that [your project includes the generated files](#generate-page-types). For missing props, check that the route returns `render()` with the same literal name as `definePage()`.
+
+## Share props across pages
+
+Call `share()` after `inertia()` on the nearest layout shared by the pages that need the data. For example, this makes `props.siteName` available alongside `props.users` on the users page.
+
+```ts title="src/routes/_app.ts"
+import { inertia, share } from "@trelon/inertia";
+import { t } from "@trelon/router";
+
+export default t
+  .layout("/_app/*")
+  .use(inertia())
+  .use(share(() => ({ siteName: "Acme" })));
+```
+
+Nested layouts can share additional props with their own pages. If two layouts share the same key, the closer layout wins. A prop passed directly to `render()` takes precedence over both.
+
+## Link to a page
+
+Use `href()` with an Inertia `Link`. Pass a GET route pattern, its path parameters in `param`, and any query values in `query`. TypeScript checks them against your routes.
+
+For example, if your app has a `GET /users/:id/edit` route with a numeric ID, this link opens the user's edit form.
+
+```tsx
+import { Link } from "@inertiajs/react";
+import { href } from "@trelon/inertia";
+
+export function EditLink({ id }: { id: number }) {
+  return <Link href={href("/users/:id/edit", { param: { id } })}>Edit</Link>;
+}
+```
+
+## Reuse a page across routes
+
+`props.$page` contains the route pattern that rendered the page. A visit to `/users/42/edit` gives you `/users/:id/edit`.
+
+If `/users/new` and `/users/:id/edit` both render `Users/Form`, the new route can pass `defaults` and the edit route can pass `user`. Check `$page` so TypeScript knows which props are available.
+
+```tsx title="src/pages/Users/Form.tsx"
+import { definePage } from "@trelon/inertia/react";
+
+export default definePage("Users/Form", (props) => {
+  const name = props.$page === "/users/:id/edit" ? props.user.name : props.defaults.name;
+
+  return <input name="name" aria-label="Name" defaultValue={name} />;
+});
+```
+
+## Handle form submissions
+
+Submit the form to a route under the Inertia layout. After saving, return `redirect()` from `@trelon/router/reply` to visit a GET route. Wrap it in `flash()` from `@trelon/inertia` to show a message once.
+
+For example, a [create user handler](https://github.com/trelonjs/trelon/blob/main/examples/inertia-react/src/routes/_app/users/index.post.ts) can send the visitor back to the list with a confirmation message.
+
+```ts
+return flash(redirect("/users"), { toast: "User created." });
+```
+
+Read the message with `props.$flash.toast` in `definePage()`. Flash fields are inferred across the app and are optional because a visitor can open the page directly.
+
+If an Inertia submission fails [schema validation](/docs/guides/pipeline/validation), Trelon redirects back to the form. Read field messages from `form.errors` when using `useForm()`, or from `props.errors` on the page. Regular API requests still receive a `422` response.
+
+Set the same `INERTIA_SECRET` on every server so flash messages and validation errors survive redirects across instances and restarts. Keep messages short. Fields that exceed the cookie limit are omitted.
+
+For a URL with a fragment, use a normal redirect such as `redirect("/users#profile")`. To send an Inertia visit to an external site or force a full browser reload, return `location(url)` from `@trelon/inertia`.
+
+## Control when props load
+
+Import these helpers from `@trelon/inertia` and use them as prop values in `render()` or `share()`.
+
+For example, `defer(() => loadStats())` lets the page appear before the stats are ready. Handle `undefined` in the component until the data arrives.
+
+| Goal                                              | Prop value                                          |
+| ------------------------------------------------- | --------------------------------------------------- |
+| Load data automatically after the first render    | `defer(() => loadStats())`                          |
+| Load data only when a partial reload requests it  | `optional(() => loadFilters())`                     |
+| Include a value on every partial reload           | `always(user)`                                      |
+| Reuse a value across visits until reset or expiry | `once(() => loadRegions())`                         |
+| Append or prepend items on a partial reload       | `merge(items)` or `merge(items, { prepend: true })` |
+| Update matching items by ID                       | `merge(items, { matchOn: "id" })`                   |
+| Merge nested data                                 | `deepMerge(results)`                                |
+| Supply page numbers for infinite scrolling        | `scroll(items, { currentPage: 1, nextPage: 2 })`    |
+
+For partial reloads, import `router` from `@inertiajs/react`. For example, `router.reload({ only: ["profile.name"] })` requests a single field of a plain object.
+
+- Selecting a nested field of an `optional()` or `defer()` prop loads the whole prop.
+- Selecting a cached `once()` prop refreshes it.
+- An `except` list loads all remaining props, including optional and deferred ones.
+
+## Server-side rendering
+
+By default, React renders in the browser. To send rendered HTML on the first visit, pass a `render` function to `defineInertiaPlugin()`. It receives the page and returns `{ head, body }`.
+
+For example, adapt the [React renderer](https://github.com/trelonjs/trelon/blob/main/examples/inertia-react/src/ssr.tsx) to your pages directory. Import its `renderPage` function in the server entry and change the plugin registration to `defineInertiaPlugin({ render: renderPage })`.
+
+Run `pnpm exec vite build` and start the default Node server with `node .output/server/index.mjs`. View the source of a page URL and check for its rendered content.
+
+## Asset versioning
+
+Trelon derives the asset version from the Vite client manifest. To use your own version, pass a string or callback to the layout middleware, such as `inertia({ version: () => releaseId })`.
+
+## Deployment
+
+**Reverse proxies.** If your proxy terminates HTTPS, configure the server to trust that proxy and have it forward the public host and protocol. Trelon uses the request origin to redirect back to the form after validation errors and to set secure cookies on HTTPS.
+
+**Custom hosts.** Export the app returned by `defineTrelon()` directly for automatic Vite asset loading. If you [wrap the app in another server](/docs/ecosystem/host-passthrough-migration), pass your HTML template and Vite client manifest to `defineInertiaPlugin({ template, manifest })` on the inner app. If Vite uses a custom `base`, pass that same value as `assetBase` so page styles load from the right URL.

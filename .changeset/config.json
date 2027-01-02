@@ -11,6 +11,7 @@
       "@trelon/tanstack-query",
       "@trelon/openapi",
       "@trelon/mcp",
+      "@trelon/inertia",
       "create-trelon"
     ]
   ],
@@ -29,6 +30,7 @@
     "next-app",
     "nitro-app",
     "start-app",
-    "vue-app"
+    "vue-app",
+    "inertia-react"
   ]
 }

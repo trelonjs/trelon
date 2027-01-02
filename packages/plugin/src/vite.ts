@@ -35,15 +35,18 @@ function hasDiscoveredSsrEntry(root: string): boolean {
   return false;
 }
 
-function invalidateManifest(server: ViteDevServer, manifestFile: string): void {
-  const resolved = resolve(manifestFile);
-  let id = resolved;
-
+function resolveRealPath(file: string): string {
+  const resolved = resolve(file);
   try {
-    id = realpathSync.native(resolved);
+    return realpathSync.native(resolved);
   } catch (error) {
-    if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") return resolved;
+    throw error;
   }
+}
+
+function invalidateManifest(server: ViteDevServer, manifestFile: string): void {
+  const id = resolveRealPath(manifestFile);
 
   for (const environment of Object.values(server.environments)) {
     environment.moduleGraph.onFileChange(id);
@@ -108,6 +111,7 @@ export function trelon(options: TrelonVitePluginOptions = {}): Plugin[] {
   let codegenOnly = options.mode === "codegen";
   let hasInertiaVite = false;
   let viteServer: ViteDevServer | undefined;
+  const viteAssets = { base: "/", manifest: ".vite/manifest.json" };
   const ownNitro = new WeakSet<object>();
 
   const getSession = (): ManifestSession =>
@@ -147,7 +151,12 @@ export function trelon(options: TrelonVitePluginOptions = {}): Plugin[] {
               return setupTrelonNitro(nitroInstance, {
                 ...options,
                 spa: resolveSpaOption(),
+                viteAssets,
                 session: getSession(),
+                transformDevHtml: (rawHtml) =>
+                  viteServer && !viteServer.environments.client?.bundledDev
+                    ? viteServer.transformIndexHtml("/", rawHtml)
+                    : undefined,
               });
             },
           },
@@ -181,6 +190,12 @@ export function trelon(options: TrelonVitePluginOptions = {}): Plugin[] {
       },
     },
 
+    configResolved(config) {
+      viteAssets.base = config.base;
+      const manifest = config.environments.client?.build.manifest ?? config.build.manifest;
+      if (typeof manifest === "string") viteAssets.manifest = manifest;
+    },
+
     async buildStart() {
       const isDev = viteCommand !== "build";
       if (!isDev && buildGenerated) return;
@@ -196,6 +211,18 @@ export function trelon(options: TrelonVitePluginOptions = {}): Plugin[] {
     async closeBundle() {
       if (viteCommand !== "build" || codegenOnly) return;
       await disposeSession();
+    },
+
+    hotUpdate: {
+      order: "pre",
+      handler({ file, modules }) {
+        if (this.environment.name !== "nitro" || !file.endsWith(".html")) return;
+        const indexHtmlPath = resolveRealPath(resolve(this.environment.config.root, "index.html"));
+        if (resolveRealPath(file) !== indexHtmlPath) return;
+        const mod = this.environment.moduleGraph.getModuleById("#trelon/virtual/html-template");
+        if (!mod || modules.includes(mod)) return;
+        return [...modules, mod];
+      },
     },
 
     async configureServer(server) {

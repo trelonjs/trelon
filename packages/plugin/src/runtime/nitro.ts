@@ -1,6 +1,7 @@
 import { createStandaloneApp } from "./direct.js";
 
 const TRELON_BASE_PATH = Symbol.for("trelon.basePath");
+const TRELON_VITE_ASSETS = Symbol.for("trelon.viteAssets");
 
 export interface FetchApp {
   fetch: (request: Request) => Response | Promise<Response>;
@@ -39,6 +40,9 @@ export interface NitroStandaloneAppOptions {
   assetLookup?: NitroPublicAssetLookup | undefined;
   assetCache?: readonly NitroAssetCacheRule[] | undefined;
   spaHtml?: string | undefined;
+  htmlTemplate?: string | undefined;
+  viteManifest?: Record<string, unknown> | undefined;
+  assetBase?: string | undefined;
 }
 
 function normalizeBasePath(basePath?: string): string {
@@ -191,5 +195,12 @@ function resolveStandaloneFetch(
 }
 
 export function createNitroStandaloneApp(app: FetchApp, options: NitroStandaloneAppOptions = {}) {
+  if (options.htmlTemplate !== undefined || options.viteManifest !== undefined) {
+    app[TRELON_VITE_ASSETS] = {
+      template: options.htmlTemplate,
+      manifest: options.viteManifest,
+      base: options.assetBase,
+    };
+  }
   return createStandaloneApp(resolveStandaloneFetch(app, options));
 }
